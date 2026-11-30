@@ -18,6 +18,7 @@ Jay's, dated (Taiwan day), newest wins; the family's are in Orbit-Core `docs/RUL
 - 11-10 Smooth while playing: nothing big runs on the page's thread while a song plays (songs as Blobs from the worker, packing in `lib/packer.worker.mjs`, instruments sent in slices, `tickText`).
 - 11-11 Beats yields: another sound (Law's live video, any app, a call) stops it, and it never starts again by itself (no retry, no resume on return or when the session frees); only a tap (`yieldTo`, `yieldSound`; `tests/background.test.mjs`). Same for any Orbit app's sound.
 - 11-11 資料庫 on every phone: a kept song made on the app's own band goes up as its recipe alone (about 300 bytes, never the sound) and is made again on another phone when first played (`lib/songsync.mjs`, through the kit's `passSync`); a song of your own pieces never leaves its phone.
+- 11-29 Back after iOS closed the page in the background: the song it was on held paused where it was (`P.hold`), a tap plays on; never by itself (11-11).
 - No sound ever leaves the phone; the Pass keeps only settings, kits' tempos and roles, taste, recipes and lists.
 - Nothing goes silent by accident: every second of a song sounds (no quarter second of a radio song under -45 dBFS; tests listen to twenty back to back); a stalled worker hands its work to the page after 90 s; instruments play as music (the silent switch doesn't mute them) and start again after a call.
 - 聽 plays on one `<audio>` only: iOS keeps one playing with the screen locked; two stopped the music.
@@ -34,7 +35,7 @@ Jay's, dated (Taiwan day), newest wins; the family's are in Orbit-Core `docs/RUL
 - **Instruments:** 42 voices (`lib/voices.mjs`, `lib/synth.mjs`), 32 recorded (`lib/samples.mjs`, `public/samples/`; MusyngKite CC BY-SA 3.0, VSCO 2 CE CC0, Salamander CC BY 3.0, drum kits CC0; credited in the ? sheet). New samples go in a new folder: `sw.js` keeps a sample's address forever. The page fetches only what a song plays and hands it to the workers.
 - **樂器** (`lib/studio.mjs`), **即興** (`lib/jam.mjs`, `jamview.mjs`, the built-in set `lib/jamset.mjs`), **做歌** (sections `lib/sections.mjs`), **節奏遊戲** (`lib/game.mjs`: charts from the song's own notes, playable with two thumbs, `tests/playable.test.mjs`), **用說的做節奏** (`lib/say.mjs`, code first; only unread words to `beats-say`).
 - **Picks that learn:** the kit's `feedback.mjs` (`fb:beats`) from listening (`heardSong`, `lib/listen.mjs tasteFrom`); 今日精選 and 今日挑戰 the same on every device (Taiwan's date).
-- **Saved:** on the phone the last kit's sound and kept songs (small .m4a, `lib/pack.mjs`); on the Pass (app `beats`, `{ v: 1, settings, kits, taste, songs, lists }`), kits keyed by a fingerprint of their sound, the newest 40. **Offline:** works fully.
+- **Saved:** on the phone the last kit's sound and kept songs (small .m4a, `lib/pack.mjs`); on the Pass (app `beats`, `{ v: 1, settings, kits, taste, songs, lists, game }`; `game` the rhythm game's records by each song's recipe, `seed:mood:style:level`, merged best for best, 11-29), kits keyed by a fingerprint of their sound, the newest 40. **Offline:** works fully.
 - **Tools:** `node scripts/listen.mjs` (songs to WAV), `scripts/loudness.mjs` (RMS and peak per groove). Before/after recordings of sound changes go to the project's shared folder (`apps/beats/`).
 
 ## Files (`public/`)

@@ -31,6 +31,10 @@ export function createPlayer(d) {
     q = Q.fromText(d.store?.getItem(Q.QUEUE_KEY) || '');
   } catch {}
   let active = null; // 'radio' | 'song' | null: which of the two the last play was
+  // The song playing when the page last went (iOS closed it for memory in the background, Jay 11-29:
+  // "coming back … it lost what I was listening to"): shown paused where it was, a tap plays on from
+  // there. Never played by itself (11-11).
+  let held = null; // { track, t } | null
   let handing = false;
   let making = null; // the radio song whose file is being made for a repeat
   const subs = new Set();
@@ -67,11 +71,13 @@ export function createPlayer(d) {
       const same = r.cur && track && r.cur.id === track.id;
       return { source: 'radio', track, cover: same ? r.cover : track ? coverOfTrack(track) : radio.idle().cover, playing: r.playing, busy: r.busy || Boolean(track && !same), t: same ? r.t : 0, seconds: same ? r.seconds : 0, canSeek: Boolean(same && r.seconds && (r.upTo ?? r.seconds) > 1), upTo: same ? (r.upTo ?? r.seconds) : 0, station: r.station, want: r.want };
     }
+    if (held) return { source: held.track.kind === 'radio' ? 'radio' : 'song', track: held.track, cover: coverOfTrack(held.track), playing: false, busy: false, t: held.t, seconds: held.track.seconds || 0, canSeek: false, upTo: 0, held: true };
     return null;
   }
 
   // Starts a track as it can be played: a kept or batch song from its sound, else a radio song made from its spec.
   async function start(track, at = 0) {
+    held = null;
     const song = d.songOf(track);
     if (song) {
       active = 'song';
@@ -140,6 +146,11 @@ export function createPlayer(d) {
   }
 
   function toggle() {
+    if (held && !active) {
+      const h = held;
+      held = null;
+      return start(h.track, h.t).then(() => emit('state'));
+    }
     const s = state();
     if (!s) return radioPlay();
     if (s.source === 'radio') return s.playing || s.want ? (radio.pause(), emit('state')) : radioPlay();
@@ -263,6 +274,12 @@ export function createPlayer(d) {
       return q;
     },
     state,
+    // The song the page was on when it went, held paused (`t` seconds in).
+    hold: (track, t = 0) => {
+      if (active || !track) return;
+      held = { track, t };
+      emit('state');
+    },
     start,
     play,
     playFrom,
