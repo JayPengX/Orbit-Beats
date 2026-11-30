@@ -406,7 +406,10 @@ export function mountRadio(panel, api) {
     const { pcm, marks } = t.feed.take(n, () => q.ready.length > 0, () => q.ready.shift() || null);
     for (const m of marks) t.marks.push({ t: (t.inTime + m.at) / SR, item: m.item, from: m.from / SR });
     t.inTime += n;
-    if (marks.length) fill();
+    // (The next song made a while after the join, not at it: its making and its arrival (the file
+    // read into samples, its covers) at the very moment the stream crossed over left a gap there,
+    // one heard once and never again on going back, Jay 11-29.)
+    if (marks.length) setTimeout(fill, 10_000);
     return { pcm };
   }
   // AAC / Opus: the next samples to the encoder (its frames come back to pump), never more than a few seconds ahead of what's out.
