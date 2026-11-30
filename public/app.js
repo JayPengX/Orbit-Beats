@@ -18,7 +18,7 @@ import * as ui from './lib/ui.mjs';
 import { sectionTimes, sectionIndex, labelFits } from './lib/sections.mjs';
 import { STYLES, SECTIONS, ROLES, NOTE_NAMES, keyOf, pieceChroma, parseWav, analyzeRecording, guessRole, batch, encodeWav, zipParts, demoRecording } from './engine.mjs';
 import { atRate, splitAll, baseName, planAll, unplanned, beatTempo, cutWay } from './lib/sources.mjs';
-import { fingerprint, decode, encode, merge, keptSettings, settingsOf, DEFAULTS, kitEntry, saveLast, loadLast, liked, saveSong, listSongs, deleteSong, getSong, swapSong, dropTemps, tempId, renameSong, forgetLast, saveNamed, deleteNamed, listNamed, renameNamed } from './lib/kits.mjs';
+import { fingerprint, decode, encode, merge, mergeGame, keptSettings, settingsOf, DEFAULTS, kitEntry, saveLast, loadLast, liked, saveSong, listSongs, deleteSong, getSong, swapSong, dropTemps, tempId, renameSong, forgetLast, saveNamed, deleteNamed, listNamed, renameNamed } from './lib/kits.mjs';
 import { songsPlan, songEntry, syncable, soundless, listsChanged, listsPlan } from './lib/songsync.mjs';
 import { dropPieces, snapOf, rolesBack, undoStack, namedKit, kitFrom, freeName } from './lib/kitops.mjs';
 import { voice, renderClip, DRUM_NAMES, INSTRUMENT_ROLE, INSTRUMENT_NAMES } from './lib/synth.mjs';
@@ -2032,6 +2032,8 @@ async function keepSong(song, { quiet = false } = {}) {
 async function takePass(theirs) {
   const before = JSON.stringify(kept.settings) + JSON.stringify(kept.kits);
   kept = merge(kept, theirs);
+  // (The rhythm game's records from the other phones.)
+  if (kept.game) game?.take(kept.game);
   if (JSON.stringify(kept.settings) + JSON.stringify(kept.kits) !== before) {
     settings = settingsOf(kept.settings, settings);
     applyLevel();
@@ -2428,18 +2430,21 @@ document.addEventListener('visibilitychange', () => {
 });
 // Music playing when the page went away (iOS closed it for memory, or it was swiped off): said in the
 // 除錯紀錄 at the next opening, how long before, whether it was out of sight, what played and how.
+// (And the song it was on, where: held paused in the player at this opening, P.hold below.)
+let wentOn = null;
 {
   const ALIVE = 'orbit-beats-alive';
   try {
     const was = JSON.parse(localStorage.getItem(ALIVE) || 'null');
     localStorage.removeItem(ALIVE);
     if (was?.t && Date.now() - was.t < 60 * 60e3) kit.rec('beats-gone', { ago: Math.round((Date.now() - was.t) / 1000), away: was.away, what: was.what, path: was.path });
+    if (was?.track && Date.now() - was.t < 12 * 60 * 60e3) wentOn = { track: was.track, at: was.at || 0 };
   } catch {}
   setInterval(() => {
     const s = P?.state();
     const what = s?.playing ? s.source : studio?.playing() ? 'studio' : jam?.playing() ? 'jam' : '';
     try {
-      if (what) localStorage.setItem(ALIVE, JSON.stringify({ t: Date.now(), away: document.visibilityState === 'hidden', what, path: (localStorage.getItem('orbit-beats-radio-path') || '').split(':')[0] }));
+      if (what) localStorage.setItem(ALIVE, JSON.stringify({ t: Date.now(), away: document.visibilityState === 'hidden', what, path: (localStorage.getItem('orbit-beats-radio-path') || '').split(':')[0], ...(s?.track ? { track: s.track, at: Math.floor(s.t || 0) } : {}) }));
       else localStorage.removeItem(ALIVE);
     } catch {}
   }, 15000);
@@ -2651,6 +2656,8 @@ async function boot() {
       }
     })()
   });
+  // (The page closed while it played, iOS's doing: that song back, paused where it was.)
+  if (wentOn) P.hold(wentOn.track, wentOn.at);
   const core = {
     kept: t => Boolean(t && lib.has(t.id)),
     toggleKeep: async t => {
@@ -2686,8 +2693,22 @@ async function boot() {
     quiet: () => quiet(),
     title: songTitle,
     keep: item => keepRadio(item),
-    kept: id => lib.has(id)
+    kept: id => lib.has(id),
+    // (Its records with Beats' copy on the Pass: every phone's records one, Jay 11-29.)
+    records: g => {
+      kept.game = mergeGame(kept.game || null, g);
+      keep();
+    }
   });
+  // (What the Pass brought, and what this phone had before its records went up.)
+  if (kept.game) game.take(kept.game);
+  {
+    const mine = game.records();
+    if (mine && Object.keys(mine.bests).length && JSON.stringify(mergeGame(kept.game || null, mine)) !== JSON.stringify(kept.game)) {
+      kept.game = mergeGame(kept.game || null, mine);
+      keep();
+    }
+  }
   const view = mountPlayerView(P, core, { mini: $('player') });
   trackMenuOf = view.trackMenu;
   openNowOf = view.openNow;

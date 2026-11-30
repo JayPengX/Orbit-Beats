@@ -45,3 +45,20 @@ test('a song lined up while the radio plays takes over at the radio song\'s end,
   await tick();
   assert.equal(P.state().source, 'song', 'the second lined-up song never played');
 });
+
+// Jay 11-29: back in Beats after iOS closed it, what was playing was gone. Held paused, a tap plays on.
+test('the song the page went on is held paused where it was; a tap plays it from there', async () => {
+  const { P, audio } = rig();
+  let at = null;
+  P.hold({ id: 's2', kind: 'song', title: 'S2', seconds: 60 }, 42);
+  const s = P.state();
+  assert.deepEqual([s.source, s.track.id, s.playing, s.t, s.held], ['song', 's2', false, 42, true]);
+  audio.paused = true;
+  const orig = audio.play;
+  audio.play = async () => ((at = audio.currentTime), orig());
+  await P.toggle();
+  await tick();
+  assert.equal(P.state().source, 'song');
+  assert.equal(P.state().track.id, 's2');
+  assert.equal(P.state().held, undefined);
+});

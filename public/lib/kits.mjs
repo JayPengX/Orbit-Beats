@@ -3,7 +3,7 @@
 // so the same pieces on another phone find them); on this phone, the last
 // kit's sound itself (IndexedDB: megabytes, never sent anywhere).
 //
-// The Pass's payload: { v: 1, settings: { …, at }, kits: { <fp>: { bpm, roles: { <piece>: role }, at } }, taste,
+// The Pass's payload: { v: 1, settings: { …, at }, kits: { <fp>: { bpm, roles: { <piece>: role }, at } }, taste, game (the rhythm game's records),
 // songs, lists } (songs and lists: 資料庫's songs made on the app's own band, as recipes, and 清單; lib/songsync.mjs).
 
 import { STYLES } from '../engine.mjs';
@@ -72,17 +72,47 @@ export function fingerprint(sources) {
   return `k${h.toString(36)}`;
 }
 
+// The rhythm game's records (Jay 11-29: "should be synced to Orbit Pass, and the formula of that
+// music too"): each song's best at each level, keyed by its recipe (seed:mood:style:level, lib/game.mjs
+// bestKey: the song made again from it on any phone), rounds played, each song's last play, the level
+// and timing picked (with when). The newest GAME_KEEP songs' bests.
+const GAME_KEEP = 300;
+const LEVEL_OK = /:(easy|normal|hard|expert)$/;
+export function gameOf(g) {
+  if (!g || typeof g !== 'object') return null;
+  const bests = {};
+  for (const [k, b] of Object.entries(g.bests || {})) if (LEVEL_OK.test(k) && b && Number.isFinite(b.score)) bests[k] = { score: b.score, grade: String(b.grade || ''), full: Boolean(b.full), combo: Number(b.combo) || 0, at: Number(b.at) || 0 };
+  const last = Object.fromEntries(Object.entries(g.last || {}).filter(([, t]) => Number.isFinite(t)));
+  return { bests, plays: Number(g.plays) || 0, last, ...(g.level ? { level: String(g.level) } : {}), ...(Number.isFinite(g.offset) ? { offset: g.offset } : {}), at: Number(g.at) || 0 };
+}
+const trimGame = g => {
+  if (!g) return null;
+  const keep = new Set(Object.entries(g.last || {}).sort((x, y) => y[1] - x[1]).slice(0, GAME_KEEP).map(([k]) => k));
+  return { ...g, bests: Object.fromEntries(Object.entries(g.bests).filter(([k]) => keep.has(k.slice(0, k.lastIndexOf(':'))))), last: Object.fromEntries(Object.entries(g.last).filter(([k]) => keep.has(k))) };
+};
+// Two phones' records as one: each song and level its higher score; the more rounds; each song's later
+// play; the level and timing set last.
+export function mergeGame(a, b) {
+  if (!a) return b || null;
+  if (!b) return a;
+  const bests = { ...a.bests };
+  for (const [k, x] of Object.entries(b.bests || {})) if (!bests[k] || x.score > bests[k].score || (x.score === bests[k].score && x.at > bests[k].at)) bests[k] = x;
+  const last = { ...a.last };
+  for (const [k, t] of Object.entries(b.last || {})) last[k] = Math.max(last[k] || 0, t);
+  const newer = (b.at || 0) > (a.at || 0) ? b : a;
+  return { bests, plays: Math.max(a.plays || 0, b.plays || 0), last, ...(newer.level ? { level: newer.level } : {}), ...(Number.isFinite(newer.offset) ? { offset: newer.offset } : {}), at: Math.max(a.at || 0, b.at || 0) };
+}
 export function decode(text) {
   const none = { v: 1, settings: null, kits: {}, taste: {}, songs: {}, lists: {} };
   try {
     const p = JSON.parse(text || 'null');
     if (!p || p.v !== 1) return none;
-    return { v: 1, settings: p.settings && typeof p.settings === 'object' ? p.settings : null, kits: p.kits && typeof p.kits === 'object' ? p.kits : {}, taste: tasteOf(p.taste), songs: songsMap(p.songs), lists: listsMap(p.lists) };
+    return { v: 1, settings: p.settings && typeof p.settings === 'object' ? p.settings : null, kits: p.kits && typeof p.kits === 'object' ? p.kits : {}, taste: tasteOf(p.taste), songs: songsMap(p.songs), lists: listsMap(p.lists), ...(gameOf(p.game) ? { game: gameOf(p.game) } : {}) };
   } catch {
     return none;
   }
 }
-export const encode = p => JSON.stringify({ v: 1, settings: p.settings || null, kits: p.kits || {}, taste: p.taste || {}, songs: trimSongs(p.songs || {}), lists: p.lists || {} });
+export const encode = p => JSON.stringify({ v: 1, settings: p.settings || null, kits: p.kits || {}, taste: p.taste || {}, songs: trimSongs(p.songs || {}), lists: p.lists || {}, ...(p.game ? { game: trimGame(p.game) } : {}) });
 // The styles of the songs kept (歌單): { style: how many }, what a batch leans to.
 const tasteOf = t => Object.fromEntries(Object.entries(t && typeof t === 'object' ? t : {}).filter(([k, v]) => /^[a-z]+$/.test(k) && Number.isFinite(v) && v > 0).map(([k, v]) => [k, Math.min(999, Math.round(v))]));
 export function liked(taste, style, d = 1) {
@@ -111,7 +141,7 @@ export function merge(a, b) {
   const taste = { ...(a.taste || {}) };
   for (const [k, v] of Object.entries(b.taste || {})) taste[k] = Math.max(taste[k] || 0, v);
   // (Songs and lists: each the later change, lib/songsync.mjs.)
-  return { v: 1, settings, kits: Object.fromEntries(newest), taste, songs: mergeMap(a.songs, b.songs), lists: mergeMap(a.lists, b.lists) };
+  return { v: 1, settings, kits: Object.fromEntries(newest), taste, songs: mergeMap(a.songs, b.songs), lists: mergeMap(a.lists, b.lists), ...(a.game || b.game ? { game: mergeGame(a.game || null, b.game || null) } : {}) };
 }
 
 // A kit's entry: its tempo when set by hand (or as heard, to skip hearing it

@@ -15,6 +15,7 @@ import { playedSpec, MOODS } from './radio.mjs';
 import { coverSvg, coverUrl, coverPalette } from './cover.mjs';
 import { STYLE_NAMES, SECTION_NAMES, name } from './names.mjs';
 import { dayKey } from './stations.mjs';
+import { gameOf, mergeGame } from './kits.mjs';
 import { LANES, LEVELS, LEVEL_NAMES, WINDOWS, GRADE_NAMES, judge, unitsOf, scoreOf, FEVER, dailyOf, setOf, bestKey, withRound, recordsOf } from './game.mjs';
 
 const STORE = 'orbit-beats-game.v1';
@@ -206,10 +207,20 @@ export function mountGame(host, api) {
       return {};
     }
   })();
-  const save = () => {
+  // (And up to the Pass with the rest of Beats' copy, api.records: every phone's records one.)
+  const save = (share = true) => {
     try {
       localStorage.setItem(STORE, JSON.stringify(store));
     } catch {}
+    if (share) api.records?.(gameOf({ ...store, at: Date.now() }));
+  };
+  // The Pass's records come in: merged into this phone's, nothing up again for them.
+  const take = g => {
+    const both = mergeGame(gameOf(store), gameOf(g));
+    if (!both) return;
+    store = { ...store, ...both };
+    if (LEVELS.includes(store.level)) level = store.level;
+    save(false);
   };
   let level = LEVELS.includes(store.level) ? store.level : 'normal';
   let mood = store.mood && (store.mood === 'all' || MOODS[store.mood]) ? store.mood : 'all';
@@ -1262,7 +1273,7 @@ export function mountGame(host, api) {
     } catch {}
   }
   const onResize = () => !stage.hidden && R?.it && (layout(), backFor(R.it));
-  return { open, close, get open_() {
+  return { open, close, take, records: () => gameOf(store), get open_() {
     return !root.hidden;
   } };
 }
