@@ -22,7 +22,8 @@ export const SECTIONS = ['intro', 'verse', 'pre', 'hook', 'break', 'bridge', 'ou
 // What a piece does in a song. Loops repeat every so many beats (a loop
 // length, from analyze.mjs); the others are one-shots. 'off' leaves a piece
 // out.
-export const ROLES = ['riff', 'phrase', 'bass', 'hat', 'fill', 'kick', 'sub', 'snare', 'tick', 'roll', 'off'];
+// (`beat`: a drum loop of your own, written in 樂器 or taken from a song's drums, played as the song's groove; Jay 12-08.)
+export const ROLES = ['riff', 'phrase', 'bass', 'beat', 'hat', 'fill', 'kick', 'sub', 'snare', 'tick', 'roll', 'off'];
 
 // Arrangement rules (see MAP.md, "How it works"):
 // a hook may lift to a related groove, never a foreign one;
@@ -204,6 +205,8 @@ class Song {
     }
   }
   drums(style, bar, nbars, k, dress = null) {   // k: the song's drum kit; dress: { flavors, turn } (a varied song's)
+    // (A beat of your own (`k.beat`): it is the groove, as you wrote it, wherever the drums play; Jay 12-08: "creating music yourself usually end bad".)
+    if (k.beat != null) return this.loop(k.beat, bar, nbars);
     for (let br = bar; br < bar + nbars; br++) {
       if (this.rest.has(br)) continue;
       const t = br * 4;
@@ -730,7 +733,8 @@ export function makeSong(pieces, sr, seed, { analysis, bpm, roles, minBars = 25,
   // an 808, and the rest; a missing kick or 808 is played by the other.
   const kicks = pool.kick;
   const kick = kicks[0] ?? pick(pool.sub), heavy = kicks[1] ?? kick, snare = pick(pool.snare);
-  const kit = { kick, heavy, sub: pick(pool.sub) ?? heavy, snare, tick: pick(pool.tick), roll: pick(pool.roll) ?? snare, fill: pick(pool.fill) };
+  const kit = { kick, heavy, sub: pick(pool.sub) ?? heavy, snare, tick: pick(pool.tick), roll: pick(pool.roll) ?? snare, fill: pick(pool.fill), beat: pool.beat[0] ?? null };
+  const hookKit = { ...kit, beat: pool.beat[1] ?? kit.beat };   // (a second beat of your own: the hooks')
   // (An arranged song that went up a key for its last hook ends there: its outro and last hit on the lifted 808.)
   const endKit = P?.outroLifted && P.liftSub != null ? { ...kit, sub: P.liftSub } : kit;
 
@@ -798,7 +802,7 @@ export function makeSong(pieces, sr, seed, { analysis, bpm, roles, minBars = 25,
       const lifted = hooks > 1 && hookNo === hooks && P.lift?.length > 0;   // (the last hook, a key higher)
       const own = lifted ? P.liftBass : P.hookBass;
       riff(b, L, lifted ? P.lift : hookNo > 2 && P.hook3?.length ? P.hook3 : hookNo > 1 && P.hook2?.length ? P.hook2 : hookSet); bass(b, L, 0, own?.length ? own : null);
-      s.drums(hookStyle, b, L, lifted && P.liftSub != null ? { ...kit, sub: P.liftSub } : kit, dress && (hookNo === hooks ? dress.last : dress.hook)); if (arrange && L === 8 && hookHat2 != null) s.loop(hookHat, b, 4), s.loop(hookHat2, b + 4, 4);   // (an arranged song's hook: its hats change halfway)
+      s.drums(hookStyle, b, L, lifted && P.liftSub != null ? { ...hookKit, sub: P.liftSub } : hookKit, dress && (hookNo === hooks ? dress.last : dress.hook)); if (arrange && L === 8 && hookHat2 != null) s.loop(hookHat, b, 4), s.loop(hookHat2, b + 4, 4);   // (an arranged song's hook: its hats change halfway)
       else s.loop(hookHat, b, L);
       if (layerFits && !lifted && (hookLayer || hookNo === hooks)) riff(b, L, [layer]);
     } else if (t === 'break') {   // strip back: no drums, no bass

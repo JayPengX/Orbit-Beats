@@ -824,7 +824,7 @@ function showPieces() {
     const short = baseName(sources[p.src]?.name || '').replace(/^♪\s*/, '') || String(i + 1);
     tile.innerHTML = `<button type="button" aria-label="${esc(W(`試聽第 ${i + 1} 段，${beats.toFixed(1)} 拍`, `Play piece ${i + 1}, ${beats.toFixed(1)} beats`))}${from ? ` · ${esc(from)}` : ''}"><b data-ctl="make-piece">${i + 1}</b><span data-ctl="make-piece">${beats < 10 ? beats.toFixed(1) : Math.round(beats)} ${W('拍', 'beats')}</span><span class="ing" data-ctl="make-ingredients">${icon(mineClip ? 'note' : 'wave')}<b>${esc(short)}</b></span></button>
       <select data-ctl="make-roles" aria-label="${esc(W(`第 ${i + 1} 段的角色`, `Piece ${i + 1} role`))}">${ROLES.map(x => `<option value="${x}"${x === roles[i] ? ' selected' : ''}>${esc(name(ROLE_NAMES, x))}</option>`).join('')}</select>
-      <button type="button" class="more" aria-label="${esc(W(`第 ${i + 1} 段：更多`, `Piece ${i + 1}: more`))}">⋯</button>`;
+      <button type="button" class="drop" aria-label="${esc(W(`拿掉第 ${i + 1} 段`, `Remove piece ${i + 1}`))}">${icon('close')}</button>`;
     tile.classList.toggle('off', roles[i] === 'off');
     // (A clip made on the instruments: marked ♪.)
     tile.classList.toggle('mine', String(sources[p.src]?.name || '').startsWith('♪'));
@@ -1051,8 +1051,9 @@ $('pieces').addEventListener('change', e => {
   keepKit();
 });
 $('pieces').addEventListener('click', e => {
-  const more = e.target.closest('.piece .more');
-  if (more) return menu(more, [{ label: W('刪除這一段', 'Delete this piece'), icon: 'close', danger: true, onClick: () => removePiece(+more.parentNode.dataset.i) }]);
+  // (One tap takes a piece out, 復原 in the toast; Jay 12-08: "no way to easily remove the clips I added".)
+  const drop = e.target.closest('.piece .drop');
+  if (drop) return removePiece(+drop.parentNode.dataset.i);
   const btn = e.target.closest('.piece button');
   if (!btn) return;
   const again = playing && playing.btn === btn;
@@ -1120,7 +1121,7 @@ function removePiece(i) {
   undos.push('piece', nowKit());
   const left = dropPieces({ pieces, sources, roles, edited }, new Set([i]));
   restoreKit({ ...left, bpm }, null);
-  undoToast(W(`已刪除第 ${i + 1} 段`, `Piece ${i + 1} deleted`));
+  undoToast(W(`已拿掉第 ${i + 1} 段`, `Piece ${i + 1} removed`));
 }
 async function clearAll() {
   if (!pieces.length) return;
@@ -1183,8 +1184,8 @@ $('my-kits').onclick = kitsSheet;
 //
 // Rendered at the kit's tempo (the studio's own when there's no kit yet), a
 // source of its own; a drum clip brings its drums as one-shots too (大鼓,
-// 小鼓, 閉鈸, 808), so the songs' grooves play your sounds. Its pieces'
-// roles set by hand (a drum loop 過門, a bass line 貝斯, a melody Riff),
+// 小鼓, 閉鈸, 808) for the fills and build-ups. Its pieces' roles set by hand
+// (a drum loop 鼓組: the songs' groove, as written; a bass line 貝斯, a melody Riff),
 // the kit's other hand-set roles and tempo kept.
 function addClip(clip) {
   const had = pieces.length > 0;
@@ -1193,7 +1194,7 @@ function addClip(clip) {
   const n = sources.filter(s => String(s.name).startsWith('♪')).length + 1;
   const made = [];
   if (clip.kind === 'drums') {
-    made.push({ src: { name: `♪ ${W('鼓組', 'Drums')} ${n}`, ...renderClip(clip, rate, tempo) }, role: 'fill' });
+    made.push({ src: { name: `♪ ${W('鼓組', 'Drums')} ${n}`, ...renderClip(clip, rate, tempo), whole: true }, role: 'beat' });
     const used = d => (clip.steps[d] || []).some(Boolean);
     const shot = (d, role, midi = 36) => {
       const x = voice(d, midi, rate);
@@ -1408,7 +1409,7 @@ async function makeBatch(count = cfg().count) {
       const song = await makeOne(recipeOf({ seed: list[k].seed }), songTitle(list[k].seed));
       songs.push(song);
       rows.fill(k, songRow(song));
-      autoKeep(song);
+      offerKeep(song);
       // (The first one plays as soon as it's made, unless something else already is; the rest follow it.)
       if (k === 0 && !P.state()?.playing) playRow(song);
       else P.relist(songs.map(x => P.track(x)));
@@ -1445,7 +1446,7 @@ async function bandBatch(count) {
       const song = await bandSong({ ...spec, seconds: settings.length });
       songs.push(song);
       rows.fill(k, songRow(song));
-      autoKeep(song);
+      offerKeep(song);
       // (The first one plays as soon as it's made, unless something else already is; the rest follow it.)
       if (k === 0 && !P.state()?.playing) playRow(song);
       else P.relist(songs.map(x => P.track(x)));
@@ -1476,7 +1477,7 @@ async function another(from, recipe, title) {
   const at = songs.indexOf(from);
   if (at >= 0) songs.splice(at + 1, 0, song);
   else songs.unshift(song);
-  autoKeep(song);
+  offerKeep(song);
   $('out').hidden = false;
   const row = songRow(song);
   const anchor = $('songs').querySelector(`.song[data-id="${CSS.escape(from.id)}"]`);
@@ -1608,7 +1609,7 @@ async function makeRemix(base, choice, title, fromId) {
   const old = remixes.findIndex(s => s.id === song.id);
   if (old >= 0) remixes.splice(old, 1);
   remixes.unshift(song);
-  autoKeep(song);
+  offerKeep(song);
   while (remixes.length > 12) {
     const o = remixes.pop();
     if (nowPlaying?.id !== o.id) URL.revokeObjectURL(o.url);
@@ -1674,8 +1675,8 @@ function addAudioClip({ title, section, part, audio, bpm: clipBpm }) {
   const f = bpm / clipBpm;
   if (had && f > 0.5 && f < 2 && Math.abs(f - 1) > 0.01) ({ L, R } = retime({ L, R, sr: csr }, f));
   const label = [title, section, part === 'all' ? '' : name(PART_NAMES, part)].filter(Boolean).join(' · ');
-  const role = { all: 'riff', melody: 'riff', drums: 'fill', bass: 'bass' }[part] || 'riff';
-  return insertMade([{ src: { name: `♪ ${label}`, sr: csr, L, R }, role }], had ? bpm : Math.round(clipBpm), had);
+  const role = { all: 'riff', melody: 'riff', drums: 'beat', bass: 'bass' }[part] || 'riff';
+  return insertMade([{ src: { name: `♪ ${label}`, sr: csr, L, R, whole: true }, role }], had ? bpm : Math.round(clipBpm), had);
 }
 function pickGroove(song) {
   const s = sheet({
@@ -2124,9 +2125,36 @@ async function fillSounds() {
   }
 }
 
-// One rule for what's kept: a song you make is kept in 資料庫 as it's made
-// (做歌, 樂器, 即興, 重新混音, a variation); a radio song when you ♡ it. The
-// toast counts what was just kept, and 復原 takes those out again.
+// What's kept (Jay 12-08: "don't default add all created songs to my library"): a song you make
+// (做歌, 重新混音, a variation) waits in its list until you ♡ it, or 全部存 on the toast that counts
+// what was just made (`offerKeep`); a radio song when you ♡ it. Only a take recorded in 即興 is kept
+// as it's made (its row lists 資料庫's takes), and its toast's 復原 takes it out again.
+let offered = [];
+let offerTimer = 0;
+function offerKeep(song) {
+  offered = offered.filter(s => s.id !== song.id).concat(song);
+  clearTimeout(offerTimer);
+  // (A batch counts as one: the count runs till 6 s after its last song is made.)
+  const reset = () => (offerTimer = busy ? setTimeout(reset, 6000) : (offered = [], 0));
+  offerTimer = setTimeout(reset, 6000);
+  const these = [...offered];
+  document.querySelector('.q-toast.offer-keep')?.remove();
+  const t = toast(these.length > 1 ? W(`做好 ${these.length} 首：喜歡的按 ♡ 存到資料庫`, `${these.length} made: ♡ the ones to keep`) : W('做好了：喜歡就按 ♡ 存到資料庫', 'Made: ♡ it to keep it'), { ms: 6000 });
+  t.classList?.add('offer-keep');
+  t.append?.(
+    h('button', {
+      type: 'button',
+      class: 'toast-undo',
+      text: these.length > 1 ? W('全部存', 'Keep all') : W('存', 'Keep'),
+      onclick: async () => {
+        t.remove();
+        offered = [];
+        for (const s of these) if (!lib.has(s.id)) await keepSong({ ...s, from: s.from || 'made' }, { quiet: true });
+        toast(W('已存到資料庫', 'Kept in Library'));
+      }
+    })
+  );
+}
 let autoKept = [];
 let autoTimer = 0;
 let autoKeeping = 0;

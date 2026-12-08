@@ -190,10 +190,10 @@ async function run(mode, fn, store = STORE) {
 }
 // { sources: [{ name, sr, L, R }], at }: R left out when it's L (mono).
 export const saveLast = sources =>
-  run('readwrite', s => s.put({ at: Date.now(), sources: sources.map(x => ({ name: x.name, sr: x.sr, L: x.L, R: x.R === x.L ? null : x.R })) }, 'last')).catch(() => {});
+  run('readwrite', s => s.put({ at: Date.now(), sources: sources.map(x => ({ name: x.name, sr: x.sr, L: x.L, R: x.R === x.L ? null : x.R, ...(x.whole ? { whole: true } : {}) })) }, 'last')).catch(() => {});
 export async function loadLast() {
   const kept = await run('readonly', s => s.get('last')).catch(() => null);
-  return kept?.sources?.length ? kept.sources.map(x => ({ name: x.name, sr: x.sr, L: x.L, R: x.R || x.L })) : null;
+  return kept?.sources?.length ? kept.sources.map(x => ({ name: x.name, sr: x.sr, L: x.L, R: x.R || x.L, ...(x.whole ? { whole: true } : {}) })) : null;
 }
 export const forgetLast = () => run('readwrite', s => s.delete('last')).catch(() => {});
 

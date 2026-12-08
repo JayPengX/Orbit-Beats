@@ -9,13 +9,13 @@
 // a hit's level goes into the take with it, and a choked hit is cut where
 // the next hit of its group starts, so the song is what was heard.
 
-export const LOOPING = new Set(['riff', 'bass', 'hat', 'fill']);
+export const LOOPING = new Set(['riff', 'bass', 'beat', 'hat', 'fill']);
 // The grids a one-shot snaps to: a 16th, an 8th, a beat, or none (as tapped).
 export const GRIDS = { 16: 0.25, 8: 0.5, 4: 1, 0: 0 };
 
 // The pads: every piece in use, by role (loops first), with how it plays.
 export function padsOf(roles, loops) {
-  const order = ['riff', 'phrase', 'bass', 'hat', 'fill', 'kick', 'sub', 'snare', 'roll', 'tick'];
+  const order = ['riff', 'phrase', 'bass', 'beat', 'hat', 'fill', 'kick', 'sub', 'snare', 'roll', 'tick'];
   return roles
     .map((role, i) => ({ i, role, loop: LOOPING.has(role), beats: loops[i] || 4 }))
     .filter(p => p.role !== 'off')

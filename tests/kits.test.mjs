@@ -49,3 +49,21 @@ test('sources: a pack at one rate (the first one), each file split on its own si
   assert.equal(resample(b, 44100, 44100), b);
   assert.equal(baseName('808 Long.WAV'), '808 Long');
 });
+
+// Jay 12-08: 取出片段 "should be full clip not a bunch smaller clips that make up of that".
+test('a clip taken from a song (♪) or a piece kept on its own stays one piece, silences and all', async () => {
+  const { dropPieces } = await import('../public/lib/kitops.mjs');
+  const gap = n => new Float32Array(n);
+  const join = (...xs) => { const o = new Float32Array(xs.reduce((n, x) => n + x.length, 0)); let i = 0; for (const x of xs) o.set(x, i), (i += x.length); return o; };
+  const a = join(tone(4800), gap(19200), tone(4800), gap(19200), tone(4800));
+  const opts = { silenceDb: -60, minGap: 0.2 };
+  assert.equal(splitAll([{ name: 'loops.wav', sr: 48000, L: a, R: a }], opts).length, 3, 'a file of your own is cut at its silences');
+  const clip = splitAll([{ name: '♪ 夜車 · 副歌', sr: 48000, L: a, R: a }], opts);
+  assert.equal(clip.length, 1);
+  assert.equal(clip[0].L.length, a.length);
+  // (A piece taken out: the others become sources of their own, each one piece again.)
+  const k = { sources: [{ name: 'loops.wav', sr: 48000, L: a, R: a }], pieces: splitAll([{ name: 'loops.wav', sr: 48000, L: a, R: a }], opts), roles: ['kick', 'riff', 'bass'], edited: new Set() };
+  const left = dropPieces(k, new Set([1])).sources;
+  assert.ok(left.every(s => s.whole));
+  assert.equal(splitAll(left, opts).length, 2);
+});

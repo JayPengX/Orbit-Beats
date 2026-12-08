@@ -77,4 +77,4 @@ export function bandPads(sp) {
   }));
 }
 // The colour of a kit's pad, by its role.
-export const FAMILY = { riff: 'chords', phrase: 'melody', bass: 'bass', hat: 'hat', fill: 'drum', kick: 'drum', sub: 'drum', snare: 'drum', roll: 'drum', tick: 'drum' };
+export const FAMILY = { riff: 'chords', phrase: 'melody', bass: 'bass', beat: 'drum', hat: 'hat', fill: 'drum', kick: 'drum', sub: 'drum', snare: 'drum', roll: 'drum', tick: 'drum' };

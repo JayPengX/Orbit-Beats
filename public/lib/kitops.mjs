@@ -10,7 +10,8 @@ export function dropPieces({ pieces, sources, roles, edited }, drop) {
   const left = keep.map(i => {
     const p = pieces[i];
     const s = sources[p.src] || {};
-    return { name: s.name || '', sr: s.sr, L: p.L, R: p.R };
+    // (Each already a piece: kept whole, never cut again.)
+    return { name: s.name || '', sr: s.sr, L: p.L, R: p.R, whole: true };
   });
   return { sources: left, roles: keep.map(i => roles[i]), edited: new Set(keep.flatMap((i, n) => (edited.has(i) ? [n] : []))) };
 }
@@ -61,12 +62,12 @@ export function namedKit({ id, name, at = Date.now(), sources, roles, edited, bp
     bpm,
     count,
     roles: set,
-    sources: sources.map(x => ({ name: x.name, sr: x.sr, L: x.L, R: x.R === x.L ? null : x.R }))
+    sources: sources.map(x => ({ name: x.name, sr: x.sr, L: x.L, R: x.R === x.L ? null : x.R, ...(x.whole ? { whole: true } : {}) }))
   };
 }
 // A kept kit as the page can open it: sources, tempo and { piece number: role } set by hand.
 export const kitFrom = kept => ({
-  sources: kept.sources.map(x => ({ name: x.name, sr: x.sr, L: x.L, R: x.R || x.L })),
+  sources: kept.sources.map(x => ({ name: x.name, sr: x.sr, L: x.L, R: x.R || x.L, ...(x.whole ? { whole: true } : {}) })),
   bpm: kept.bpm,
   set: kept.roles || {}
 });

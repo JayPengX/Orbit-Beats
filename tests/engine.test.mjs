@@ -242,3 +242,30 @@ test('the randomness is uniform enough and normal() is centred', () => {
   const picks = new Set(Array.from({ length: 1500 }, () => r.choice(STYLES)));
   assert.equal(picks.size, STYLES.length);
 });
+
+// Jay 12-08: "creating music yourself usually end bad": a beat written in 樂器 (or a song's drums taken out) only ever
+// played as a fill, the songs' own grooves in its place. As 鼓組 (`beat`) it is the groove, as written, wherever drums play.
+test('a beat of your own is the song\'s groove: under every bar of every verse and hook, no other kick pattern on top', () => {
+  const drumBars = (roles, seed) => {
+    const { events, info } = makeSong(pieces, rec.sr, seed, { analysis, roles, humanize: 0 });
+    let at = 0;
+    const bars = [];
+    for (const [t, L] of info.plan) {
+      if (t === 'verse' || t === 'hook') for (let b = at; b < at + L; b++) bars.push(b);
+      at += L;
+    }
+    const on = i => events.filter(e => e.i === i).map(e => e.beat);
+    // (A downbeat's kick inside a verse or hook: the groove's, never a fill's, which come from beat 2.5 on.)
+    const kicks = [9, 21, 23].flatMap(on).filter(q => bars.includes(Math.floor(q / 4)) && q % 4 < 2.5);
+    return { bars, beat: on(6), kicks };
+  };
+  for (const seed of [3, 11, 29]) {
+    const own = drumBars(DEMO.map((x, i) => (i === 6 ? 'beat' : x)), seed);
+    // (Piece 6 is two bars long: one starting in every bar or the one before, the bars it lays out for aside.)
+    const covered = own.bars.filter(b => own.beat.some(q => q <= b * 4 && q > b * 4 - 8));
+    assert.ok(covered.length >= own.bars.length * 0.9, `seed ${seed}: ${covered.length} of ${own.bars.length} bars`);
+    assert.equal(own.kicks.length, 0, `seed ${seed}: the groove's kicks on top of your beat`);
+    // (The same kit without a beat of its own: the groove's kicks, as before.)
+    assert.ok(drumBars(DEMO, seed).kicks.length > 0);
+  }
+});

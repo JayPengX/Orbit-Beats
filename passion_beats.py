@@ -30,7 +30,7 @@ B = 60 / 120 * sr   # samples per beat, once the tempo is known
 pc = {}
 
 # what a piece does in a song (the same as public/engine.mjs; see MAP.md)
-ROLES = ['riff','phrase','bass','hat','fill','kick','sub','snare','tick','roll','off']
+ROLES = ['riff','phrase','bass','beat','hat','fill','kick','sub','snare','tick','roll','off']   # beat: a drum loop of your own, played as the song's groove
 
 def load_pieces(path, pieces_dir=None, silence_db=-90, min_gap=0.2):
     """Split the recording on runs of silence and store pieces in `pc`, each
@@ -585,6 +585,7 @@ class Song:
             if not fit: break
             i=s.py.choice(fit); s.hit(i,t); t+=s.per[i]
     def drums(s,style,bar,nbars,k,dress=None):   # k: the song's drum kit; dress: (flavors, turn) of a varied song
+        if k.get('beat') is not None: return s.loop(k['beat'],bar,nbars)   # a beat of your own: it is the groove, as it was written
         for br in range(bar,bar+nbars):
             if br in s.rest: continue
             t=br*4
@@ -637,7 +638,7 @@ class Song:
 # nothing clips whatever the format.
 
 BUSES = ['drums','hats','bass','keys']
-BUS_OF = dict(riff='keys',phrase='keys',bass='bass',hat='hats',tick='hats',fill='drums',kick='drums',sub='drums',snare='drums',roll='drums')
+BUS_OF = dict(riff='keys',phrase='keys',bass='bass',hat='hats',tick='hats',beat='drums',fill='drums',kick='drums',sub='drums',snare='drums',roll='drums')
 MIX = dict(on=True,drums=0,hats=-2,bass=-1,keys=-1,reverb=0.25,delay=0.2,pump=0.3,sweep=True,width=0.4,fade=False)   # levels in dB, the rest 0-1
 LIMITS = dict(drums=(-24,6),hats=(-24,6),bass=(-24,6),keys=(-24,6),reverb=(0,1),delay=(0,1),pump=(0,1),width=(0,1))
 db_gain = lambda d: 10 ** (d / 20)
@@ -945,7 +946,8 @@ def make(seed,path,styles,humanize,roles,loops,chroma,mix=None,stems=False,arran
     snare=pick(pool['snare']); sub=pick(pool['sub'])
     roll=pick(pool['roll'])
     kit=dict(kick=kick,heavy=heavy,sub=heavy if sub is None else sub,snare=snare,tick=pick(pool['tick']),
-             roll=snare if roll is None else roll,fill=pick(pool['fill']))
+             roll=snare if roll is None else roll,fill=pick(pool['fill']),beat=pool['beat'][0] if pool['beat'] else None)
+    hook_kit={**kit,'beat':pool['beat'][1] if len(pool['beat'])>1 else kit['beat']}   # (a second beat of your own: the hooks')
     drawn=plan_song(R)   # (drawn even when arranged by hand, so every later choice is the seed's)
     plan=arranged or drawn; bars=plan[-1][1]+plan[-1][2]; hooks=sum(t=='hook' for t,_,_ in plan)
     s=Song(bars,r,humanize,loops)
@@ -994,7 +996,7 @@ def make(seed,path,styles,humanize,roles,loops,chroma,mix=None,stems=False,arran
             lifted=hooks>1 and hook_no==hooks and bool(P.get('lift'))   # (the last hook, a key higher)
             own=P.get('liftBass') if lifted else P.get('hookBass')
             riff(b,L,P['lift'] if lifted else P['hook3'] if hook_no>2 and P.get('hook3') else P['hook2'] if hook_no>1 and P.get('hook2') else hook_set); bass(b,L,0,own or None)
-            s.drums(hook_style,b,L,{**kit,'sub':P['liftSub']} if lifted and P.get('liftSub') is not None else kit,dress and (dress['last'] if hook_no==hooks else dress['hook']))
+            s.drums(hook_style,b,L,{**hook_kit,'sub':P['liftSub']} if lifted and P.get('liftSub') is not None else hook_kit,dress and (dress['last'] if hook_no==hooks else dress['hook']))
             if arrange and L==8 and hook_hat2 is not None: s.loop(hook_hat,b,4); s.loop(hook_hat2,b+4,4)   # (an arranged song's hook: its hats change halfway)
             else: s.loop(hook_hat,b,L)
             if layer_fits and not lifted and (hook_layer or hook_no==hooks): riff(b,L,[layer])

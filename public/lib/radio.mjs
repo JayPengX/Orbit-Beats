@@ -1705,7 +1705,7 @@ function shape(song, bpm) {
 
 // The parts a remix may leave out, and the pieces each is.
 export const PART_LIST = ['drums', 'bass', 'melody'];
-const PART_ROLES = { drums: ['hat', 'fill', 'kick', 'snare', 'tick', 'roll', 'sub'], bass: ['bass', 'sub'], melody: ['riff', 'phrase'] };
+const PART_ROLES = { drums: ['beat', 'hat', 'fill', 'kick', 'snare', 'tick', 'roll', 'sub'], bass: ['bass', 'sub'], melody: ['riff', 'phrase'] };
 // One song. -> { audio, info } (info: makeSong's, and the spec's key, mood and plan)
 // (20, 2026-11-10: tunes built from a motif and kept off the chords' half steps; songs kept from 19 are made again.)
 // (21, 2026-11-10: a song's own loops, rhythms and hook harmony; its ring kept with it, not mixed into the next: songs kept from 20 started on the last one's crash.)
