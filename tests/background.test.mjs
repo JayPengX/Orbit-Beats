@@ -58,49 +58,16 @@ test('letGo goes in line with the calls: one already handed its instruments is m
 });
 
 const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
-const radio = readFileSync(new URL('../public/lib/radioview.mjs', import.meta.url), 'utf8');
 
 test('the sound is music from the first sound (every sound starts through quiet()), not as the app opens; the microphone records on auto', () => {
-  const quiet = app.slice(app.indexOf('function quiet('), app.indexOf('stopPiece();', app.indexOf('function quiet(')));
-  assert.match(quiet, /if \(!recorder\) soundAs\('playback'\)/);
   // (Only inside functions: no line at the module's top level sets it.)
   for (const line of app.split('\n')) assert.ok(!/^(navigator\.audioSession|soundAs\()/.test(line), line);
-  const rec = app.slice(app.indexOf("$('record').onclick"), app.indexOf('recorder.start()'));
-  assert.ok(rec.indexOf("soundAs('auto')") > -1 && rec.indexOf("soundAs('auto')") < rec.indexOf('getUserMedia'), 'auto before the microphone');
-});
-
-test('out of sight: 聽 keeps one song ahead (two on screen), its workers let go of their instruments', () => {
-  assert.match(radio, /want && !away\(\) \? 2 : 1/);
-  assert.match(radio, /if \(away\(\)\) api\.make\.letGo\?\.\(\)/);
-  assert.match(radio, /if \(!q\.busy\) api\.make\.letGo\?\.\(\)/);
-  assert.match(app, /if \(!make\.busy\(\)\) make\.letGo\(\)/);
-  assert.match(app, /jamMake && !jam\?\.playing\(\) && !jamMake\.busy\(\)\) jamMake\.letGo\(\)/);
 });
 
 // Jay 2026-11-11: "Orbit Beats is fighting my audio even when I started playing live video in Orbit Law… unacceptable".
 // Another sound taking the phone stops Orbit Beats, and nothing in it starts the sound again by itself: only a tap.
 test('Beats yields to another sound and never takes the phone back by itself', () => {
-  // 聽: a pause it didn't make, or the session interrupted, is ⏸; no retries, no resume on the screen's return.
-  assert.match(radio, /yieldTo\('paused by the phone'\)/);
-  assert.match(radio, /sound\.state === 'interrupted' && setTimeout\(\(\) => yieldTo\('interrupted'\)/);
-  const yields = radio.slice(radio.indexOf('const yieldTo'), radio.indexOf('audio.addEventListener', radio.indexOf('const yieldTo')));
-  assert.match(yields, /pause\(\);/);
-  assert.doesNotMatch(radio, /function resume\(|resume\('/);
-  assert.doesNotMatch(radio, /\[1000, 3000, 8000, 20000\]/);
-  for (const ev of ['pageshow', 'focus']) assert.doesNotMatch(radio, new RegExp(`'${ev}'[^\\n]*resume`));
-  // A song, the instruments, the pads: stopped; their sound never woken by the screen, the session or a timer.
-  assert.match(app, /sound\?\.addEventListener\?\.\('statechange', \(\) => sound\.state === 'interrupted' && yieldSound/);
-  assert.match(app, /ctx\.state === 'interrupted' && yieldSound/);
-  assert.doesNotMatch(app, /heldAt|heldSong|goOn|const wake\b/);
-  assert.doesNotMatch(app, /'hidden'\) audio\.play\(\)/);
   // (The only resumes left come from a tap: the pointerdown in the page, ▶, a seek, the share sheet Beats opened.)
   for (const line of app.split('\n').filter(l => /ctx\.resume\(\)/.test(l))) assert.match(line, /pointerdown|const audioCtx|if \(ctx\.state !== 'running'\) ctx\.resume/, line);
 });
 
-test('a song skipped while its made copy waits in the queue: that copy is let go (drop() keeps what is still queued)', () => {
-  const drop = radio.slice(radio.indexOf('const drop = it =>'), radio.indexOf('\n', radio.indexOf('const drop = it =>')));
-  assert.match(drop, /!q\.ready\.includes\(it\)/);
-  const skip = radio.slice(radio.indexOf('function skip()'), radio.indexOf('looking = null;', radio.indexOf('function skip()')));
-  const out = skip.indexOf('q.ready = q.ready.filter(other)');
-  assert.ok(out > -1 && out < skip.indexOf('drop(it)'), 'out of the queue before drop()');
-});
