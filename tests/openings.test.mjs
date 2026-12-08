@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { STYLES } from '../public/engine.mjs';
-import { radioSpec, radioKit, SOUND } from '../public/lib/radio.mjs';
+import { radioSpec, radioKit } from '../public/lib/radio.mjs';
 
 const SR = 8000;
 test('songs open their groove’s way, not all on the pad and the arpeggio', () => {
