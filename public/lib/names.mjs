@@ -18,7 +18,7 @@ export const STYLE_NAMES = {
 // (The order, kept where the worker can read it too: engine.mjs.)
 export { STYLE_ORDER } from '../engine.mjs';
 export const SECTION_NAMES = { intro: ['前奏', 'Intro'], verse: ['主歌', 'Verse'], pre: ['導歌', 'Pre-hook'], hook: ['副歌', 'Hook'], break: ['間奏', 'Break'], bridge: ['橋段', 'Bridge'], outro: ['尾奏', 'Outro'] };
-export const ROLE_NAMES = { riff: ['Riff', 'Riff'], phrase: ['樂句', 'Phrase'], bass: ['貝斯', 'Bass'], hat: ['閉鈸', 'Hats'], fill: ['過門', 'Fill'], kick: ['大鼓', 'Kick'], sub: ['808', '808'], snare: ['小鼓', 'Snare'], tick: ['滴答', 'Tick'], roll: ['滾奏', 'Roll'], off: ['不用', 'Not used'] };
+export const ROLE_NAMES = { riff: ['Riff', 'Riff'], phrase: ['樂句', 'Phrase'], bass: ['貝斯', 'Bass'], beat: ['鼓組', 'Beat'], hat: ['閉鈸', 'Hats'], fill: ['過門', 'Fill'], kick: ['大鼓', 'Kick'], sub: ['808', '808'], snare: ['小鼓', 'Snare'], tick: ['滴答', 'Tick'], roll: ['滾奏', 'Roll'], off: ['不用', 'Not used'] };
 export const BUS_NAMES = { drums: ['鼓', 'Drums'], hats: ['閉鈸', 'Hats'], bass: ['貝斯', 'Bass'], keys: ['旋律', 'Melody'], fx: ['殘響', 'Echo & room'] };
 
 // An id in the reader's language (the id itself when it has no words).

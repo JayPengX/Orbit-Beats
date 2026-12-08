@@ -43,7 +43,11 @@ function keyOf(s, a, b) {
   for (let k = 0; k < 32; k++) h = (h * 31 + Math.round((L[a + Math.floor(((b - a - 1) * k) / 31)] || 0) * 1e6)) | 0;
   return `${s.sr}:${L.length}:${a}:${b}:${h}`;
 }
-const longSpans = (s, opts) => silenceSpans(s, opts).filter(([a, b]) => b - a >= LONG * s.sr);
+// A clip kept whole (Jay 12-08: 取出片段 "should be full clip not a bunch smaller clips"): one taken
+// from a song or made on the instruments (named ♪), or a piece already cut and kept on its own
+// (`whole`, lib/kitops.mjs dropPieces). Never split or listened to for its beat again.
+export const isWhole = s => Boolean(s.whole) || String(s.name || '').startsWith('♪');
+const longSpans = (s, opts) => (isWhole(s) ? [] : silenceSpans(s, opts).filter(([a, b]) => b - a >= LONG * s.sr));
 // Every long stretch of the sources heard for its beat (the ones not heard
 // before), `plan(x, sr)` doing the listening (a worker's; here by default).
 export async function planAll(sources, opts, plan = (x, sr) => planCuts(x, sr)) {
@@ -84,6 +88,7 @@ function cut(s, a, b, eased) {
 // `cutBy` ('silence', 'bars' or 'hits').
 export function splitAll(sources, opts) {
   return sources.flatMap((s, src) =>
+    isWhole(s) ? (s.L.length ? [{ ...cut(s, 0, s.L.length, false), src, cutBy: 'whole' }] : []) :
     silenceSpans(s, opts).flatMap(([a, b]) => {
       const p = b - a >= LONG * s.sr ? plans.get(keyOf(s, a, b)) : null;
       if (!p?.cuts || p.how === 'whole') return [{ ...cut(s, a, b, false), src, cutBy: 'silence' }];

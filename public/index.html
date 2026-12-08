@@ -123,7 +123,8 @@ button { cursor: pointer; }
 .pieces:empty { display: none; }
 .way.danger { background: var(--fill); color: var(--bad, #d70015); }
 .piece { position: relative; }
-.piece .more { position: absolute; top: 0; right: 0; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--text-2); font-size: 16px; line-height: 1; }
+.piece .drop { position: absolute; top: 0; right: 0; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--text-2); line-height: 1; display: grid; place-items: center; }
+.piece .drop svg { width: 16px; height: 16px; }
 .toast-undo { border: 0; background: none; color: var(--accent); font: inherit; font-weight: 700; padding: 0 0 0 6px; }
 .piece { border-radius: 10px; background: var(--fill); overflow: hidden; }
 .piece button {
@@ -641,7 +642,7 @@ body.lv-simple #pieces .piece > button:first-child { width: 100%; height: 100%; 
 .piece .ing { display: flex; flex-direction: column; align-items: center; gap: 4px; max-width: 100%; pointer-events: none; }
 .piece .ing svg { width: 22px; height: 22px; color: var(--accent); }
 .piece .ing b { max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
-body.lv-simple #pieces .piece .more { width: 28px; height: 28px; }
+body.lv-simple #pieces .piece .drop { width: 28px; height: 28px; }
 .add-rows { display: flex; flex-direction: column; gap: 8px; padding: 4px 0 8px; }
 .add-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 56px; padding: 0 16px; border: 0; border-radius: 16px; background: var(--fill); color: var(--text); font-size: 17px; font-weight: 600; text-align: left; touch-action: manipulation; }
 .add-row svg { width: 24px; height: 24px; color: var(--accent); flex: none; }

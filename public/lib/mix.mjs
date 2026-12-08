@@ -20,7 +20,7 @@
 
 export const BUSES = ['drums', 'hats', 'bass', 'keys'];
 // Each role's bus.
-export const BUS_OF = { riff: 'keys', phrase: 'keys', bass: 'bass', hat: 'hats', tick: 'hats', fill: 'drums', kick: 'drums', sub: 'drums', snare: 'drums', roll: 'drums' };
+export const BUS_OF = { riff: 'keys', phrase: 'keys', bass: 'bass', hat: 'hats', tick: 'hats', beat: 'drums', fill: 'drums', kick: 'drums', sub: 'drums', snare: 'drums', roll: 'drums' };
 // The stems a song comes apart into: its buses, and the echo and room ('fx').
 export const STEMS = [...BUSES, 'fx'];
 
