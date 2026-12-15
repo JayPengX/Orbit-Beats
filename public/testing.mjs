@@ -1,5 +1,5 @@
 // Orbit Beats' own switches in the kit's 測試工具 (hidden until unlocked:
-// Orbit Pass › seven taps on 除錯紀錄). Read where they act as
+// Orbit Pass › seven taps on 一般). Read where they act as
 // globalThis.ORBIT_TEST?.flags?.<name>; the kit's clock and network switches
 // work here as everywhere (its network leaves the app's own files alone, the
 // instruments among them: hence instruments below). Nothing here is saved to
