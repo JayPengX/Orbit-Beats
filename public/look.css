@@ -773,3 +773,11 @@ html[data-look='native'] .bt-say-note {
 html[data-look='native'] .bt-say-note:empty {
   display: none;
 }
+
+/* The track text shrinks inside the header, leaving the transport controls in place. */
+html[data-look='native'] .bt-head { min-width: 0; }
+html[data-look='native'] .bt-cover { box-shadow: 0 6px 16px -8px rgb(0 0 0 / 48%); }
+.bt-part:focus-visible, .bt-play:focus-visible { outline: 2px solid var(--q-label); outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .bt-part > i { transition: background-color 160ms ease-out; }
+}
