@@ -781,3 +781,17 @@ html[data-look='native'] .bt-cover { box-shadow: 0 6px 16px -8px rgb(0 0 0 / 48%
 @media (prefers-reduced-motion: no-preference) {
   .bt-part > i { transition: background-color 160ms ease-out; }
 }
+
+/* Adaptive */
+
+html[data-look='native'] .np {
+  isolation: isolate; background-image: radial-gradient(ellipse at 50% 20%, color-mix(in srgb,var(--accent) 15%, transparent), transparent 66%);
+}
+html[data-look='native'] .np-cover { border-radius: 7%; box-shadow: 0 28px 44px -26px #000a,0 6px 18px -9px #0005; }
+html[data-look='native'] .np-title { letter-spacing: -.02em; text-wrap: balance; }
+html[data-look='native'] .np-play { box-shadow: 0 8px 22px -10px var(--accent); }
+html[data-look='native'] .bt-now { background: linear-gradient(155deg,var(--a-tint),var(--q-surface) 72%); box-shadow: var(--a-depth); }
+@media (prefers-reduced-motion:no-preference) {
+  .np-play,.bt-play { transition: scale .16s ease-out; }
+  .np-play:active,.bt-play:active { scale: .92; }
+}
