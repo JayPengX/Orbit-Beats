@@ -215,8 +215,14 @@ export function mountPlayerView(P, core, { mini, npHost = document.body }) {
       const key = `${t?.id}|${s.cover?.length}|${playing}|${P.q.loop}|${core.kept(t)}|${core.sleeping()}|${s.source}`;
       if (key !== npKey) {
         npKey = key;
-        els.art.src = s.cover || '';
-        els.bg.src = s.cover || '';
+        // Transport and library changes must not restart the artwork transition.
+        if (els.art.getAttribute('src') !== (s.cover || '')) {
+          els.art.src = s.cover || '';
+          els.bg.src = s.cover || '';
+          if (s.cover && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            els.art.animate?.([{opacity:0.35},{opacity:1}], {duration:210, easing:'ease-out'});
+          }
+        }
         els.title.textContent = t ? t.title : W('電台', 'Radio');
         els.sub.textContent = s.busy ? W('調頻中…', 'Tuning in…') : subOf(t);
         np.classList.toggle('paused', !playing);

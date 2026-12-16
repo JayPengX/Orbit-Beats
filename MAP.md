@@ -83,3 +83,7 @@ The script's flags: `--bpm`, `--roles 3=riff,12=off`, `--styles`, `--humanize`,
 `--seed`, `--min-bars` / `--max-bars`, `--silence-db -60`,
 `--save-pieces`, `--raw` (no mix), `--levels`, `--reverb`, `--delay`,
 `--pump`, `--width`, `--fade`, `--no-sweep`, `--stems`, `--plan`. A push to `main` tests and deploys to Cloudflare.
+
+## Adaptive preview
+
+Keep the cover in place during playback and favorite changes. Fade in new artwork unless reduced motion is enabled.

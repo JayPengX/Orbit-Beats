@@ -795,3 +795,10 @@ html[data-look='native'] .bt-now { background: linear-gradient(155deg,var(--a-ti
   .np-play,.bt-play { transition: scale .16s ease-out; }
   .np-play:active,.bt-play:active { scale: .92; }
 }
+
+
+.np .np-what .np-text { min-width:0; }
+.np .np-bar:focus-visible { outline:2px solid currentColor; outline-offset:6px; }
+.np .np-title { font-variant-numeric:tabular-nums; }
+.np .np-what .np-ico[aria-pressed=true] { background:rgb(255 255 255 / .12); border-radius:50%; }
+@media (prefers-reduced-motion:reduce) { .np.paused .np-cover { transform:none; } }
