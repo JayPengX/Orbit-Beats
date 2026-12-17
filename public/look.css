@@ -781,3 +781,24 @@ html[data-look='native'] .bt-cover { box-shadow: 0 6px 16px -8px rgb(0 0 0 / 48%
 @media (prefers-reduced-motion: no-preference) {
   .bt-part > i { transition: background-color 160ms ease-out; }
 }
+
+/* Adaptive */
+
+/* Flat (Jay 12-17): the player and today's first song on plain surfaces, no glow or wash; the play
+   key a solid key with an edge under it, as every primary key. */
+html[data-look='native'] .np { isolation: isolate; background-image: none; }
+html[data-look='native'] .np-cover { border-radius: 7%; box-shadow: none; }
+html[data-look='native'] .np-title { letter-spacing: -.02em; text-wrap: balance; }
+html[data-look='native'] :is(.np-play, .bt-play) { box-shadow: 0 4px 0 color-mix(in srgb, var(--accent) 55%, #000); }
+html[data-look='native'] .bt-now { background: var(--q-surface); box-shadow: none; }
+@media (prefers-reduced-motion:no-preference) {
+  .np-play,.bt-play { transition: scale .16s ease-out; }
+  .np-play:active,.bt-play:active { scale: .92; }
+}
+
+
+.np .np-what .np-text { min-width:0; }
+.np .np-bar:focus-visible { outline:2px solid currentColor; outline-offset:6px; }
+.np .np-title { font-variant-numeric:tabular-nums; }
+.np .np-what .np-ico[aria-pressed=true] { background:rgb(255 255 255 / .12); border-radius:50%; }
+@media (prefers-reduced-motion:reduce) { .np.paused .np-cover { transform:none; } }
