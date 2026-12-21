@@ -80,7 +80,7 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 /* Room at the foot for the tab bar, and the player over it when a song plays. */
-main { padding: 8px 16px calc(112px + env(safe-area-inset-bottom)); }
+main { padding: 8px var(--q-margin) calc(112px + env(safe-area-inset-bottom)); }
 body.playing main { padding-bottom: calc(184px + env(safe-area-inset-bottom)); }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
