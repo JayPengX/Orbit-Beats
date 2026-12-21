@@ -51,7 +51,6 @@ html[data-app] .bt-cover {
   height: 104px;
   border-radius: 14px;
   object-fit: cover;
-  box-shadow: inset 0 0 0 0.5px var(--nv-edge);
 }
 html[data-app] .bt-words {
   display: flex;
