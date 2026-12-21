@@ -4,37 +4,37 @@
 
 /* (.q-cols too: the kit's .q-cols, weightier, sets no row gap, and on a phone the two columns stack:
    今日精選's 再看 bar sat on 電台's heading.) */
-html[data-look='native'] .q-cols.bt-home,
-html[data-look='native'] .bt-home {
+html[data-app] .q-cols.bt-home,
+html[data-app] .bt-home {
   row-gap: var(--q-s-5);
   padding-top: var(--q-s-2);
 }
-html[data-look='native'] .bt-col {
+html[data-app] .bt-col {
   display: flex;
   flex-direction: column;
   gap: var(--q-s-5);
   min-width: 0;
 }
-html[data-look='native'] .bt-col > .bt-slot {
+html[data-app] .bt-col > .bt-slot {
   display: flex;
   flex-direction: column;
   gap: var(--q-s-5);
 }
-html[data-look='native'] .bt-col > .bt-slot:empty {
+html[data-app] .bt-col > .bt-slot:empty {
   display: none;
 }
-html[data-look='native'] .bt-sec {
+html[data-app] .bt-sec {
   margin: 0;
 }
 
 /* ---------- The player ---------- */
-html[data-look='native'] .bt-now {
+html[data-app] .bt-now {
   padding: var(--q-s-4);
   display: flex;
   flex-direction: column;
   gap: var(--q-s-3);
 }
-html[data-look='native'] .bt-head {
+html[data-app] .bt-head {
   display: grid;
   grid-template-columns: 104px minmax(0, 1fr);
   gap: var(--q-s-4);
@@ -46,20 +46,20 @@ html[data-look='native'] .bt-head {
   text-align: left;
   font: inherit;
 }
-html[data-look='native'] .bt-cover {
+html[data-app] .bt-cover {
   width: 104px;
   height: 104px;
   border-radius: 14px;
   object-fit: cover;
   box-shadow: inset 0 0 0 0.5px var(--nv-edge);
 }
-html[data-look='native'] .bt-words {
+html[data-app] .bt-words {
   display: flex;
   flex-direction: column;
   gap: 4px;
   min-width: 0;
 }
-html[data-look='native'] .bt-kick {
+html[data-app] .bt-kick {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -69,42 +69,42 @@ html[data-look='native'] .bt-kick {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-html[data-look='native'] .bt-dot {
+html[data-app] .bt-dot {
   flex: none;
   width: 7px;
   height: 7px;
   border-radius: 50%;
   background: var(--q-label-3);
 }
-html[data-look='native'] .bt-dot.on {
+html[data-app] .bt-dot.on {
   background: var(--accent);
 }
-html[data-look='native'] .bt-title {
+html[data-app] .bt-title {
   font: 600 24px/30px var(--q-font);
   letter-spacing: -0.02em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-html[data-look='native'] .bt-sub {
+html[data-app] .bt-sub {
   color: var(--q-label-2);
   font: 400 15px/20px var(--q-font);
 }
 
 /* The song's parts: one line, each part as long as it plays, on its own colour (faint), the one
    playing in full with how far it's got; what's played a little brighter than what's to come. */
-html[data-look='native'] .bt-line {
+html[data-app] .bt-line {
   display: flex;
   flex-direction: column;
   gap: 6px;
   margin-top: var(--q-s-1);
 }
-html[data-look='native'] .bt-parts,
-html[data-look='native'] .bt-part-names {
+html[data-app] .bt-parts,
+html[data-app] .bt-part-names {
   display: flex;
   gap: 3px;
 }
-html[data-look='native'] .bt-part {
+html[data-app] .bt-part {
   position: relative;
   min-width: 4px;
   height: 18px;
@@ -113,42 +113,42 @@ html[data-look='native'] .bt-part {
   background: none;
   cursor: pointer;
 }
-html[data-look='native'] .bt-part > i {
+html[data-app] .bt-part > i {
   position: absolute;
   inset: 6px 0;
   border-radius: 3px;
   background: color-mix(in srgb, var(--c) 30%, transparent);
   overflow: hidden;
 }
-html[data-look='native'] .bt-part.done > i {
+html[data-app] .bt-part.done > i {
   background: color-mix(in srgb, var(--c) 55%, transparent);
 }
-html[data-look='native'] .bt-part.on > i {
+html[data-app] .bt-part.on > i {
   inset: 4px 0;
   background: color-mix(in srgb, var(--c) 40%, transparent);
 }
-html[data-look='native'] .bt-part.on > i::after {
+html[data-app] .bt-part.on > i::after {
   content: '';
   position: absolute;
   inset: 0 auto 0 0;
   width: var(--at, 0%);
   background: var(--c);
 }
-html[data-look='native'] .bt-part-names > span {
+html[data-app] .bt-part-names > span {
   min-width: 4px;
   overflow: hidden;
   color: var(--q-label-3);
   font: 500 11px/14px var(--q-font);
   white-space: nowrap;
 }
-html[data-look='native'] .bt-part-names > span.on {
+html[data-app] .bt-part-names > span.on {
   color: var(--q-label);
   font-weight: 600;
 }
-html[data-look='native'] .bt-now.idle .bt-time {
+html[data-app] .bt-now.idle .bt-time {
   display: none;
 }
-html[data-look='native'] .bt-time {
+html[data-app] .bt-time {
   margin-top: calc(-1 * var(--q-s-2));
   display: flex;
   justify-content: space-between;
@@ -156,13 +156,13 @@ html[data-look='native'] .bt-time {
   font: 500 12px/16px var(--q-font);
   font-variant-numeric: tabular-nums;
 }
-html[data-look='native'] .bt-ctl {
+html[data-app] .bt-ctl {
   display: grid;
   grid-template-columns: 44px 1fr 44px;
   align-items: center;
   justify-items: center;
 }
-html[data-look='native'] .bt-btn {
+html[data-app] .bt-btn {
   display: grid;
   place-items: center;
   width: 44px;
@@ -173,15 +173,15 @@ html[data-look='native'] .bt-btn {
   background: var(--q-fill-3);
   color: var(--q-label);
 }
-html[data-look='native'] .bt-btn[hidden] {
+html[data-app] .bt-btn[hidden] {
   visibility: hidden;
   display: grid;
 }
-html[data-look='native'] .bt-btn svg {
+html[data-app] .bt-btn svg {
   width: 20px;
   height: 20px;
 }
-html[data-look='native'] .bt-play {
+html[data-app] .bt-play {
   display: grid;
   place-items: center;
   width: 60px;
@@ -192,54 +192,54 @@ html[data-look='native'] .bt-play {
   background: var(--accent);
   color: #ffffff;
 }
-html[data-look='native'] .bt-play svg {
+html[data-app] .bt-play svg {
   width: 26px;
   height: 26px;
 }
 /* (The card on screen: the mini player steps aside.) */
-html[data-look='native'] body.bt-now-seen:not(.own-sound) .player {
+html[data-app] body.bt-now-seen:not(.own-sound) .player {
   display: none;
 }
 
 /* ---------- Song rows ---------- */
-html[data-look='native'] .bt-row {
+html[data-app] .bt-row {
   gap: var(--q-s-3);
 }
-html[data-look='native'] .bt-thumb {
+html[data-app] .bt-thumb {
   flex: none;
   width: 44px;
   height: 44px;
   border-radius: 8px;
   object-fit: cover;
 }
-html[data-look='native'] .bt-row .q-ritem-title {
+html[data-app] .bt-row .q-ritem-title {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-html[data-look='native'] .bt-row .q-ritem-value {
+html[data-app] .bt-row .q-ritem-value {
   color: var(--q-label-2);
   font-size: 13px;
 }
-html[data-look='native'] .bt-list + .q-more {
+html[data-app] .bt-list + .q-more {
   margin-top: var(--q-s-2);
 }
 
 /* ---------- Stations and genres ---------- */
-html[data-look='native'] .bt-chips {
+html[data-app] .bt-chips {
   margin-inline: calc(-1 * var(--q-s-4));
   padding-inline: var(--q-s-4);
 }
-html[data-look='native'] .bt-st small {
+html[data-app] .bt-st small {
   margin-right: 6px;
   color: var(--q-label-2);
   font-weight: 500;
 }
-html[data-look='native'] .bt-st[aria-pressed='true'] small {
+html[data-app] .bt-st[aria-pressed='true'] small {
   color: inherit;
   opacity: 0.8;
 }
-html[data-look='native'] .bt-sub-head {
+html[data-app] .bt-sub-head {
   margin: var(--q-s-3) 0 var(--q-s-2);
 }
 
@@ -248,20 +248,20 @@ html[data-look='native'] .bt-sub-head {
    under it); what plays next and today's picks as an even grid of covers; the radio's stations
    beside the genres, each its own cover; what you heard and what you kept as covers; the four ways to
    make your own side by side. Read left to right, top to bottom: the phone's order. */
-html[data-look='native'] .bt-wide {
+html[data-app] .bt-wide {
   display: flex;
   flex-direction: column;
   gap: var(--q-s-6);
 }
-html[data-look='native'] .bt-wide > .bt-slot {
+html[data-app] .bt-wide > .bt-slot {
   display: flex;
   flex-direction: column;
   gap: var(--q-s-6);
 }
-html[data-look='native'] .bt-wide > .bt-slot:empty {
+html[data-app] .bt-wide > .bt-slot:empty {
   display: none;
 }
-html[data-look='native'] .bt-wide .bt-now {
+html[data-app] .bt-wide .bt-now {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas: 'head ctl' 'line line' 'time time';
@@ -270,78 +270,78 @@ html[data-look='native'] .bt-wide .bt-now {
   align-items: center;
   padding: var(--q-s-5) var(--q-s-6);
 }
-html[data-look='native'] .bt-wide .bt-head {
+html[data-app] .bt-wide .bt-head {
   grid-area: head;
   grid-template-columns: 176px minmax(0, 1fr);
   gap: var(--q-s-5);
 }
-html[data-look='native'] .bt-wide .bt-cover {
+html[data-app] .bt-wide .bt-cover {
   width: 176px;
   height: 176px;
   border-radius: 18px;
 }
-html[data-look='native'] .bt-wide .bt-title {
+html[data-app] .bt-wide .bt-title {
   font: 700 34px/42px var(--q-font);
 }
-html[data-look='native'] .bt-wide .bt-sub {
+html[data-app] .bt-wide .bt-sub {
   font-size: 17px;
   line-height: 22px;
 }
-html[data-look='native'] .bt-wide .bt-kick {
+html[data-app] .bt-wide .bt-kick {
   font-size: 15px;
   line-height: 20px;
 }
-html[data-look='native'] .bt-wide .bt-line {
+html[data-app] .bt-wide .bt-line {
   grid-area: line;
   margin-top: var(--q-s-2);
 }
-html[data-look='native'] .bt-wide .bt-time {
+html[data-app] .bt-wide .bt-time {
   grid-area: time;
   margin-top: calc(-1 * var(--q-s-1));
 }
-html[data-look='native'] .bt-wide .bt-ctl {
+html[data-app] .bt-wide .bt-ctl {
   grid-area: ctl;
   grid-template-columns: 48px 72px 48px;
   gap: var(--q-s-4);
 }
-html[data-look='native'] .bt-wide .bt-btn {
+html[data-app] .bt-wide .bt-btn {
   width: 48px;
   height: 48px;
 }
-html[data-look='native'] .bt-wide .bt-play {
+html[data-app] .bt-wide .bt-play {
   width: 72px;
   height: 72px;
 }
-html[data-look='native'] .bt-wide .bt-play svg {
+html[data-app] .bt-wide .bt-play svg {
   width: 30px;
   height: 30px;
 }
 /* (A phone on its side is short: a smaller cover, so the picks start on the first screen.) */
 @media (max-height: 520px) {
-  html[data-look='native'] .bt-wide .bt-head {
+  html[data-app] .bt-wide .bt-head {
     grid-template-columns: 112px minmax(0, 1fr);
   }
-  html[data-look='native'] .bt-wide .bt-cover {
+  html[data-app] .bt-wide .bt-cover {
     width: 112px;
     height: 112px;
     border-radius: 14px;
   }
-  html[data-look='native'] .bt-wide .bt-title {
+  html[data-app] .bt-wide .bt-title {
     font-size: 26px;
     line-height: 32px;
   }
-  html[data-look='native'] .bt-wide .bt-now {
+  html[data-app] .bt-wide .bt-now {
     padding: var(--q-s-4) var(--q-s-5);
   }
 }
 
 /* Songs as covers: an even grid, every row full. */
-html[data-look='native'] .bt-tiles {
+html[data-app] .bt-tiles {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
   gap: var(--q-s-5) var(--q-s-4);
 }
-html[data-look='native'] .bt-tile {
+html[data-app] .bt-tile {
   display: flex;
   flex-direction: column;
   gap: var(--q-s-2);
@@ -354,7 +354,7 @@ html[data-look='native'] .bt-tile {
   text-align: left;
   cursor: pointer;
 }
-html[data-look='native'] .bt-tile-art {
+html[data-app] .bt-tile-art {
   position: relative;
   display: block;
   aspect-ratio: 1;
@@ -364,35 +364,35 @@ html[data-look='native'] .bt-tile-art {
   box-shadow: inset 0 0 0 0.5px var(--nv-edge);
   transition: transform var(--q-dur-snappy, 0.2s) var(--q-spring-snappy, ease);
 }
-html[data-look='native'] .bt-tile:active .bt-tile-art {
+html[data-app] .bt-tile:active .bt-tile-art {
   transform: scale(0.97);
 }
-html[data-look='native'] .bt-tile-cover {
+html[data-app] .bt-tile-cover {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
-html[data-look='native'] .bt-tile[data-on] .bt-tile-art {
+html[data-app] .bt-tile[data-on] .bt-tile-art {
   box-shadow: 0 0 0 3px var(--accent);
 }
-html[data-look='native'] .bt-tile-text {
+html[data-app] .bt-tile-text {
   display: flex;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
   padding-inline: 2px;
 }
-html[data-look='native'] .bt-tile-text > b {
+html[data-app] .bt-tile-text > b {
   font: 600 16px/21px var(--q-font);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-html[data-look='native'] .bt-tile[data-on] .bt-tile-text > b {
+html[data-app] .bt-tile[data-on] .bt-tile-text > b {
   color: var(--accent);
 }
-html[data-look='native'] .bt-tile-text > small {
+html[data-app] .bt-tile-text > small {
   color: var(--q-label-2);
   font: 400 13px/18px var(--q-font);
   white-space: nowrap;
@@ -401,35 +401,35 @@ html[data-look='native'] .bt-tile-text > small {
 }
 
 /* (The kit's fullRows leaves out what's past the last full row: this page's tiles are displayed by name.) */
-html[data-look='native'] :is(.bt-tiles, .bt-stiles, .bt-ways) > .q-cut {
+html[data-app] :is(.bt-tiles, .bt-stiles, .bt-ways) > .q-cut {
   display: none;
 }
 /* (Nothing playing yet: no ⏭ beside ▶.) */
-html[data-look='native'] .bt-wide .bt-ctl:has(> .bt-btn[hidden]) {
+html[data-app] .bt-wide .bt-ctl:has(> .bt-btn[hidden]) {
   grid-template-columns: 48px 72px;
 }
-html[data-look='native'] .bt-wide .bt-ctl > .bt-btn[hidden] {
+html[data-app] .bt-wide .bt-ctl > .bt-btn[hidden] {
   display: none;
 }
 
 /* Two things side by side (the radio and the genres); one alone takes the width. */
-html[data-look='native'] .bt-pair {
+html[data-app] .bt-pair {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
   gap: var(--q-s-6) var(--q-s-6);
   align-items: start;
 }
-html[data-look='native'] .bt-pair:empty {
+html[data-app] .bt-pair:empty {
   display: none;
 }
 
 /* A station or a genre: its own cover (its name drawn on it); the one on the air ringed. */
-html[data-look='native'] .bt-stiles {
+html[data-app] .bt-stiles {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
   gap: var(--q-s-3);
 }
-html[data-look='native'] .bt-stile {
+html[data-app] .bt-stile {
   position: relative;
   aspect-ratio: 1;
   min-width: 0;
@@ -442,19 +442,19 @@ html[data-look='native'] .bt-stile {
   cursor: pointer;
   transition: transform var(--q-dur-snappy, 0.2s) var(--q-spring-snappy, ease);
 }
-html[data-look='native'] .bt-stile:active {
+html[data-app] .bt-stile:active {
   transform: scale(0.96);
 }
-html[data-look='native'] .bt-stile > img {
+html[data-app] .bt-stile > img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
-html[data-look='native'] .bt-stile[aria-pressed='true'] {
+html[data-app] .bt-stile[aria-pressed='true'] {
   box-shadow: 0 0 0 3px var(--accent);
 }
-html[data-look='native'] .bt-stile-part {
+html[data-app] .bt-stile-part {
   position: absolute;
   top: 8px;
   left: 8px;
@@ -466,12 +466,12 @@ html[data-look='native'] .bt-stile-part {
 }
 
 /* The ways in, side by side: each a card with its mark, its name and what it does. */
-html[data-look='native'] .bt-ways {
+html[data-app] .bt-ways {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(208px, 1fr));
   gap: var(--q-s-3);
 }
-html[data-look='native'] .bt-way {
+html[data-app] .bt-way {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -487,10 +487,10 @@ html[data-look='native'] .bt-way {
   cursor: pointer;
   transition: transform var(--q-dur-snappy, 0.2s) var(--q-spring-snappy, ease);
 }
-html[data-look='native'] .bt-way:active {
+html[data-app] .bt-way:active {
   transform: scale(0.98);
 }
-html[data-look='native'] .bt-way-ico {
+html[data-app] .bt-way-ico {
   display: grid;
   place-items: center;
   width: 44px;
@@ -500,18 +500,18 @@ html[data-look='native'] .bt-way-ico {
   background: color-mix(in srgb, var(--accent) 18%, transparent);
   color: var(--accent);
 }
-html[data-look='native'] .bt-way-ico svg {
+html[data-app] .bt-way-ico svg {
   width: 24px;
   height: 24px;
 }
-html[data-look='native'] .bt-way > b {
+html[data-app] .bt-way > b {
   font: 600 17px/22px var(--q-font);
 }
-html[data-look='native'] .bt-way > small {
+html[data-app] .bt-way > small {
   color: var(--q-label-2);
   font: 400 14px/19px var(--q-font);
 }
-html[data-look='native'] .bt-way-value {
+html[data-app] .bt-way-value {
   position: absolute;
   top: var(--q-s-4);
   right: var(--q-s-4);
@@ -523,32 +523,32 @@ html[data-look='native'] .bt-way-value {
    One graphite card for 即興: the set ready on the pads (its cover small, what it is), ▶ on the
    app's colour, then the other sets as an even 3 × 2 of taps. The other ways in as the kit's rows,
    each saying what it does; your songs as rows. Wide: 即興 on the left, the rest beside it. */
-html[data-look='native'] .cr-page {
+html[data-app] .cr-page {
   row-gap: var(--q-s-4);
   padding-top: var(--q-s-2);
 }
-html[data-look='native'] .cr-col {
+html[data-app] .cr-col {
   display: flex;
   flex-direction: column;
   gap: var(--q-s-4);
   min-width: 0;
 }
-html[data-look='native'] .cr-side > .q-section {
+html[data-app] .cr-side > .q-section {
   margin: var(--q-s-2) 0 0;
 }
-html[data-look='native'] .cr-jam {
+html[data-app] .cr-jam {
   display: flex;
   flex-direction: column;
   gap: var(--q-s-3);
   padding: var(--q-s-4);
 }
-html[data-look='native'] .cr-jam-top {
+html[data-app] .cr-jam-top {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--q-s-3);
   align-items: center;
 }
-html[data-look='native'] .cr-jam-open {
+html[data-app] .cr-jam-open {
   display: grid;
   grid-template-columns: 64px minmax(0, 1fr);
   gap: var(--q-s-3);
@@ -560,7 +560,7 @@ html[data-look='native'] .cr-jam-open {
   font: inherit;
   text-align: left;
 }
-html[data-look='native'] .cr-cover {
+html[data-app] .cr-cover {
   width: 64px;
   height: 64px;
   border-radius: 12px;
@@ -568,13 +568,13 @@ html[data-look='native'] .cr-cover {
   background: var(--q-fill-3);
   box-shadow: inset 0 0 0 0.5px var(--nv-edge);
 }
-html[data-look='native'] .cr-words {
+html[data-app] .cr-words {
   display: flex;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
 }
-html[data-look='native'] .cr-kick {
+html[data-app] .cr-kick {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -582,7 +582,7 @@ html[data-look='native'] .cr-kick {
   font: 500 13px/18px var(--q-font);
   white-space: nowrap;
 }
-html[data-look='native'] .cr-ico {
+html[data-app] .cr-ico {
   display: grid;
   place-items: center;
   width: 18px;
@@ -591,30 +591,30 @@ html[data-look='native'] .cr-ico {
   background: color-mix(in srgb, var(--accent) 16%, transparent);
   color: var(--accent);
 }
-html[data-look='native'] .cr-ico svg {
+html[data-app] .cr-ico svg {
   width: 12px;
   height: 12px;
 }
-html[data-look='native'] .cr-title {
+html[data-app] .cr-title {
   font: 600 22px/28px var(--q-font);
   letter-spacing: -0.02em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-html[data-look='native'] .cr-sub {
+html[data-app] .cr-sub {
   color: var(--q-label-2);
   font: 400 13px/18px var(--q-font);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-html[data-look='native'] .cr-desc {
+html[data-app] .cr-desc {
   margin: 0;
   color: var(--q-label-2);
   font: 400 15px/20px var(--q-font);
 }
-html[data-look='native'] .cr-play {
+html[data-app] .cr-play {
   display: grid;
   place-items: center;
   width: 52px;
@@ -626,14 +626,14 @@ html[data-look='native'] .cr-play {
   color: #ffffff;
   touch-action: manipulation;
 }
-html[data-look='native'] .cr-play svg {
+html[data-app] .cr-play svg {
   width: 24px;
   height: 24px;
 }
-html[data-look='native'] .cr-sets-head {
+html[data-app] .cr-sets-head {
   margin: var(--q-s-1) 0 0;
 }
-html[data-look='native'] .cr-sets {
+html[data-app] .cr-sets {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--q-s-2);
@@ -641,35 +641,35 @@ html[data-look='native'] .cr-sets {
   padding: 0;
   overflow: visible;
 }
-html[data-look='native'] .cr-sets > .q-chip {
+html[data-app] .cr-sets > .q-chip {
   justify-content: center;
   min-width: 0;
   margin: 0;
   padding-inline: 6px;
 }
-html[data-look='native'] .cr-sets > .q-chip > span {
+html[data-app] .cr-sets > .q-chip > span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-html[data-look='native'] .cr-set-art {
+html[data-app] .cr-set-art {
   display: none;
 }
 /* Wide (DESIGN §10): 即興 across the top (the set ready, ▶, what it is on the left; the six other
    sets beside it, each its cover and name); 樂器 · 做歌 · 節奏遊戲 side by side under it; your songs
    as covers (or the ways to begin as tiles). */
-html[data-look='native'] .cr-wide {
+html[data-app] .cr-wide {
   display: flex;
   flex-direction: column;
   gap: var(--q-s-6);
 }
-html[data-look='native'] .cr-wide > .cr-side:empty {
+html[data-app] .cr-wide > .cr-side:empty {
   display: none;
 }
-html[data-look='native'] .cr-wide > .cr-side > .q-section {
+html[data-app] .cr-wide > .cr-side > .q-section {
   margin: 0;
 }
-html[data-look='native'] .cr-wide .cr-jam {
+html[data-app] .cr-wide .cr-jam {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
   grid-template-rows: auto auto 1fr;
@@ -678,47 +678,47 @@ html[data-look='native'] .cr-wide .cr-jam {
   row-gap: var(--q-s-3);
   padding: var(--q-s-5) var(--q-s-6);
 }
-html[data-look='native'] .cr-wide .cr-jam-top {
+html[data-app] .cr-wide .cr-jam-top {
   grid-area: top;
   align-self: end;
 }
-html[data-look='native'] .cr-wide .cr-desc {
+html[data-app] .cr-wide .cr-desc {
   grid-area: desc;
 }
-html[data-look='native'] .cr-wide .cr-sets-head {
+html[data-app] .cr-wide .cr-sets-head {
   grid-area: head;
   margin: 0;
 }
-html[data-look='native'] .cr-wide .cr-sets {
+html[data-app] .cr-wide .cr-sets {
   grid-area: sets;
   align-self: start;
   gap: var(--q-s-3);
 }
-html[data-look='native'] .cr-wide .cr-jam-open {
+html[data-app] .cr-wide .cr-jam-open {
   grid-template-columns: 112px minmax(0, 1fr);
   gap: var(--q-s-4);
 }
-html[data-look='native'] .cr-wide .cr-cover {
+html[data-app] .cr-wide .cr-cover {
   width: 112px;
   height: 112px;
   border-radius: 16px;
 }
-html[data-look='native'] .cr-wide .cr-title {
+html[data-app] .cr-wide .cr-title {
   font-size: 30px;
   line-height: 36px;
 }
-html[data-look='native'] .cr-wide .cr-play {
+html[data-app] .cr-wide .cr-play {
   width: 64px;
   height: 64px;
 }
-html[data-look='native'] .cr-wide .cr-sets > .q-chip {
+html[data-app] .cr-wide .cr-sets > .q-chip {
   justify-content: flex-start;
   gap: var(--q-s-3);
   height: 60px;
   padding: 8px 12px 8px 8px;
   border-radius: 16px;
 }
-html[data-look='native'] .cr-wide .cr-set-art {
+html[data-app] .cr-wide .cr-set-art {
   display: block;
   flex: none;
   width: 44px;
@@ -726,12 +726,12 @@ html[data-look='native'] .cr-wide .cr-set-art {
   border-radius: 10px;
   object-fit: cover;
 }
-html[data-look='native'] .cr-wide .cr-sets > .q-chip > span {
+html[data-app] .cr-wide .cr-sets > .q-chip > span {
   font-size: 15px;
 }
 /* (A narrower wide page, a tablet upright or a phone on its side: the sets under the set, as on a phone but roomier.) */
 @media (max-width: 999px) {
-  html[data-look='native'] .cr-wide .cr-jam {
+  html[data-app] .cr-wide .cr-jam {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: none;
     grid-template-areas: 'top' 'desc' 'head' 'sets';
@@ -740,43 +740,43 @@ html[data-look='native'] .cr-wide .cr-sets > .q-chip > span {
 
 /* 正在播放: no blur of the cover behind it (another app's look); the page's own dark, the
    bar and ▶ on the app's colour (what's playing now, the one action). */
-html[data-look='native'] .np {
+html[data-app] .np {
   background: linear-gradient(180deg, #19191c, #0b0b0d);
 }
-html[data-look='native'] .np > .np-bg,
-html[data-look='native'] .np > .np-shade {
+html[data-app] .np > .np-bg,
+html[data-app] .np > .np-shade {
   display: none;
 }
-html[data-look='native'] .np-bar i {
+html[data-app] .np-bar i {
   background: var(--accent);
 }
-html[data-look='native'] .np-play {
+html[data-app] .np-play {
   background: var(--accent);
   color: var(--accent-ink, #fff);
 }
-html[data-look='native'] .np-play svg {
+html[data-app] .np-play svg {
   width: 36px;
   height: 36px;
 }
 
 /* 用說的做節奏: the AI bar above the stations, a line under it for what it chose. */
-html[data-look='native'] .bt-say {
+html[data-app] .bt-say {
   display: grid;
   gap: 6px;
   margin-bottom: 12px;
 }
-html[data-look='native'] .bt-say-note {
+html[data-app] .bt-say-note {
   margin: 0 4px;
   color: var(--q-label-2);
   font: var(--q-t-footnote);
 }
-html[data-look='native'] .bt-say-note:empty {
+html[data-app] .bt-say-note:empty {
   display: none;
 }
 
 /* The track text shrinks inside the header, leaving the transport controls in place. */
-html[data-look='native'] .bt-head { min-width: 0; }
-html[data-look='native'] .bt-cover { box-shadow: 0 6px 16px -8px rgb(0 0 0 / 48%); }
+html[data-app] .bt-head { min-width: 0; }
+html[data-app] .bt-cover { box-shadow: 0 6px 16px -8px rgb(0 0 0 / 48%); }
 .bt-part:focus-visible, .bt-play:focus-visible { outline: 2px solid var(--q-label); outline-offset: 2px; }
 @media (prefers-reduced-motion: no-preference) {
   .bt-part > i { transition: background-color 160ms ease-out; }
@@ -786,11 +786,11 @@ html[data-look='native'] .bt-cover { box-shadow: 0 6px 16px -8px rgb(0 0 0 / 48%
 
 /* Flat (Jay 12-17): the player and today's first song on plain surfaces, no glow or wash; the play
    key a solid flat key, as every primary key. */
-html[data-look='native'] .np { isolation: isolate; background-image: none; }
-html[data-look='native'] .np-cover { border-radius: 7%; box-shadow: none; }
-html[data-look='native'] .np-title { letter-spacing: -.02em; text-wrap: balance; }
-html[data-look='native'] :is(.np-play, .bt-play) { box-shadow: none; } /* (Flat: no slab under a key, Jay 12-17 "I don't like this kind of fat button".) */
-html[data-look='native'] .bt-now { background: var(--q-surface); box-shadow: none; }
+html[data-app] .np { isolation: isolate; background-image: none; }
+html[data-app] .np-cover { border-radius: 7%; box-shadow: none; }
+html[data-app] .np-title { letter-spacing: -.02em; text-wrap: balance; }
+html[data-app] :is(.np-play, .bt-play) { box-shadow: none; } /* (Flat: no slab under a key, Jay 12-17 "I don't like this kind of fat button".) */
+html[data-app] .bt-now { background: var(--q-surface); box-shadow: none; }
 @media (prefers-reduced-motion:no-preference) {
   .np-play,.bt-play { transition: scale .16s ease-out; }
   .np-play:active,.bt-play:active { scale: .92; }
