@@ -76,7 +76,7 @@ export function write(R, ask) {
   form.forEach((S, i) => {
     const next = form[i + 1], end = (S.at + S.bars) * 16, c = chordsOver(loop, S.bars);
     if (S.kind === 'intro' || S.kind === 'tease') {
-      H.riff(S, c, riffs[0], { v: 0.75 }); H.pad(S, c, { v: 0.5 });
+      H.riff(S, c, riffs[0], { v: 0.75 }); H.pad(S, c, { v: 0.5 }); H.roots(S, c, { from: S.bars / 2, v: 0.62 });
       if (S.kind === 'tease') H.sing('soft', S.at, lead, 0.75); else H.sing('soft', S.at + 4, lead.filter(q => q.s >= 64).map(q => ({ ...q, s: q.s - 64 })), 0.65);
       H.fx(S.at + S.bars, 'suck');
     } else if (S.kind === 'verse') {

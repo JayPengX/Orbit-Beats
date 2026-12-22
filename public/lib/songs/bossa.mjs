@@ -72,8 +72,8 @@ export function write(R, ask) {
   form.forEach((S, i) => {
     const next = form[i + 1], c = chordsOver(loop, S.bars), play = (more = {}) => { H.beat(S, beat, { n: S.bars - 1, ...more }); H.beat(S, beat, { from: S.bars - 1, skip: 'xk' }); H.fill(S, B.fills, { v: 0.85 }); };
     if (S.kind === 'intro' || S.kind === 'tease') {
-      // (The guitar alone, then the stick, then the bass.)
-      H.chords(S, c, hand[0], { v: 0.8, gap: 0.03 }); H.beat(S, { x: beat.x, z: beat.z || beat.h }, { from: 4, n: 4, v: 0.85 }); H.bass(S, c, low[0], { from: 4, v: 0.78 });
+      // (The guitar alone for two bars, then the bass, then the stick.)
+      H.chords(S, c, hand[0], { v: 0.8, gap: 0.03 }); H.beat(S, { x: beat.x, z: beat.z || beat.h }, { from: 4, n: 4, v: 0.85 }); H.bass(S, c, low[0], { from: 2, v: 0.78 });
       if (S.kind === 'tease') H.sing('soft', S.at, lead, 0.76);
     } else if (S.kind === 'verse') {
       play({ v: 0.92 }); H.bass(S, c, low[0], { v: 0.84 }); H.chords(S, c, hand[0], { v: 0.76, gap: 0.03 });

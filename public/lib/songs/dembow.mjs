@@ -90,7 +90,7 @@ export function write(R, ask) {
     if (S.kind === 'intro' || S.kind === 'tease') {
       H.riff(S, c, riffs[0], { v: 0.75 }); H.pad(S, c, { v: 0.5 });
       if (S.kind === 'tease') H.sing('soft', S.at, lead, 0.72);
-      if (S.bars > 4) H.beat(S, beat.verse, { from: 4, n: 3, skip: 's', v: 0.8 });
+      if (S.bars > 4) H.beat(S, beat.verse, { from: 4, n: 3, skip: 's', v: 0.8 }), H.roots(S, c, { from: 4, v: 0.7 });
       H.fx(S.at + S.bars, 'suck');
     } else if (S.kind === 'verse') {
       H.beat(S, S.more ? beat.more : beat.verse, { n: S.bars - 1 }); H.beat(S, S.more ? beat.more : beat.verse, { from: S.bars - 1, skip: 's' }); H.fill(S, B.fills);

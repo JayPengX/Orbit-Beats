@@ -65,7 +65,7 @@ export function write(R, ask) {
   form.forEach((S, i) => {
     const next = form[i + 1], end = (S.at + S.bars) * 16, c = chordsOver(loop, S.bars);
     if (S.kind === 'intro' || S.kind === 'tease') {
-      H.riff(S, c, arps[0], { v: 0.7, least: 1 }); H.bass(S, c, low[0], { from: 4, v: 0.78 }); H.beat(S, beat.verse, { from: 4, n: 3, skip: 's', v: 0.9 }); H.fill(S, B.fills, { v: 0.85 });
+      H.riff(S, c, arps[0], { v: 0.62, least: 1 }); H.bass(S, c, low[0], { from: 2, v: 0.78 }); H.beat(S, beat.verse, { n: 4, skip: 'ks', v: 0.8 }); H.beat(S, beat.verse, { from: 4, n: 3, v: 0.9 }); H.fill(S, B.fills, { v: 0.85 });
       H.pad(S, c, { v: 0.5 });
       if (S.kind === 'tease') H.sing('soft', S.at, lead, 0.75);
     } else if (S.kind === 'verse') {
