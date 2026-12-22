@@ -10,6 +10,8 @@ export const hzOf = m => 440 * 2 ** ((m - 69) / 12);
 
 // ---- Waves: one turn of each, with no harmonic over what the sample rate holds ----
 
+// (p25 and p12: a pulse that is up a quarter or an eighth of its turn, as the old game machines had.)
+const DUTY = { p25: 0.25, p12: 0.125 };
 const TURN = 2048, HARM = [1, 2, 3, 4, 6, 8, 11, 16, 23, 32, 45, 64, 90, 128, 181, 256, 362, 512];
 const waves = new Map();
 function wave(kind, f, sr) {
@@ -22,7 +24,7 @@ function wave(kind, f, sr) {
   t = new Float32Array(TURN + 1);
   for (let k = 1; k <= h; k++) {
     // (soft: a saw with a darker top; pulse: a square's odd harmonics and a little of the even ones.)
-    const g = kind === 'saw' ? 0.6 / k : kind === 'soft' ? 0.62 / k ** 1.45 : kind === 'square' ? (k & 1 ? 0.95 / k : 0) : kind === 'tri' ? (k & 1 ? (k & 2 ? -0.81 : 0.81) / (k * k) : 0) : k === 1 ? 1 : 0;
+    const g = kind === 'saw' ? 0.6 / k : kind === 'soft' ? 0.62 / k ** 1.45 : kind === 'square' ? (k & 1 ? 0.95 / k : 0) : kind === 'tri' ? (k & 1 ? (k & 2 ? -0.81 : 0.81) / (k * k) : 0) : DUTY[kind] ? (1.05 * Math.sin(Math.PI * k * DUTY[kind])) / k : k === 1 ? 1 : 0;
     if (!g) continue;
     // (The last harmonics eased off, so the wave has no ripple at its corner.)
     const e = h > 4 ? Math.cos((Math.PI / 2) * (k / (h + 1)) ** 2) : 1, w = (TAU * k) / TURN;
@@ -246,6 +248,17 @@ export function fall(secs, sr, opts = {}) {
 export function boom(sr, { end = 38, len = 0.55 } = {}) {
   const x = thump(sr, { top: 120, end, fall: 0.05, hold: 0.05, len, click: 0.05, drive: 0.6 });
   return x;
+}
+// A record's dust: small pops, a few loud ones among them, and the needle's breath.
+export function dust(secs, sr, { pops = 8, hiss = 0.03, seed = 41 } = {}) {
+  const n = Math.round(secs * sr), L = new Float32Array(n), R = new Float32Array(n), z = noiseOf(seed), u = () => (z() + 1) / 2;
+  let a = 0, b = 0;
+  for (let i = 0; i < n; i++) (a += 0.25 * (z() - a)), (b += 0.25 * (z() - b)), (L[i] = a * hiss), (R[i] = b * hiss);
+  for (let k = 0; k < secs * pops; k++) {
+    const at = Math.floor(u() * (n - 80)), g = 0.12 + 0.88 * u() ** 6, side = u(), len = 3 + 14 * u() ** 2, w = 0.5 + 1.6 * u();
+    for (let i = 0; i < 70; i++) { const s = g * Math.cos(w * i) * Math.exp(-i / len); L[at + i] += s * (1 - 0.7 * side); R[at + i] += s * (0.3 + 0.7 * side); }
+  }
+  return { L: eq(L, sr, [['hp', 500, 0, 0.7], ['lp', 7000, 0, 0.7]]), R: eq(R, sr, [['hp', 500, 0, 0.7], ['lp', 7000, 0, 0.7]]) };
 }
 // Any sound backwards, ending on the beat (a crash sucked in before a downbeat).
 export function backwards({ L, R }, secs, sr) {

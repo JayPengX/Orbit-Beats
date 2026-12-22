@@ -32,9 +32,10 @@ const panOf = p => { const a = (Math.PI / 4) * (1 + (p || 0)); return [Math.cos(
 // ---- Recorded notes ----
 
 // One recorded note at another pitch and length: `vib` { hz, cents, after }, `from` semitones it slides in from.
-function reel(x, ratio, secs, rel, sr, { vib = null, from = 0, over = 0.05 } = {}) {
-  const n = Math.min(Math.round((secs + rel) * sr), Math.floor((x.length - 4) / ratio)), y = new Float32Array(Math.max(1, n)), off = secs * sr, kr = 1 / Math.max(1, rel * sr);
-  let p = 0, st = ratio;
+// (`skip`: seconds of its start left out, for a note slurred onto the last one: no new breath or bow, only `soft` seconds to swell.)
+function reel(x, ratio, secs, rel, sr, { vib = null, from = 0, over = 0.05, skip = 0, soft = 0 } = {}) {
+  const n = Math.min(Math.round((secs + rel) * sr), Math.floor((x.length - 4 - skip * sr) / ratio)), y = new Float32Array(Math.max(1, n)), off = secs * sr, kr = 1 / Math.max(1, rel * sr), kin = soft * sr;
+  let p = Math.round(skip * sr), st = ratio;
   for (let i = 0; i < n; i++) {
     if ((vib || from) && !(i & 15)) {
       const t = i / sr;
@@ -48,6 +49,7 @@ function reel(x, ratio, secs, rel, sr, { vib = null, from = 0, over = 0.05 } = {
     const a = j ? x[j - 1] : 0, b = x[j], c = x[j + 1], d = x[j + 2];
     let v = b + 0.5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a)));
     if (i > off) { const z = 1 - (i - off) * kr; v *= z * z; }
+    if (i < kin) v *= i / kin;
     y[i] = v;
     p += st;
   }
@@ -130,12 +132,16 @@ function perform(part, out, { sr, beat, bank, kit }) {
   }
   if (part.play === 'guitar') return strum(part, out, { sr, beat, bank });
   const turn = new Map();
+  let last = null;
   N.forEach((q, i) => {
+    // (One breath or bow over notes that touch: each glides on from the one before.)
+    const slur = part.slur && last && Math.abs(last.t + last.d - q.t) < 0.07 && last.m !== q.m && Math.abs(last.m - q.m) <= part.slur ? last.m - q.m : 0;
+    last = q;
     // (A chord under a guitarist's hand: its strings one after another.)
     const late = part.rake ? (turn.set(q.t, (turn.get(q.t) ?? -1) + 1), turn.get(q.t) * part.rake * sr) : 0;
     const d = secs(q.d), key = `${q.m}:${Math.round(d * 250)}:${Math.round(q.v * 20)}:${q.from || 0}`, [gl, gr] = panOf(q.pan ?? part.pan);
     if (part.play === 'tape') {
-      const r = recorded(bank[part.inst], q.m, q.v, i), y = reel(r.x, r.ratio, d, part.rel ?? 0.12, sr, { vib: part.vib && d > 0.35 ? part.vib : null, from: q.from || 0, over: part.over });
+      const r = recorded(bank[part.inst], q.m, q.v, i), y = reel(r.x, r.ratio, d, part.rel ?? 0.12, sr, { vib: part.vib && d > 0.35 ? part.vib : null, from: q.from || slur, over: slur ? 0.07 : part.over, ...(slur ? { skip: part.skip ?? 0.09, soft: 0.03 } : { soft: part.soft || 0 }) });
       put(out, y, y, at(q.t) + Math.round(late), r.g * gl, r.g * gr);
       return;
     }
@@ -174,6 +180,7 @@ function treat(part, tr, { sr, beat, spans }) {
     if (part.after) T.eq(L, sr, part.after, a, b), T.eq(R, sr, part.after, a, b);
     if (part.chorus) chorus(L, R, sr, part.chorus, a, b);
     if (part.spread) T.spread(L, R, sr, part.spread, part.spreadOver ?? 250, a, b);
+    if (part.wow) wow(L, R, sr, part.wow, a, b);
     if (part.sway) { const w = (2 * Math.PI * part.sway[0]) / sr; for (let i = a; i < b; i++) { const s = part.sway[1] * Math.sin(w * i); L[i] *= 1 + s; R[i] *= 1 - s; } }
   }
   if (part.lp) ride(L, R, sr, part.lp.map(([t, f]) => [t * beat, f]));
@@ -195,6 +202,14 @@ function chorus(L, R, sr, { mix = 0.35, ms = 2.2, hz = 0.55 } = {}, a, b) {
   const n = b - a, base = 0.011 * sr, deep = (ms / 1000) * sr, l = L.slice(a, b), r = R.slice(a, b), w = (2 * Math.PI * hz) / sr;
   const read = (x, p) => { const j = Math.floor(p), f = p - j; return j < 0 ? 0 : x[j] * (1 - f) + x[j + 1] * f; };
   for (let i = 0; i < n; i++) { const s = Math.sin(w * i); L[a + i] = l[i] * (1 - mix * 0.3) + mix * read(l, i - base - deep * (1 + s)); R[a + i] = r[i] * (1 - mix * 0.3) + mix * read(r, i - base * 1.3 - deep * (1 - s)); }
+}
+// Tape that doesn't run quite evenly: [turns a second, cents], a slow drift and a quicker flutter on it.
+function wow(L, R, sr, [hz, cents], a, b) {
+  const n = b - a, deep = ((2 ** (cents / 1200) - 1) / (2 * Math.PI * hz)) * sr, fast = deep * 0.06, l = L.slice(a, b), r = R.slice(a, b), w = (2 * Math.PI * hz) / sr, u = w * 9.7;
+  for (let i = 0; i < n; i++) {
+    const p = i - 4 - deep * (1 + Math.sin(w * i)) - fast * (1 + Math.sin(u * i)), j = Math.floor(p), f = p - j;
+    L[a + i] = j < 0 ? 0 : l[j] * (1 - f) + l[j + 1] * f; R[a + i] = j < 0 ? 0 : r[j] * (1 - f) + r[j + 1] * f;
+  }
 }
 // A low-pass that moves: points [sample, Hz], straight lines between them on a log scale; 15 kHz and over is open.
 export function ride(L, R, sr, P) {
@@ -276,6 +291,7 @@ export function mixScore(score, bank, sr = 32000, { solo = null } = {}) {
     if (q.eq) T.eq(bus.L, sr, q.eq), T.eq(bus.R, sr, q.eq);
     if (q.comp) T.squeeze(bus.L, bus.R, sr, q.comp);
     if (q.drive) T.drive(bus.L, q.drive), T.drive(bus.R, q.drive);
+    if (q.wow) wow(bus.L, bus.R, sr, q.wow, 0, n);
     if (q.lp) ride(bus.L, bus.R, sr, q.lp.map(([t, f]) => [t * beat, f]));
     const g = dB(q.db || 0);
     for (let i = 0; i < n; i++) (out.L[i] += bus.L[i] * g), (out.R[i] += bus.R[i] * g);

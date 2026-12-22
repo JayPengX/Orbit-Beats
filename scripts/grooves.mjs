@@ -21,12 +21,21 @@ const PICK = {
   amen2: ['drummer1/session1/80_dance-breakbeat_170_beat_4-4.mid', [23, 24, 21, 22], 'broken beat, answered'],
   roll: ['drummer1/session1/81_dance-breakbeat_170_beat_4-4.mid', [18, 19, 28, 29], 'broken beat, rolling'],
   amenRide: ['drummer1/session1/80_dance-breakbeat_170_beat_4-4.mid', [47, 48, 55, 56], 'broken beat, ride'],
-  step: ['drummer1/session1/81_dance-breakbeat_170_beat_4-4.mid', [9, 10, 12, 13], 'two-step, sixteenth hats']
+  step: ['drummer1/session1/81_dance-breakbeat_170_beat_4-4.mid', [9, 10, 12, 13], 'two-step, sixteenth hats'],
+  // Hip-hop, 86 to 94
+  nod: ['drummer8/session2/9_hiphop_86_beat_4-4.mid', [3, 6, 8, 10], 'backbeat, eighth hats'],
+  crisp: ['drummer3/session2/26_hiphop_92_beat_4-4.mid', [6, 13, 2, 14], 'backbeat, the kick late in the bar'],
+  ghost: ['drummer8/session1/14_hiphop_94_beat_4-4.mid', [4, 5, 8, 9], 'ghost notes, the second snare late'],
+  rolling: ['drummer1/eval_session/6_hiphop-groove6_87_beat_4-4.mid', [4, 6, 8, 12], 'backbeat, sixteenth hats'],
+  // Slow, 70 and 75
+  lazy: ['drummer8/session1/23_hiphop_70_beat_4-4.mid', [1, 3, 8, 7], 'backbeat, hats off the beat'],
+  slouch: ['drummer7/session2/87_hiphop_75_beat_4-4.mid', [2, 4, 13, 16], 'backbeat, sixteenth hats']
 };
 // One bar into the next section, each from its own take.
 const FILLS = {
   punk: ['drummer1/session2/62_punk_144_beat_4-4.mid:36', 'drummer1/session2/62_punk_144_beat_4-4.mid:44', 'drummer1/session2/62_punk_144_beat_4-4.mid:32', 'drummer1/session2/40_punk_128_fill_4-4.mid:0', 'drummer1/session2/68_punk_144_fill_4-4.mid:0', 'drummer1/session2/70_punk_144_fill_4-4.mid:0', 'drummer1/session2/72_punk_144_fill_4-4.mid:0', 'drummer1/session2/75_punk_144_fill_4-4.mid:0', 'drummer1/session2/78_punk_144_fill_4-4.mid:0', 'drummer1/session2/32_punk_140_beat_4-4.mid:16'],
-  broken: ['drummer1/session1/80_dance-breakbeat_170_beat_4-4.mid:20', 'drummer1/session1/80_dance-breakbeat_170_beat_4-4.mid:44', 'drummer1/session1/80_dance-breakbeat_170_beat_4-4.mid:52', 'drummer1/session1/81_dance-breakbeat_170_beat_4-4.mid:3', 'drummer1/session1/81_dance-breakbeat_170_beat_4-4.mid:7']
+  broken: ['drummer1/session1/80_dance-breakbeat_170_beat_4-4.mid:20', 'drummer1/session1/80_dance-breakbeat_170_beat_4-4.mid:44', 'drummer1/session1/80_dance-breakbeat_170_beat_4-4.mid:52', 'drummer1/session1/81_dance-breakbeat_170_beat_4-4.mid:3', 'drummer1/session1/81_dance-breakbeat_170_beat_4-4.mid:7'],
+  hiphop: ['drummer8/session2/10_hiphop_86_beat_4-4.mid:14', 'drummer8/session2/10_hiphop_86_beat_4-4.mid:18', 'drummer3/session2/26_hiphop_92_beat_4-4.mid:15', 'drummer3/session2/26_hiphop_92_beat_4-4.mid:11', 'drummer8/session2/10_hiphop_86_beat_4-4.mid:23']
 };
 // The kit the dataset was played on (Roland TD-11), as a letter each: kick, snare, side stick, hats (shut, open, foot), ride,
 // its bell, two crashes, toms from the high one down.
