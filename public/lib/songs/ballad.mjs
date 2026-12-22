@@ -27,23 +27,35 @@ export const BOOK = {
     { id: 'tidewater', a: 'E5:2 D5:2 E5:2 G5:2 E5:4 D5:4 | A4:2 D5:2 E5:4 D5:4 -:4', turn: 'A4:2 D5:2 E5:4 A4:4 -:4', b: 'E5:2 D5:2 E5:2 G5:2 A5:4 G5:4 | E5:2 G5:2 D5:4 E5:4 -:4' },
     { id: 'snowfall', a: 'G5:12 E5:4 | D5:4 G5:4 E5:4 -:4', turn: 'D5:4 E5:4 D5:4 -:4', b: 'G5:12 A5:4 | G5:4 E5:4 D5:4 -:4' },
     { id: 'thread', a: 'D5:2 E5:4 D5:2 E5:4 G5:4 | E5:2 D5:4 A4:2 D5:4 -:4', turn: 'E5:2 D5:4 A4:2 G4:4 -:4', b: 'D5:2 E5:4 D5:2 G5:4 A5:4 | G5:2 E5:4 D5:2 E5:4 -:4' },
-    { id: 'orchard', a: 'E5:4 A4:4 D5:4 G5:4 | E5:4 D5:4 -:8', turn: 'E5:2 D5:2 A4:4 -:8', b: ['E5:4 A4:4 D5:4 G5:4 | A5:2 B5:2 G5:4 E5:4 -:4', 'E5:4 A4:4 D5:4 G5:4 | A5:2 G5:2 E5:4 D5:4 -:4'] }
+    { id: 'orchard', a: 'E5:4 A4:4 D5:4 G5:4 | E5:4 D5:4 -:8', turn: 'E5:2 D5:2 A4:4 -:8', b: ['E5:4 A4:4 D5:4 G5:4 | A5:2 B5:2 G5:4 E5:4 -:4', 'E5:4 A4:4 D5:4 G5:4 | A5:2 G5:2 E5:4 D5:4 -:4'] },
+    { id: 'umbrella', a: 'D5:2 E5:2 G5:4 D5:4 E5:4 | A4:6 D5:2 E5:4 -:4', turn: 'A4:6 D5:2 G4:4 -:4', b: 'D5:2 E5:2 G5:4 D5:4 A5:4 | G5:6 E5:2 D5:4 -:4' },
+    { id: 'hallway', a: 'G4:4 E5:8 D5:4 | E5:4 G5:4 D5:4 -:4', turn: 'E5:4 D5:4 A4:4 -:4', b: 'G4:4 E5:8 G5:4 | A5:4 G5:4 E5:4 -:4' },
+    { id: 'lantern', a: 'A5:6 G5:2 E5:4 D5:4 | G5:6 E5:2 D5:4 -:4', turn: 'E5:6 D5:2 A4:4 -:4', b: ['A5:6 G5:2 E5:4 G5:4 | A5:4 C6:4 G5:4 -:4', 'A5:6 G5:2 E5:4 G5:4 | A5:4 G5:4 E5:4 -:4'] },
+    { id: 'ribbon', a: 'E5:3 D5:1 E5:4 G5:3 E5:1 D5:4 | A4:4 D5:4 E5:4 -:4', turn: 'A4:4 E5:4 D5:4 -:4', b: 'E5:3 D5:1 E5:4 G5:3 A5:1 G5:4 | A5:4 G5:4 D5:4 -:4' },
+    { id: 'platform', a: '-:4 G5:4 A5:4 E5:4 | G5:4 D5:8 -:4', turn: 'E5:4 A4:8 -:4', b: ['-:4 G5:4 A5:4 C6:4 | B5:4 G5:8 -:4', '-:4 G5:4 A5:4 G5:4 | E5:4 D5:8 -:4'] },
+    { id: 'quilt', a: 'D5:4 G5:4 E5:4 D5:2 C5:2 | A4:8 D5:4 -:4', turn: 'A4:8 G4:4 -:4', b: 'D5:4 G5:4 E5:4 G5:2 A5:2 | G5:8 E5:4 -:4' },
+    { id: 'evening', a: 'G5:2 E5:2 A5:4 E5:4 G5:4 | D5:2 E5:2 G5:4 D5:4 -:4', turn: 'D5:2 E5:2 D5:4 A4:4 -:4', b: ['G5:2 E5:2 A5:4 E5:4 C6:4 | B5:2 A5:2 G5:4 E5:4 -:4', 'G5:2 E5:2 A5:4 E5:4 A5:4 | G5:2 E5:2 D5:4 E5:4 -:4'] }
   ],
   verses: [
     { id: 'kitchen', a: 'E4:2 G4:2 A4:4 G4:4 -:4 | E4:2 G4:2 A4:2 D5:2 A4:4 -:4', turn: 'E4:2 G4:2 A4:2 G4:2 D4:4 -:4', b: 'E4:2 G4:2 A4:4 D5:4 -:4 | E5:2 D5:2 A4:2 G4:2 A4:4 -:4' },
     { id: 'corridor', a: ['-:4 A4:2 G4:2 A4:4 D5:4 | A4:6 G4:2 E4:4 -:4', '-:4 A4:2 G4:2 A4:4 D5:4 | C5:6 D5:2 C5:4 -:4'], turn: 'A4:6 G4:2 D4:4 -:4', b: '-:4 A4:2 G4:2 A4:4 E5:4 | D5:6 A4:2 G4:4 -:4' },
     { id: 'slippers', a: 'G4:3 G4:1 A4:4 E4:4 -:4 | G4:3 G4:1 A4:4 D5:4 -:4', turn: 'G4:3 G4:1 E4:4 D4:4 -:4', b: 'G4:3 G4:1 A4:4 E5:4 -:4 | D5:3 A4:1 G4:4 A4:4 -:4' },
-    { id: 'platform', a: 'A4:4 -:2 A4:2 G4:2 E4:2 G4:4 | A4:4 D5:4 -:8', turn: 'A4:4 E4:4 -:8', b: 'A4:4 -:2 A4:2 G4:2 A4:2 D5:4 | E5:4 D5:4 -:8' }
+    { id: 'platform', a: 'A4:4 -:2 A4:2 G4:2 E4:2 G4:4 | A4:4 D5:4 -:8', turn: 'A4:4 E4:4 -:8', b: 'A4:4 -:2 A4:2 G4:2 A4:2 D5:4 | E5:4 D5:4 -:8' },
+    { id: 'drawer', a: 'D5:3 A4:1 G4:4 A4:4 -:4 | G4:3 A4:1 E4:4 G4:4 -:4', turn: 'G4:3 A4:1 E4:4 D4:4 -:4', b: 'D5:3 A4:1 G4:4 D5:4 -:4 | E5:3 D5:1 A4:4 G4:4 -:4' },
+    { id: 'teacup', a: '-:2 G4:2 A4:2 G4:2 D5:4 A4:4 | -:2 G4:2 A4:2 D5:2 E5:4 -:4', turn: '-:2 G4:2 A4:2 G4:2 D4:4 -:4', b: '-:2 G4:2 A4:2 G4:2 E5:4 D5:4 | -:2 A4:2 D5:2 A4:2 G4:4 -:4' }
   ],
   // The climb to the chorus.
   pres: [
     { id: 'stairs', loop: chain('stairs', 'Dm7 Em7 Fmaj7 Gsus4:.5 G:.5'), line: 'D5:3 E5:1 F5:4 E5:2 D5:2 A4:4 | E5:3 F5:1 G5:4 E5:2 D5:2 B4:4 | F5:3 G5:1 A5:4 G5:2 E5:2 C5:4 | D5:4 G5:8 -:4' },
     { id: 'lamp', loop: chain('lamp', 'Am7 Em7 Fmaj7 Gsus4:.5 G:.5'), line: 'C5:2 D5:2 E5:4 -:4 E5:4 | D5:2 E5:2 G5:4 -:4 B4:4 | C5:2 D5:2 E5:4 G5:4 A5:4 | G5:4 D5:8 -:4' },
-    { id: 'breath', loop: chain('breath', 'Fmaj7 G Am7 Gsus4:.5 G:.5'), line: 'A4:4 C5:4 E5:6 D5:2 | B4:4 D5:4 G5:6 E5:2 | C5:4 E5:4 A5:6 G5:2 | G5:4 D5:8 -:4' }
+    { id: 'breath', loop: chain('breath', 'Fmaj7 G Am7 Gsus4:.5 G:.5'), line: 'A4:4 C5:4 E5:6 D5:2 | B4:4 D5:4 G5:6 E5:2 | C5:4 E5:4 A5:6 G5:2 | G5:4 D5:8 -:4' },
+    { id: 'postcard', loop: chain('postcard', 'Dm7 Am7 Fmaj7 Gsus4:.5 G:.5'), line: 'A4:3 D5:1 F5:4 E5:2 D5:2 F5:4 | E5:3 D5:1 C5:4 A4:4 -:4 | A4:3 C5:1 E5:4 G5:2 A5:2 E5:4 | D5:4 G5:8 -:4' }
   ],
   breaks: [
     { id: 'faraway', loop: chain('faraway', 'Am7 Em7 Fmaj7 Cadd9 Dm7 Am7 Fmaj7 Gsus4:.5 G:.5'), line: 'C5:4 E5:4 A5:6 G5:2 | G5:4 E5:2 D5:2 B4:4 -:4 | A4:4 C5:4 E5:6 G5:2 | E5:8 D5:4 -:4 | F5:4 E5:2 D5:2 A4:4 D5:4 | C5:4 E5:4 A5:4 -:4 | A5:4 G5:2 E5:2 C5:4 E5:4 | D5:4 G5:8 -:4' },
-    { id: 'harbor', loop: chain('harbor', 'Fmaj7 G Em7 Am7 Fmaj7 Fm6 Cadd9 Gsus4:.5 G:.5'), line: 'A5:6 G5:2 E5:4 C5:4 | D5:6 E5:2 G5:4 -:4 | G5:6 E5:2 D5:4 B4:4 | C5:6 D5:2 E5:4 -:4 | A5:6 G5:2 E5:4 C5:4 | D5:4 C5:4 G#4:4 F4:4 | G4:4 C5:4 E5:4 D5:4 | G5:4 D5:8 -:4' }
+    { id: 'harbor', loop: chain('harbor', 'Fmaj7 G Em7 Am7 Fmaj7 Fm6 Cadd9 Gsus4:.5 G:.5'), line: 'A5:6 G5:2 E5:4 C5:4 | D5:6 E5:2 G5:4 -:4 | G5:6 E5:2 D5:4 B4:4 | C5:6 D5:2 E5:4 -:4 | A5:6 G5:2 E5:4 C5:4 | D5:4 C5:4 G#4:4 F4:4 | G4:4 C5:4 E5:4 D5:4 | G5:4 D5:8 -:4' },
+    { id: 'snowline', loop: chain('snowline', 'Dm7 G Cadd9 Am7 Dm7 Em7 Fmaj7 Gsus4:.5 G:.5'), line: 'F5:4 A5:6 G5:2 F5:4 | D5:4 G5:8 -:4 | E5:4 G5:6 E5:2 D5:4 | C5:4 E5:8 -:4 | F5:4 A5:6 G5:2 F5:4 | G5:4 E5:4 B4:4 -:4 | A4:4 C5:4 E5:4 A5:4 | G5:4 D5:8 -:4' },
+    { id: 'stillwater', loop: chain('stillwater', 'Fmaj7 Cadd9/E Dm7 Cadd9 Fmaj7 Cadd9/E Dm7 G'), line: 'C5:6 D5:2 E5:4 A5:4 | G5:8 E5:4 -:4 | F5:6 E5:2 D5:4 A4:4 | C5:4 D5:4 E5:4 -:4 | C5:6 D5:2 E5:4 A5:4 | G5:4 C6:4 G5:4 -:4 | F5:6 E5:2 D5:4 F5:4 | D5:4 G5:8 -:4' }
   ],
   // The left hand's and right hand's figure, broken chords in eighths and sixteenths.
   arps: ['0.1.2.3.2.1.2.1.', '0.2.1.2.3.2.1.2.', '0.1.2.1.3.1.2.1.', '0...2...1...2...', '0.123.2.0.123.2.', '0.2.3.2.1.2.3.2.'],

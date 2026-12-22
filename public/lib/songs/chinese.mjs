@@ -26,14 +26,23 @@ export const BOOK = {
     { id: 'courtyard', a: 'E5:2 D5:2 E5:2 A5:2 G5:4 E5:4 | D5:2 E5:2 D5:2 C5:2 A4:4 -:4', turn: 'D5:2 E5:2 D5:2 A4:2 G4:4 -:4', b: 'E5:2 D5:2 E5:2 A5:2 G5:4 A5:4 | G5:2 E5:2 G5:2 D5:2 E5:4 -:4' },
     { id: 'silkthread', a: 'D5:4 E5:2 G5:2 A5:6 G5:2 | E5:3 D5:1 E5:2 G5:2 D5:4 -:4', turn: 'E5:3 D5:1 C5:2 D5:2 A4:4 -:4', b: ['D5:4 E5:2 G5:2 A5:4 C6:4 | A5:2 G5:2 E5:4 D5:4 -:4', 'D5:4 E5:2 G5:2 A5:6 G5:2 | A5:2 G5:2 E5:4 D5:4 -:4'] },
     { id: 'firstsnow', a: 'A5:6 G5:2 E5:6 D5:2 | E5:2 D5:1 C5:1 G4:4 A4:4 -:4', turn: 'E5:2 D5:1 C5:1 A4:4 D5:4 -:4', b: 'A5:6 G5:2 E5:6 G5:2 | A5:2 G5:1 E5:1 G5:4 E5:4 -:4' },
-    { id: 'swallows', a: 'E5:1 D5:1 A4:2 D5:2 E5:2 G5:4 E5:4 | E5:1 D5:1 A4:2 D5:2 C5:2 D5:4 -:4', turn: 'E5:1 D5:1 A4:2 D5:2 C5:2 A4:4 -:4', b: 'E5:1 D5:1 A4:2 D5:2 E5:2 G5:4 A5:4 | A5:1 G5:1 E5:2 G5:2 D5:2 E5:4 -:4' }
+    { id: 'swallows', a: 'E5:1 D5:1 A4:2 D5:2 E5:2 G5:4 E5:4 | E5:1 D5:1 A4:2 D5:2 C5:2 D5:4 -:4', turn: 'E5:1 D5:1 A4:2 D5:2 C5:2 A4:4 -:4', b: 'E5:1 D5:1 A4:2 D5:2 E5:2 G5:4 A5:4 | A5:1 G5:1 E5:2 G5:2 D5:2 E5:4 -:4' },
+    { id: 'bamboo', a: 'E5:2 D5:2 A4:4 D5:2 E5:2 G5:4 | E5:3 D5:1 A4:4 D5:4 -:4', turn: 'E5:3 D5:1 C5:2 D5:2 A4:4 -:4', b: 'E5:2 D5:2 A4:4 D5:2 G5:2 A5:4 | G5:3 E5:1 D5:4 E5:4 -:4' },
+    { id: 'ferry', a: 'G5:3 A5:1 E5:4 G5:4 D5:4 | E5:2 C5:2 D5:4 A4:4 -:4', turn: 'E5:2 C5:2 D5:4 G4:4 -:4', b: 'G5:3 A5:1 E5:4 G5:4 A5:4 | G5:2 E5:2 D5:4 E5:4 -:4' },
+    { id: 'roofs', a: 'A4:2 D5:2 E5:4 G5:4 E5:2 D5:2 | A4:2 D5:2 E5:4 D5:4 -:4', turn: 'A4:2 C5:2 D5:4 A4:4 -:4', b: 'A4:2 D5:2 E5:4 G5:4 A5:2 G5:2 | E5:2 D5:2 G5:4 E5:4 -:4' },
+    { id: 'crane', a: 'A5:8 G5:2 E5:2 G5:4 | E5:6 D5:2 A4:4 -:4', turn: 'D5:6 E5:2 D5:4 -:4', b: 'A5:8 G5:2 E5:2 A5:4 | G5:6 E5:2 D5:4 -:4' },
+    { id: 'persimmon', a: 'D5:3 E5:1 G5:2 A5:2 E5:4 G5:4 | E5:2 D5:2 A4:4 D5:4 -:4', turn: 'C5:2 D5:2 A4:4 G4:4 -:4', b: ['D5:3 E5:1 G5:2 A5:2 E5:4 C6:4 | A5:2 G5:2 E5:4 D5:4 -:4', 'D5:3 E5:1 G5:2 A5:2 E5:4 A5:4 | G5:2 E5:2 D5:4 E5:4 -:4'] },
+    { id: 'loom', a: '-:2 E5:2 G5:2 A5:2 D5:4 E5:4 | -:2 G5:2 E5:2 D5:2 A4:4 -:4', turn: '-:2 G4:2 A4:2 C5:2 D5:4 -:4', b: '-:2 E5:2 G5:2 A5:2 D5:4 G5:4 | -:2 A5:2 G5:2 D5:2 E5:4 -:4' },
+    { id: 'earlybell', a: 'E5:6 G5:2 D5:4 A4:4 | D5:2 E5:2 G5:4 E5:4 -:4', turn: 'C5:2 D5:2 A4:4 G4:4 -:4', b: 'E5:6 G5:2 D5:4 E5:4 | G5:2 A5:2 G5:4 D5:4 -:4' }
   ],
   // (Half the line said, half left to the zither.)
   verses: [
     { id: 'threshold', a: 'A4:2 G4:2 A4:4 D5:3 C5:1 A4:4 | G4:2 E4:2 G4:4 -:8', turn: 'G4:2 E4:2 D4:4 -:8', b: 'A4:2 G4:2 A4:4 D5:3 C5:1 A4:4 | D5:2 E5:2 D5:4 -:8' },
     { id: 'umbrella', a: 'E4:2 G4:2 A4:4 -:2 A4:2 G4:2 A4:2 | D5:3 C5:1 A4:4 -:8', turn: 'D5:3 C5:1 G4:4 -:8', b: 'E4:2 G4:2 A4:4 -:2 A4:2 D5:2 E5:2 | D5:3 E5:1 D5:4 -:8' },
     { id: 'ferry', a: 'D5:4 A4:2 G4:2 A4:4 -:4 | G4:2 A4:2 D5:4 -:8', turn: 'G4:3 A4:1 E4:4 -:8', b: 'D5:4 A4:2 G4:2 A4:4 D5:4 | E5:2 D5:2 A4:4 -:8' },
-    { id: 'scroll', a: '-:4 E4:2 G4:2 A4:3 G4:1 A4:4 | D5:2 C5:2 A4:4 -:8', turn: 'A4:2 G4:2 E4:4 -:8', b: '-:4 E4:2 G4:2 A4:3 C5:1 D5:4 | E5:2 D5:2 G4:4 -:8' }
+    { id: 'scroll', a: '-:4 E4:2 G4:2 A4:3 G4:1 A4:4 | D5:2 C5:2 A4:4 -:8', turn: 'A4:2 G4:2 E4:4 -:8', b: '-:4 E4:2 G4:2 A4:3 C5:1 D5:4 | E5:2 D5:2 G4:4 -:8' },
+    { id: 'inkbrush', a: 'A4:3 C5:1 A4:2 G4:2 E4:4 -:4 | G4:2 A4:2 D5:4 -:8', turn: 'G4:2 A4:2 E4:4 -:8', b: 'A4:3 C5:1 A4:2 G4:2 D5:4 -:4 | E5:2 D5:2 G4:4 -:8' },
+    { id: 'hawthorn', a: '-:2 D5:2 A4:2 C5:2 G4:4 A4:4 | D4:2 G4:2 A4:4 -:8', turn: 'D4:2 E4:2 G4:4 -:8', b: '-:2 D5:2 A4:2 C5:2 G4:4 D5:4 | E5:3 D5:1 A4:4 -:8' }
   ],
   // What the zither says back.
   licks: ['-:8 E5:2 G5:2 A5:4', '-:8 A5:1 G5:1 E5:2 D5:4', '-:8 D5:2 E5:2 G5:4', '-:8 G5:2 E5:1 D5:1 A4:4', '-:10 D5:1 E5:1 A5:4', '-:8 A4:1 D5:1 E5:2 G5:2 E5:2', '-:8 E5:2 D5:1 C5:1 D5:4'],
@@ -41,11 +50,14 @@ export const BOOK = {
   pres: [
     { id: 'steps', loop: chain('steps', 'Dm7 Em7 Fmaj7 Gsus4:.5 G:.5'), line: 'D5:2 E5:2 D5:2 C5:2 A4:4 D5:4 | E5:2 G5:2 E5:2 D5:2 E5:4 -:4 | A4:2 C5:2 E5:4 G5:2 E5:2 C5:4 | D5:4 G5:8 -:4' },
     { id: 'gate', loop: chain('gate', 'Dm7 G Cadd9 E7'), line: 'A4:2 D5:2 F5:4 E5:2 D5:2 A4:4 | B4:2 D5:2 G5:4 E5:2 D5:2 -:4 | E5:2 G5:2 E5:4 D5:2 C5:2 G4:4 | B4:4 D5:4 E5:4 -:4' },
-    { id: 'eaves', loop: chain('eaves', 'Fmaj7 G Am7 Gsus4:.5 G:.5'), line: 'C5:4 D5:2 E5:2 A4:4 C5:4 | D5:4 E5:2 G5:2 D5:4 -:4 | E5:4 G5:2 A5:2 E5:4 C5:4 | D5:4 D5:8 -:4' }
+    { id: 'eaves', loop: chain('eaves', 'Fmaj7 G Am7 Gsus4:.5 G:.5'), line: 'C5:4 D5:2 E5:2 A4:4 C5:4 | D5:4 E5:2 G5:2 D5:4 -:4 | E5:4 G5:2 A5:2 E5:4 C5:4 | D5:4 D5:8 -:4' },
+    { id: 'stream', loop: chain('stream', 'Am7 Em7 Fmaj7 Gsus4:.5 G:.5'), line: 'E5:2 D5:2 E5:4 A5:4 E5:4 | D5:2 B4:2 D5:4 G5:4 -:4 | C5:2 D5:2 E5:4 A5:3 G5:1 E5:4 | D5:4 G5:8 -:4' }
   ],
   breaks: [
     { id: 'farshore', loop: chain('farshore', 'Am7 Em7 Fmaj7 Cadd9 Dm7 Em7 Fmaj7 Gsus4:.5 G:.5'), line: 'E5:4 A5:6 G5:2 E5:4 | G5:2 E5:2 D5:8 -:4 | C5:4 E5:4 G5:4 A5:4 | G5:3 E5:1 D5:4 C5:4 -:4 | D5:4 A5:6 G5:2 E5:4 | G5:2 A5:2 G5:4 E5:4 -:4 | A5:3 G5:1 E5:4 C5:4 D5:4 | D5:4 G5:8 -:4' },
-    { id: 'oldwall', loop: chain('oldwall', 'Fmaj7 G Em7 Am7 Dm7 G Cadd9 E7'), line: 'A5:4 G5:2 E5:2 C5:4 E5:4 | D5:6 E5:2 G5:4 -:4 | G5:4 E5:2 D5:2 B4:4 E5:4 | A4:4 C5:4 E5:4 -:4 | A5:4 G5:2 E5:2 D5:4 F5:4 | G5:6 E5:2 D5:4 -:4 | E5:4 G5:4 E5:2 D5:2 C5:4 | B4:4 E5:8 -:4' }
+    { id: 'oldwall', loop: chain('oldwall', 'Fmaj7 G Em7 Am7 Dm7 G Cadd9 E7'), line: 'A5:4 G5:2 E5:2 C5:4 E5:4 | D5:6 E5:2 G5:4 -:4 | G5:4 E5:2 D5:2 B4:4 E5:4 | A4:4 C5:4 E5:4 -:4 | A5:4 G5:2 E5:2 D5:4 F5:4 | G5:6 E5:2 D5:4 -:4 | E5:4 G5:4 E5:2 D5:2 C5:4 | B4:4 E5:8 -:4' },
+    { id: 'pavilion', loop: chain('pavilion', 'Cadd9 G/B Am7 Em7 Fmaj7 Cadd9/E Dm7 Gsus4:.5 G:.5'), line: 'G5:4 E5:2 G5:2 C6:4 A5:4 | G5:4 D5:8 -:4 | E5:4 A5:3 G5:1 E5:4 C5:4 | D5:6 B4:2 E5:4 -:4 | C5:4 D5:2 E5:2 A5:6 G5:2 | G5:4 E5:8 -:4 | F5:3 E5:1 D5:4 A4:4 D5:4 | D5:4 G5:8 -:4' },
+    { id: 'moongate', loop: chain('moongate', 'Dm7 G Cadd9 Fmaj7 Dm7 Em7 Am7 Gsus4:.5 G:.5'), line: 'A4:4 D5:6 E5:2 F5:4 | G5:3 E5:1 D5:4 B4:4 -:4 | E5:4 G5:6 A5:2 G5:4 | E5:3 D5:1 C5:4 A4:4 -:4 | A4:4 D5:6 E5:2 F5:4 | G5:4 B5:4 G5:4 -:4 | A5:3 G5:1 E5:4 C5:4 E5:4 | D5:4 G5:8 -:4' }
   ],
   // The zither's own figure: up through the chord, then a string or two on the way back.
   riffs: ['0.1.2.3.4...3.2.', '01234.....3.2...', '0...2.3.4.....3.|....3.2.1...2...', '4...3.2.3...2.1.', '..2.3.4...3.2...', '0.2.3.4.3.2.3.2.'],

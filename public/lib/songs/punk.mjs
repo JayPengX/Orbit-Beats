@@ -13,11 +13,14 @@ const P = { C: pow('C', 'C'), F: pow('F', 'F'), G: pow('Gmaj', 'G'), Am: pow('Am
 export const BOOK = {
   loops: [
     loop('1564', 1, P.C, P.G, P.Am, P.F), loop('1465', 1, P.C, P.F, P.Am, P.G), loop('6415', 1, P.Am, P.F, P.C, P.G), loop('1645', 1, P.C, P.Am, P.F, P.G),
-    loop('1345', 1, P.C, P.Em, P.F, P.G), loop('4156', 1, P.F, P.C, P.G, P.Am), loop('4561', 1, P.F, P.G, P.Am, P.C)
+    loop('1345', 1, P.C, P.Em, P.F, P.G), loop('4156', 1, P.F, P.C, P.G, P.Am), loop('4561', 1, P.F, P.G, P.Am, P.C),
+    loop('4165', 1, P.F, P.C, P.Am, P.G),
+    loop('6545', 1, P.Am, P.G, P.F, P.G),
+    loop('1545', 1, P.C, P.G, P.F, P.G)
   ],
   // Under the verse: often only two chords, so the hook's four feel wide.
-  verses: [loop('1145', 1, P.C, P.C, P.F, P.G), loop('1414', 2, P.C, P.F), loop('6644', 2, P.Am, P.F), loop('1155', 1, P.C, P.C, P.G, P.F), loop('6451', 1, P.Am, P.F, P.G, P.C)],
-  pres: [loop('4545', 1, P.F, P.G, P.F, P.G), loop('2456', 1, P.Dm, P.F, P.G, P.G), loop('6545', 1, P.Am, P.G, P.F, P.G)],
+  verses: [loop('1145', 1, P.C, P.C, P.F, P.G), loop('1414', 2, P.C, P.F), loop('6644', 2, P.Am, P.F), loop('1155', 1, P.C, P.C, P.G, P.F), loop('6451', 1, P.Am, P.F, P.G, P.C), loop('1664', 1, P.C, P.Am, P.Am, P.F)],
+  pres: [loop('4545', 1, P.F, P.G, P.F, P.G), loop('2456', 1, P.Dm, P.F, P.G, P.G), loop('6545', 1, P.Am, P.G, P.F, P.G), loop('4655', 1, P.F, P.Am, P.G, P.G)],
   // (Where a phrase has two endings, the first that sits on the song's chords is the one it keeps.)
   hooks: [
     { id: 'sing', a: 'E5:2 E5:2 E5:2 D5:2 C5:4 D5:2 E5:2 | G5:6 E5:2 D5:4 -:4', turn: ['G5:6 E5:2 C5:4 -:4', 'B4:4 D5:4 G5:4 -:4'], b: ['E5:2 E5:2 E5:2 G5:2 A5:4 G5:4 | E5:4 D5:4 C5:4 -:4', 'E5:2 E5:2 E5:2 G5:2 A5:4 G5:4 | B5:4 A5:4 G5:4 -:4'] },
@@ -27,7 +30,19 @@ export const BOOK = {
     { id: 'again', a: ['E5:2 D5:2 E5:4 G5:2 E5:2 D5:4 | B4:4 D5:4 G5:4 -:4', 'E5:2 D5:2 E5:4 G5:2 E5:2 D5:4 | C5:4 D5:4 G5:4 -:4'], turn: ['C5:4 A4:4 C5:4 -:4', 'D5:4 B4:4 D5:4 -:4'], b: ['E5:2 D5:2 E5:4 G5:2 A5:2 G5:4 | A5:4 G5:4 E5:4 -:4', 'E5:2 D5:2 E5:4 G5:2 A5:2 G5:4 | B5:4 A5:4 G5:4 -:4'] },
     { id: 'lean', a: ['A5:4 A5:2 G5:2 E5:4 D5:2 E5:2 | C5:4 D5:4 C5:4 -:4', 'A5:4 A5:2 G5:2 E5:4 D5:2 E5:2 | D5:4 B4:4 D5:4 -:4'], turn: ['C5:4 D5:4 E5:4 -:4', 'D5:4 E5:4 G5:4 -:4'], b: ['A5:4 A5:2 G5:2 E5:4 G5:4 | A5:2 G5:2 E5:4 D5:4 -:4', 'A5:4 A5:2 G5:2 E5:4 G5:4 | A5:2 G5:2 E5:4 G5:4 -:4'] },
     { id: 'gallop', a: ['G5:2 G5:2 G5:2 E5:2 G5:4 E5:4 | D5:2 D5:2 D5:2 B4:2 D5:4 -:4', 'G5:2 G5:2 G5:2 E5:2 G5:4 E5:4 | C5:2 C5:2 C5:2 A4:2 C5:4 -:4'], turn: ['C5:2 C5:2 C5:2 A4:2 C5:4 -:4', 'D5:2 D5:2 D5:2 E5:2 D5:4 -:4'], b: ['G5:2 G5:2 G5:2 E5:2 G5:4 A5:4 | A5:4 G5:2 E5:2 C5:4 -:4', 'G5:2 G5:2 G5:2 E5:2 G5:4 A5:4 | B5:4 A5:2 G5:2 D5:4 -:4'] },
-    { id: 'drop', a: ['G5:6 E5:2 C5:4 E5:4 | D5:6 B4:2 G4:4 -:4', 'G5:6 E5:2 C5:4 E5:4 | F5:6 E5:2 C5:4 -:4'], turn: ['E5:6 C5:2 A4:4 -:4', 'B4:6 D5:2 G5:4 -:4'], b: ['G5:6 E5:2 C5:4 E5:4 | F5:4 E5:4 C5:4 -:4', 'G5:6 E5:2 C5:4 E5:4 | D5:4 E5:4 G5:4 -:4'] }
+    { id: 'drop', a: ['G5:6 E5:2 C5:4 E5:4 | D5:6 B4:2 G4:4 -:4', 'G5:6 E5:2 C5:4 E5:4 | F5:6 E5:2 C5:4 -:4'], turn: ['E5:6 C5:2 A4:4 -:4', 'B4:6 D5:2 G5:4 -:4'], b: ['G5:6 E5:2 C5:4 E5:4 | F5:4 E5:4 C5:4 -:4', 'G5:6 E5:2 C5:4 E5:4 | D5:4 E5:4 G5:4 -:4'] },
+    { id: 'skylight', a: 'G5:2 G5:2 A5:2 G5:4 E5:2 D5:4 | E5:4 G5:4 D5:4 -:4', turn: 'E5:4 D5:4 A4:4 -:4', b: 'G5:2 G5:2 A5:2 G5:4 A5:2 G5:4 | A5:4 G5:4 E5:4 -:4' },
+    { id: 'parking', a: '-:2 E5:2 E5:2 G5:2 A5:4 G5:4 | -:2 E5:2 D5:2 E5:2 D5:4 -:4', turn: '-:2 E5:2 D5:2 A4:2 D5:4 -:4', b: '-:2 E5:2 E5:2 G5:2 A5:4 G5:4 | -:2 G5:2 A5:2 G5:2 E5:4 -:4' },
+    { id: 'bleachers', a: 'D5:4 E5:4 G5:6 E5:2 | D5:4 A4:4 D5:4 -:4', turn: 'D5:4 A4:4 G4:4 -:4', b: 'D5:4 E5:4 G5:6 A5:2 | G5:4 E5:4 D5:4 -:4' },
+    { id: 'scooter', a: 'A5:2 A5:2 A5:2 G5:2 A5:2 G5:2 E5:4 | G5:2 G5:2 G5:2 E5:2 D5:4 -:4', turn: 'G5:2 G5:2 E5:2 D5:2 E5:4 -:4', b: 'A5:2 A5:2 A5:2 G5:2 A5:2 G5:2 E5:2 G5:2 | A5:6 G5:6 -:4' },
+    { id: 'curfew', a: 'E5:6 G5:2 D5:6 E5:2 | A4:4 D5:4 E5:4 -:4', turn: 'A4:4 E5:4 D5:4 -:4', b: 'E5:6 G5:2 D5:6 G5:2 | A5:4 G5:4 D5:4 -:4' },
+    { id: 'sneakers', a: 'G4:2 D5:2 E5:2 G5:4 A5:2 G5:4 | G4:2 D5:2 E5:2 G5:2 D5:4 -:4', turn: 'G4:2 D5:2 E5:2 D5:2 A4:4 -:4', b: ['G4:2 D5:2 E5:2 G5:4 A5:2 B5:4 | A5:4 G5:4 D5:4 -:4', 'G4:2 D5:2 E5:2 G5:4 A5:2 D5:4 | G5:4 A5:4 G5:4 -:4'] },
+    { id: 'rooftop', a: 'A5:6 G5:6 E5:4 | G5:4 D5:8 -:4', turn: 'E5:4 D5:8 -:4', b: ['A5:6 G5:6 A5:4 | C6:4 A5:4 G5:4 -:4', 'A5:6 G5:6 A5:4 | B5:4 A5:4 G5:4 -:4'] },
+    { id: 'tape', a: 'G5:2 D5:2 -:2 G5:2 A5:2 G5:4 E5:2 | -:2 D5:2 E5:4 D5:4 -:4', turn: '-:2 D5:2 E5:4 A4:4 -:4', b: ['G5:2 D5:2 -:2 G5:2 A5:2 B5:4 A5:2 | -:2 G5:2 A5:4 G5:4 -:4', 'G5:2 D5:2 -:2 G5:2 A5:2 G5:4 A5:2 | -:2 G5:2 E5:4 G5:4 -:4'] },
+    { id: 'fireworks', a: 'G5:8 A5:4 G5:4 | E5:8 D5:4 -:4', turn: 'D5:8 A4:4 -:4', b: 'G5:8 A5:4 G5:4 | E5:4 G5:4 A5:4 -:4' },
+    { id: 'detention', a: 'D5:2 E5:2 D5:2 E5:2 G5:4 E5:4 | D5:2 E5:2 D5:2 A4:2 D5:4 -:4', turn: 'D5:2 E5:2 D5:2 A4:2 G4:4 -:4', b: 'D5:2 E5:2 D5:2 E5:2 G5:4 A5:4 | G5:2 A5:2 G5:2 E5:2 D5:4 -:4' },
+    { id: 'lastbell', a: 'A5:4 G5:4 E5:4 G5:4 | D5:6 E5:6 -:4', turn: 'D5:6 A4:6 -:4', b: 'A5:4 G5:4 E5:4 A5:4 | B5:6 G5:6 -:4' },
+    { id: 'freeway', a: 'E5:3 E5:3 G5:2 A5:3 G5:3 E5:2 | D5:3 D5:3 E5:2 D5:4 -:4', turn: 'D5:3 D5:3 E5:2 A4:4 -:4', b: 'E5:3 E5:3 G5:2 A5:3 G5:3 A5:2 | G5:3 E5:3 D5:2 E5:4 -:4' }
   ],
   // The rhythm guitars: X a chord left to ring, x one under the heel of the hand, - held.
   strums: {
@@ -37,7 +52,7 @@ export const BOOK = {
     wide: ['X---------------|--------X-------', 'X---------------']
   },
   // A picked figure under a verse: 0 the root, 1 its fifth, 2 the octave, 3 the third over it, 4 the fifth over that.
-  riffs: ['2.3.4.3.2.3.4.3.', '0.2.1.2.3.2.1.2.', '4.3.2.1.4.3.2.1.', '2.2.4.2.3.2.1.2.', '3...2.3...4.3.2.'],
+  riffs: ['2.3.4.3.2.3.4.3.', '0.2.1.2.3.2.1.2.', '4.3.2.1.4.3.2.1.', '2.2.4.2.3.2.1.2.', '3...2.3...4.3.2.', '2.2.3.2.4.2.3.2.', '0.1.2.1.3.1.2.1.'],
   bass: ['R-R-R-R-R-R-R-R-|R-R-R-R-R-R-R-n-', 'R-R-R-R-R-R-5-n-', 'R---R-R-R---R-n-', 'R-R-R-O-R-R-R-n-'],
   // Which of the drummer's bars play where.
   beats: [

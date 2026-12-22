@@ -26,13 +26,20 @@ export const BOOK = {
     { id: 'stairs', a: 'D5:2 E5:2 -:2 E5:2 D5:2 E5:2 -:2 G5:2 | -:2 E5:2 D5:2 B4:2 A4:4 -:4', turn: ['-:2 E5:2 D5:2 C5:2 D5:4 -:4', '-:2 E5:2 D5:2 B4:2 D5:4 -:4'], b: 'D5:2 E5:2 -:2 E5:2 G5:2 A5:2 -:2 C6:2 | -:2 A5:2 G5:2 E5:2 G5:4 -:4' },
     { id: 'pulse', a: 'A5:1 -:1 A5:1 -:1 G5:2 E5:2 -:2 G5:2 -:2 A5:2 | E5:4 -:4 D5:2 E5:2 -:4', turn: 'D5:4 -:4 A4:2 D5:2 -:4', b: 'A5:1 -:1 A5:1 -:1 G5:2 E5:2 -:2 G5:2 -:2 C6:2 | A5:4 -:2 G5:2 E5:4 -:4' },
     { id: 'wave', a: 'E5:4 D5:2 E5:2 A5:4 G5:2 E5:2 | G5:4 D5:4 -:8', turn: 'E5:4 D5:4 -:8', b: 'E5:4 D5:2 E5:2 A5:4 C6:2 A5:2 | G5:4 A5:4 E5:4 -:4' },
-    { id: 'swing', a: 'G5:3 A5:3 G5:2 E5:2 D5:2 E5:4 | -:4 G4:2 A4:2 D5:4 -:4', turn: '-:4 D5:2 C5:2 A4:4 -:4', b: 'G5:3 A5:3 G5:2 E5:2 G5:2 A5:4 | -:4 C6:2 A5:2 G5:4 -:4' }
+    { id: 'swing', a: 'G5:3 A5:3 G5:2 E5:2 D5:2 E5:4 | -:4 G4:2 A4:2 D5:4 -:4', turn: '-:4 D5:2 C5:2 A4:4 -:4', b: 'G5:3 A5:3 G5:2 E5:2 G5:2 A5:4 | -:4 C6:2 A5:2 G5:4 -:4' },
+    { id: 'mirrorball', a: 'E5:3 D5:3 E5:2 A5:4 -:4 | E5:3 D5:3 E5:2 G5:4 -:4', turn: 'D5:3 E5:3 D5:2 A4:4 -:4', b: ['E5:3 D5:3 E5:2 A5:4 C6:4 | A5:3 G5:3 E5:2 D5:4 -:4', 'E5:3 D5:3 E5:2 A5:4 G5:4 | E5:3 G5:3 A5:2 E5:4 -:4'] },
+    { id: 'terrazza', a: '-:2 D5:2 E5:2 G5:2 E5:4 -:4 | -:2 D5:2 E5:2 G5:2 A5:4 -:4', turn: '-:2 D5:2 E5:2 D5:2 A4:4 -:4', b: ['-:2 D5:2 E5:2 G5:2 E5:4 G5:4 | A5:4 G5:2 E5:2 D5:4 -:4', '-:2 D5:2 E5:2 G5:2 E5:4 A5:4 | G5:4 A5:2 G5:2 E5:4 -:4'] },
+    { id: 'corridor', a: 'E5:2 E5:2 -:4 G5:2 G5:2 -:4 | A5:4 G5:2 E5:4 -:6', turn: 'D5:4 E5:2 A4:4 -:6', b: ['E5:2 E5:2 -:4 G5:2 G5:2 -:2 D5:2 | A5:4 G5:2 D5:4 -:6', 'E5:2 E5:2 -:4 G5:2 G5:2 -:2 D5:2 | A5:4 G5:2 E5:4 -:6'] },
+    { id: 'saltair', a: 'D5:4 E5:4 A5:6 G5:2 | E5:6 D5:4 -:6', turn: 'E5:6 A4:4 -:6', b: 'D5:4 E5:4 A5:6 G5:2 | A5:6 E5:4 -:6' },
+    { id: 'strobe', a: 'G5:1 -:1 G5:1 -:1 A5:2 G5:2 -:4 E5:4 | G5:1 -:1 G5:1 -:1 A5:2 D5:4 -:6', turn: 'E5:1 -:1 E5:1 -:1 D5:2 A4:4 -:6', b: 'G5:1 -:1 G5:1 -:1 A5:2 G5:2 -:4 A5:4 | G5:1 -:1 G5:1 -:1 A5:2 E5:4 -:6' },
+    { id: 'afterhours', a: 'A4:2 D5:2 E5:4 A4:2 D5:2 G5:4 | E5:2 D5:2 E5:4 -:8', turn: 'E5:2 D5:2 A4:4 -:8', b: 'A4:2 D5:2 E5:4 A4:2 D5:2 A5:4 | G5:2 E5:2 D5:4 -:8' }
   ],
   // The middle, the drums gone: its own chords, and a slower line over them.
   breaks: [
     { id: 'hush', loop: chain('4321b', 'Fmaj9 Em7 Dm9 Cmaj9'), line: 'E5:8 D5:4 C5:4 | B4:12 -:4 | A4:8 C5:4 D5:4 | E5:12 -:4' },
     { id: 'blue', loop: chain('6325', 'Am9 Em7 Fmaj9 G6'), line: '-:4 E5:4 G5:4 E5:4 | D5:12 -:4 | -:4 C5:4 E5:4 G5:4 | A5:6 G5:6 -:4' },
-    { id: 'tide', loop: chain('2466', 'Dm9 Fmaj9 Am9 Am9'), line: 'F5:6 E5:6 D5:4 | C5:6 E5:6 -:4 | B4:6 C5:6 E5:4 | A4:12 -:4' }
+    { id: 'tide', loop: chain('2466', 'Dm9 Fmaj9 Am9 Am9'), line: 'F5:6 E5:6 D5:4 | C5:6 E5:6 -:4 | B4:6 C5:6 E5:4 | A4:12 -:4' },
+    { id: 'dawn', loop: chain('4163', 'Fmaj9 Cmaj9 Am9 Em7'), line: 'A4:6 C5:6 E5:4 | D5:6 B4:6 -:4 | C5:6 E5:6 G5:4 | D5:12 -:4' }
   ],
   // The chords' rhythm, off the beat: X a hit, x a softer one, - held.
   comps: ['X--X--X-..X-..X-', 'X-.X-.X-...X-.X-', '..X-..X-..X-..X-', 'X--.X--.x-X--.x-', 'X-....X---..X-x-', '..X---X-..X---x-|..X---X-....X-X-', 'X--X---.X--X---.'],

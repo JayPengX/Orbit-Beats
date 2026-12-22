@@ -11,7 +11,8 @@ export const BOOK = {
   // (Every chord long enough to walk around in; most of them never quite come home.)
   loops: [
     chain('open', 'Cmaj9 Am9 Fmaj9 G6', { each: 2 }), chain('tide', 'Fmaj9 Cmaj9 Am9 Em7', { each: 2 }), chain('north', 'Fmaj7#11 G6 Am9 Em7', { each: 2 }), chain('still', 'Cmaj9 Fmaj9', { each: 4 }), chain('deep', 'Am9 Fmaj9 Cmaj9 G6', { each: 2 }), chain('halo', 'Dm9 Am9 Fmaj9 Cmaj9', { each: 2 }),
-    chain('lift', 'Fmaj9 G6 Em7 Am9', { each: 2 }), chain('rest', 'Cmaj9 Em7 Fmaj9 Am9', { each: 2 }), chain('dusk', 'Am9 Em7 Fmaj9 Dm9', { each: 2 }), chain('stairs', 'Cadd9 G/B Am9 Fmaj9', { each: 2 }), chain('blue', 'Fmaj9 Em7 Dm9 Cmaj9', { each: 2 }), chain('anchor', 'Cadd9 Fmaj9/C G6/C Cadd9', { each: 2 })
+    chain('lift', 'Fmaj9 G6 Em7 Am9', { each: 2 }), chain('rest', 'Cmaj9 Em7 Fmaj9 Am9', { each: 2 }), chain('dusk', 'Am9 Em7 Fmaj9 Dm9', { each: 2 }), chain('stairs', 'Cadd9 G/B Am9 Fmaj9', { each: 2 }), chain('blue', 'Fmaj9 Em7 Dm9 Cmaj9', { each: 2 }), chain('anchor', 'Cadd9 Fmaj9/C G6/C Cadd9', { each: 2 }),
+    chain('sail', 'Dm9 G6 Cmaj9 Fmaj9', { each: 2 })
   ],
   hooks: [
     { id: 'dew', a: 'E5:8 G5:8 | D5:12 -:4', turn: 'D5:8 A4:4 -:4', b: 'E5:8 A5:8 | G5:12 -:4' },
@@ -26,12 +27,18 @@ export const BOOK = {
     { id: 'snowline', a: 'A5:4 E5:4 D5:4 E5:4 | G5:8 -:8', turn: 'D5:8 -:8', b: 'A5:4 E5:4 D5:4 G5:4 | E5:8 D5:4 -:4' },
     { id: 'drift', a: 'D5:4 A4:4 E5:8 | D5:4 A4:4 G5:4 -:4', turn: 'D5:4 A4:4 D5:4 -:4', b: 'D5:4 A4:4 E5:4 G5:4 | A5:8 G5:4 -:4' },
     { id: 'veil', a: 'G5:16 | E5:6 D5:6 -:4', turn: 'A4:6 D5:6 -:4', b: 'G5:12 A5:4 | E5:6 D5:6 -:4' },
-    { id: 'constellation', a: ['E5:4 B4:4 D5:4 G5:4 | A5:8 -:8', 'E5:4 A4:4 D5:4 G5:4 | A5:8 -:8'], turn: 'E5:4 D5:4 -:8', b: ['E5:4 B4:4 D5:4 A5:4 | G5:8 -:8', 'E5:4 A4:4 D5:4 A5:4 | G5:8 -:8'] }
+    { id: 'constellation', a: ['E5:4 B4:4 D5:4 G5:4 | A5:8 -:8', 'E5:4 A4:4 D5:4 G5:4 | A5:8 -:8'], turn: 'E5:4 D5:4 -:8', b: ['E5:4 B4:4 D5:4 A5:4 | G5:8 -:8', 'E5:4 A4:4 D5:4 A5:4 | G5:8 -:8'] },
+    { id: 'harbour', a: 'D5:8 A4:8 | E5:12 -:4', turn: 'D5:12 -:4', b: 'D5:8 G5:8 | E5:12 -:4' },
+    { id: 'moss', a: 'G5:4 E5:12 | A4:4 D5:8 -:4', turn: 'A4:4 E5:8 -:4', b: 'G5:4 E5:12 | A5:4 G5:8 -:4' },
+    { id: 'echoes', a: 'E5:4 -:4 D5:4 -:4 | G5:8 -:8', turn: 'A4:8 -:8', b: 'E5:4 -:4 G5:4 -:4 | A5:8 -:8' },
+    { id: 'tundra', a: 'A4:8 E5:8 | D5:6 E5:6 -:4', turn: 'G4:6 D5:6 -:4', b: 'A4:8 G5:8 | E5:6 D5:6 -:4' },
+    { id: 'kelp', a: '-:4 E5:6 D5:6 | -:4 G5:6 E5:4 -:2', turn: '-:4 D5:6 A4:4 -:2', b: '-:4 E5:6 G5:6 | -:4 A5:6 E5:4 -:2' }
   ],
   breaks: [
     { id: 'underwater', loop: chain('underwater', 'Am9 Dm9 Fmaj9 G6', { each: 2 }), line: 'E5:8 C5:8 | B4:12 -:4 | A4:8 E5:8 | D5:12 -:4 | C5:8 G5:8 | E5:12 -:4 | D5:8 B4:8 | D5:12 -:4' },
     { id: 'firstlight', loop: chain('firstlight', 'Fmaj9 Em7 Am9 Cmaj9', { each: 2 }), line: 'A5:8 G5:8 | E5:12 -:4 | G5:8 D5:8 | B4:12 -:4 | C5:8 E5:8 | G5:12 -:4 | E5:8 D5:8 | G4:12 -:4' },
-    { id: 'glasshouse', loop: chain('glasshouse', 'Dm9 G6 Cmaj9 Am9', { each: 2 }), line: 'F5:8 E5:8 | A4:12 -:4 | B4:8 D5:8 | G5:12 -:4 | E5:8 D5:8 | B4:12 -:4 | C5:8 E5:8 | A5:12 -:4' }
+    { id: 'glasshouse', loop: chain('glasshouse', 'Dm9 G6 Cmaj9 Am9', { each: 2 }), line: 'F5:8 E5:8 | A4:12 -:4 | B4:8 D5:8 | G5:12 -:4 | E5:8 D5:8 | B4:12 -:4 | C5:8 E5:8 | A5:12 -:4' },
+    { id: 'farlights', loop: chain('farlights', 'Cmaj9 Fmaj9 Am9 G6', { each: 2 }), line: 'G5:8 E5:8 | D5:12 -:4 | C5:8 A4:8 | E5:12 -:4 | B4:8 E5:8 | G5:12 -:4 | D5:8 B4:8 | G4:12 -:4' }
   ],
   // The figure that turns over: a hand's width of the chord, two bars to come round.
   turns: ['0...2...1...3...', '0...1...2...3...|4...3...2...1...', '0.2...3...1.....|0.2...4...3.....', '0...3.....2.....|1...2.....3.....', '0.1.2.3.....2...', '..0...2...3...1.|..0...2...4...3.', '0...2...3...2...|0...2...4...2...'],

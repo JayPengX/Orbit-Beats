@@ -17,7 +17,10 @@ export const BOOK = {
     loop('2516', 1, C.Dm9, C.G13, C.Cmaj9, C.Am7lo),
     loop('4561', 1, C.Fmaj9, C.G, C.Am7, C.CE),
     loop('6345', 1, C.Am7, C.Em7lo, C.Fmaj9lo, C.Glo),
-    loop('1625', 1, C.Cmaj9, C.Am7lo, C.Dm9, C.G13)
+    loop('1625', 1, C.Cmaj9, C.Am7lo, C.Dm9, C.G13),
+    loop('1345', 1, C.Cadd9, C.Em7lo, C.Fmaj9lo, C.Glo),
+    loop('4566', 1, C.Fmaj9, C.G, C.Am7, C.Am7lo),
+    loop('2536', 1, C.Dm9, C.G13, C.Em7lo, C.Am7lo)
   ],
   hooks: [
     { id: 'skip', a: 'G5:3 G5:3 A5:2 G5:2 E5:2 -:2 D5:2 | E5:6 -:4 C5:2 D5:2 E5:2', turn: 'D5:6 -:4 C5:2 D5:2 E5:2', b: 'G5:3 G5:3 A5:2 B5:3 A5:3 G5:2 | E5:3 G5:3 A5:6 -:4' },
@@ -29,18 +32,36 @@ export const BOOK = {
     { id: 'bounce', a: '-:2 G5:2 -:2 G5:2 -:2 A5:2 G5:2 E5:2 | -:2 D5:2 -:2 D5:2 E5:4 -:4', turn: '-:2 D5:2 -:2 E5:2 D5:4 -:4', b: '-:2 G5:2 -:2 G5:2 -:2 A5:2 C6:2 A5:2 | G5:6 E5:2 G5:4 -:4' },
     { id: 'leap', a: 'G4:2 G5:4 E5:4 D5:2 C5:2 D5:2 | E5:6 -:2 G4:2 C5:2 D5:2 -:2', turn: 'D5:6 -:2 G4:2 C5:2 D5:2 -:2', b: 'G4:2 G5:4 A5:4 G5:2 E5:2 G5:2 | A5:6 G5:2 E5:4 -:4' },
     { id: 'step', a: 'E5:3 E5:3 D5:2 E5:4 -:2 C5:2 | D5:3 C5:3 A4:4 -:6', turn: 'D5:3 E5:3 G5:4 -:6', b: 'E5:3 E5:3 D5:2 E5:2 G5:2 A5:2 G5:2 | B5:4 A5:2 G5:4 -:6' },
-    { id: 'sway', a: 'A5:3 G5:3 E5:3 G5:3 E5:2 D5:2 | E5:3 D5:3 B4:4 -:6', turn: 'E5:3 D5:3 E5:4 -:6', b: 'A5:3 G5:3 E5:3 G5:3 A5:2 B5:2 | G5:3 E5:3 A5:4 -:6' }
+    { id: 'sway', a: 'A5:3 G5:3 E5:3 G5:3 E5:2 D5:2 | E5:3 D5:3 B4:4 -:6', turn: 'E5:3 D5:3 E5:4 -:6', b: 'A5:3 G5:3 E5:3 G5:3 A5:2 B5:2 | G5:3 E5:3 A5:4 -:6' },
+    { id: 'spark', a: 'E5:1 G5:1 A5:2 -:2 G5:2 E5:2 G5:2 -:2 D5:2 | E5:6 -:10', turn: 'D5:2 C5:2 A4:4 -:8', b: ['E5:1 G5:1 A5:2 -:2 G5:2 E5:2 G5:2 -:2 A5:2 | B5:3 A5:3 G5:2 -:8', 'E5:1 G5:1 A5:2 -:2 G5:2 E5:2 G5:2 -:2 A5:2 | A5:3 G5:3 E5:2 -:8'] },
+    { id: 'glow', a: 'A5:6 G5:2 E5:4 G5:4 | D5:6 E5:2 -:8', turn: 'A4:6 D5:2 -:8', b: ['A5:6 G5:2 E5:4 C6:4 | B5:6 A5:2 -:8', 'A5:6 G5:2 E5:4 C6:4 | A5:6 G5:2 -:8', 'A5:6 G5:2 E5:4 A5:4 | G5:6 E5:2 -:8'] },
+    { id: 'wink', a: '-:2 A5:1 A5:1 G5:2 E5:2 -:2 A5:1 A5:1 G5:2 E5:2 | D5:3 E5:3 G5:2 -:8', turn: 'D5:3 E5:3 A4:2 -:8', b: ['-:2 A5:1 A5:1 G5:2 E5:2 -:2 A5:1 A5:1 B5:2 A5:2 | G5:3 E5:3 A5:2 -:8', '-:2 A5:1 A5:1 G5:2 E5:2 -:2 A5:1 A5:1 G5:2 A5:2 | G5:3 E5:3 D5:2 -:8'] },
+    { id: 'mirror', a: 'G5:2 C5:2 G5:2 A5:4 G5:2 E5:4 | D5:3 E5:3 D5:4 -:6', turn: 'D5:3 E5:3 A4:4 -:6', b: 'G5:2 C5:2 G5:2 A5:4 G5:2 A5:4 | G5:3 A5:3 E5:4 -:6' },
+    { id: 'neon', a: 'D5:2 D5:2 E5:2 G5:4 E5:2 D5:2 E5:2 | -:2 G5:2 A5:2 G5:4 -:6', turn: '-:2 E5:2 D5:2 A4:4 -:6', b: ['D5:2 D5:2 E5:2 G5:4 A5:2 G5:2 A5:2 | -:2 B5:2 A5:2 G5:4 -:6', 'D5:2 D5:2 E5:2 G5:4 A5:2 G5:2 A5:2 | -:2 G5:2 A5:2 E5:4 -:6'] },
+    { id: 'tiptoe', a: 'E5:2 -:2 E5:2 D5:2 E5:2 -:2 G5:2 E5:2 | D5:2 -:2 D5:2 A4:2 D5:2 -:6', turn: 'A4:2 -:2 D5:2 E5:2 D5:2 -:6', b: 'E5:2 -:2 E5:2 D5:2 E5:2 -:2 G5:2 A5:2 | G5:2 -:2 E5:2 G5:2 A5:2 -:6' },
+    { id: 'horizon', a: 'G4:4 D5:4 E5:6 D5:2 | G5:4 E5:4 D5:4 -:4', turn: 'A4:4 D5:4 E5:4 -:4', b: 'G4:4 D5:4 E5:6 G5:2 | A5:4 G5:4 E5:4 -:4' },
+    { id: 'zip', a: 'A5:2 E5:1 G5:3 E5:2 A5:2 E5:1 G5:3 E5:2 | D5:2 E5:2 G5:4 -:8', turn: 'D5:2 E5:2 A4:4 -:8', b: 'A5:2 E5:1 G5:3 E5:2 A5:2 G5:1 A5:3 B5:2 | A5:2 G5:2 E5:4 -:8' },
+    { id: 'ferris', a: ['C6:3 G5:3 E5:2 G5:4 E5:4 | D5:3 E5:3 D5:2 -:8', 'A5:3 G5:3 D5:2 G5:4 E5:4 | D5:3 E5:3 D5:2 -:8'], turn: 'A4:3 D5:3 E5:2 -:8', b: ['C6:3 G5:3 E5:2 G5:4 A5:4 | B5:3 A5:3 G5:2 -:8', 'A5:3 G5:3 D5:2 G5:4 A5:4 | A5:3 G5:3 E5:2 -:8'] },
+    { id: 'balloon', a: 'D5:2 E5:2 G5:2 A5:2 -:2 G5:2 E5:4 | D5:2 E5:2 D5:2 A4:4 -:6', turn: 'A4:2 D5:2 E5:2 D5:4 -:6', b: 'D5:2 E5:2 G5:2 A5:2 -:2 B5:2 A5:4 | G5:2 A5:2 G5:2 E5:4 -:6' },
+    { id: 'heartbeat', a: 'G5:2 G5:1 -:1 G5:2 E5:2 A5:2 G5:2 E5:4 | D5:2 D5:1 -:1 D5:2 A4:2 D5:4 -:4', turn: 'D5:2 D5:1 -:1 E5:2 D5:2 A4:4 -:4', b: ['G5:2 G5:1 -:1 G5:2 E5:2 A5:2 G5:2 A5:4 | B5:2 B5:1 -:1 A5:2 G5:2 E5:4 -:4', 'G5:2 G5:1 -:1 G5:2 E5:2 A5:2 G5:2 A5:4 | A5:2 A5:1 -:1 G5:2 E5:2 D5:4 -:4'] },
+    { id: 'swerve', a: 'E5:3 G5:3 A5:3 G5:3 E5:4 | -:2 D5:2 A4:2 D5:2 G5:2 -:6', turn: '-:2 D5:2 E5:2 D5:2 A4:2 -:6', b: 'E5:3 G5:3 A5:3 G5:3 A5:4 | -:2 G5:2 A5:2 G5:2 E5:2 -:6' },
+    { id: 'kite', a: 'A5:2 A5:2 A5:2 G5:4 E5:2 G5:2 E5:2 | D5:8 -:8', turn: 'A4:8 -:8', b: 'A5:2 A5:2 A5:2 G5:4 E5:2 G5:2 A5:2 | E5:8 -:8' },
+    { id: 'echoes', a: 'G5:2 E5:2 D5:4 -:8 | G5:2 E5:2 A5:4 -:8', turn: 'E5:2 D5:2 A4:4 -:8', b: ['G5:2 E5:2 D5:4 -:2 E5:2 G5:2 A5:2 | B5:4 A5:2 G5:2 A5:4 -:4', 'G5:2 E5:2 D5:4 -:2 E5:2 G5:2 A5:2 | A5:4 G5:2 E5:2 G5:4 -:4'] }
   ],
   // The climb into the hook: its own chords, and a line over them that rises.
   pres: [
     { id: 'stairs', loop: loop('2345', 1, C.Dm9, C.Em7lo, C.Fmaj9lo, C.Gsus), line: 'A4:4 C5:4 D5:2 E5:4 -:2 | G5:4 E5:4 D5:4 -:4 | C5:4 D5:2 E5:4 G5:4 -:2 | G5:4 A5:4 D5:4 -:4' },
     { id: 'knock', loop: loop('4563', 1, C.Fmaj9lo, C.Glo, C.Am7, C.Em7lo), line: 'E5:2 E5:2 E5:2 D5:2 E5:4 -:4 | D5:2 D5:2 D5:2 B4:2 D5:4 -:4 | C5:2 C5:2 C5:2 B4:2 C5:4 E5:4 | D5:4 E5:4 G5:4 -:4' },
-    { id: 'lean', loop: loop('2425', 1, C.Dm9, C.Fmaj9lo, C.Am7, C.Gsus), line: '-:4 F5:4 E5:4 D5:4 | E5:8 C5:4 -:4 | -:4 E5:4 D5:4 C5:4 | D5:8 G5:4 -:4' }
+    { id: 'lean', loop: loop('2425', 1, C.Dm9, C.Fmaj9lo, C.Am7, C.Gsus), line: '-:4 F5:4 E5:4 D5:4 | E5:8 C5:4 -:4 | -:4 E5:4 D5:4 C5:4 | D5:8 G5:4 -:4' },
+    { id: 'glide', loop: loop('4645', 1, C.Fmaj9lo, C.Am7, C.Fmaj9, C.Gsus), line: 'C5:6 D5:2 E5:4 -:4 | E5:6 D5:2 C5:4 -:4 | C5:6 D5:2 E5:4 G5:4 | A5:6 G5:6 -:4' },
+    { id: 'tick', loop: loop('2455', 1, C.Dm9, C.Fmaj9lo, C.Gsus, C.Glo), line: 'A4:2 A4:2 C5:2 A4:2 D5:4 -:4 | A4:2 A4:2 C5:2 A4:2 E5:4 -:4 | D5:2 D5:2 E5:2 D5:2 G5:4 -:4 | G5:4 A5:4 B5:4 -:4' }
   ],
   // The bridge: slower, the band gone.
   bridges: [
     { id: 'dusk', loop: loop('4321b', 1, C.Fmaj9, C.Em7, C.Dm9, C.Cmaj9), line: '-:4 E5:4 D5:4 C5:4 | B4:10 -:6 | -:4 C5:4 A4:4 C5:4 | D5:10 -:6' },
-    { id: 'window', loop: loop('6425', 1, C.Am7, C.Fmaj9lo, C.Dm9, C.Gsus), line: 'E5:6 D5:6 B4:4 | C5:10 -:6 | A4:6 C5:6 E5:4 | D5:10 -:6' }
+    { id: 'window', loop: loop('6425', 1, C.Am7, C.Fmaj9lo, C.Dm9, C.Gsus), line: 'E5:6 D5:6 B4:4 | C5:10 -:6 | A4:6 C5:6 E5:4 | D5:10 -:6' },
+    { id: 'snow', loop: loop('1465b', 1, C.Cmaj9, C.Fmaj9, C.Am7lo, C.Gsus), line: 'G4:4 B4:4 D5:4 E5:4 | C5:10 -:6 | E5:6 D5:6 C5:4 | D5:10 -:6' },
+    { id: 'letter', loop: loop('2345b', 1, C.Dm9, C.Em7, C.Fmaj9, C.G), line: 'A4:6 C5:6 E5:4 | D5:6 B4:6 -:4 | C5:6 E5:6 G5:4 | A5:6 G5:6 -:4' }
   ],
   // A verse's figure on the chord's own notes: 0 to 3 the voicing from below, 4 and 5 its lowest two an octave up.
   riffs: [

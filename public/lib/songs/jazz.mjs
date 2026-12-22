@@ -11,7 +11,9 @@ export const BOOK = {
   loops: [
     chain('2516', 'Dm9 G13 Cmaj9 Am9', own), chain('train', 'Cmaj9:2 D13:2 Dm9 G13 Cmaj9 Dm9:.5 G13:.5', own), chain('leaves', 'Dm9 G13 Cmaj9 Fmaj9 Bm7b5 E7b9 Am9 Am9', own), chain('rhythm', 'Cmaj9:.5 Am9:.5 Dm9:.5 G13:.5 Em7:.5 Am9:.5 Dm9:.5 G13:.5', own),
     chain('honey', 'Cmaj9 Em7:.5 A7b9:.5 Dm9 G13', own), chain('6625', 'Am9 D13 Dm9 G13', own), chain('blue', 'Am9 Dm9 Am9 Am9 Dm9 G13 Cmaj9 E7b9', own), chain('four', 'Fmaj9 Fm6 Em7 Am9 Dm9 G13 Cmaj9 Cmaj9', own),
-    chain('modal', 'Dm11:4 Em11:2 Dm11:2', own), chain('3625', 'Em7 Am9 Dm9 G13', own)
+    chain('modal', 'Dm11:4 Em11:2 Dm11:2', own), chain('3625', 'Em7 Am9 Dm9 G13', own),
+    chain('4321', 'Fmaj9 Em7 Dm9 Cmaj9', own),
+    chain('slow25', 'Dm9:2 G13:2 Cmaj9:2 Am9:2', own)
   ],
   // (Eighths swing; a note a half step under its goal is an old friend here.)
   hooks: [
@@ -27,7 +29,13 @@ export const BOOK = {
     { id: 'cab', a: 'D5:2 E5:2 G5:2 E5:4 D5:2 E5:4 | -:8 -:2 A4:2 D5:4', turn: '-:8 -:2 A4:2 G4:4', b: 'D5:2 E5:2 G5:2 E5:4 G5:2 A5:4 | -:4 G5:4 E5:4 -:4' },
     { id: 'marquee', a: 'A5:2 -:4 G5:2 E5:4 -:4 | A5:2 -:4 G5:2 D5:4 -:4', turn: 'G5:2 -:4 E5:2 D5:4 -:4', b: 'A5:2 -:4 G5:2 E5:4 G5:4 | A5:2 G5:2 E5:2 D5:2 E5:4 -:4' },
     { id: 'three', a: 'E5:4t D5:4t A4:4t D5:8 | E5:4t D5:4t A4:4t G4:4 -:4', turn: 'E5:4t D5:4t A4:4t D5:4 -:4', b: 'E5:4t G5:4t A5:4t G5:8 | E5:4t D5:4t A4:4t E5:4 -:4' },
-    { id: 'lantern', a: 'D5:6 E5:2 G5:4 E5:4 | D5:6 A4:2 -:8', turn: 'D5:6 G4:2 -:8', b: 'D5:6 E5:2 G5:4 A5:4 | G5:6 E5:2 -:8' }
+    { id: 'lantern', a: 'D5:6 E5:2 G5:4 E5:4 | D5:6 A4:2 -:8', turn: 'D5:6 G4:2 -:8', b: 'D5:6 E5:2 G5:4 A5:4 | G5:6 E5:2 -:8' },
+    { id: 'snapbrim', a: '-:2 D5:2 E5:2 G5:4 D5:2 E5:4 | -:2 C5:2 D5:2 A4:4 -:6', turn: '-:2 C5:2 D5:2 G4:4 -:6', b: '-:2 D5:2 E5:2 G5:4 A5:2 G5:4 | -:2 E5:2 D5:2 E5:4 -:6' },
+    { id: 'parlor', a: 'A5:4 G5:2 E5:4 D5:2 E5:4 | -:4 G4:2 A4:4 -:6', turn: ['-:4 A4:2 G4:4 -:6', '-:4 G4:2 D5:4 -:6'], b: 'A5:4 G5:2 E5:4 G5:2 A5:4 | -:4 G5:2 E5:4 -:6' },
+    { id: 'sidecar', a: 'G4:2 D5:4 C5:2 D5:4 -:4 | G4:2 E5:4 D5:2 E5:4 -:4', turn: 'G4:2 D5:4 E5:2 A4:4 -:4', b: 'G4:2 D5:4 C5:2 D5:4 G5:4 | A5:2 G5:4 E5:2 D5:4 -:4' },
+    { id: 'doorman', a: 'E5:2 -:2 E5:2 D5:2 E5:2 G5:4 -:2 | E5:2 -:2 E5:2 D5:2 A4:4 -:4', turn: 'D5:2 -:2 D5:2 E5:2 G4:4 -:4', b: 'E5:2 -:2 E5:2 D5:2 E5:2 A5:4 -:2 | G5:2 -:2 E5:2 D5:2 E5:4 -:4' },
+    { id: 'blueplate', a: 'D5:2 D#5:2 E5:4 -:2 G5:2 E5:4 | D5:2 D#5:2 E5:4 -:8', turn: 'D5:2 C5:2 A4:4 -:8', b: 'D5:2 D#5:2 E5:4 -:2 G5:2 A5:4 | G5:2 E5:2 D5:4 -:8' },
+    { id: 'meter', a: 'A4:4 E5:4 D5:4 G5:4 | E5:4 -:12', turn: ['A4:4 -:12', 'G4:4 -:12'], b: 'A4:4 E5:4 D5:4 A5:4 | G5:4 E5:4 D5:4 -:4' }
   ],
   // The choruses in the middle: riffs a soloist would play, each a small tune of its own.
   solos: [
@@ -36,13 +44,16 @@ export const BOOK = {
     { id: 'slide', a: 'A5:2 G5:2 E5:2 D#5:2 E5:4 -:4 | D5:2 C5:2 A4:2 G4:2 A4:4 -:4', turn: 'D5:2 C5:2 A4:2 G#4:2 A4:4 -:4', b: 'A5:2 G5:2 E5:2 D#5:2 E5:4 G5:4 | A5:2 G5:2 E5:2 D5:2 A4:4 -:4' },
     { id: 'upstairs', a: '-:4 A4:2 C5:2 D5:2 D#5:2 E5:2 G5:2 | A5:4 G5:4 -:8', turn: 'G5:4 E5:4 -:8', b: '-:4 A4:2 C5:2 D5:2 D#5:2 E5:2 G5:2 | A5:2 G5:2 E5:2 G5:2 D5:4 -:4' },
     { id: 'knock', a: 'E5:2 E5:2 -:2 E5:2 D5:2 E5:2 G5:4 | E5:2 E5:2 -:2 D5:2 A4:4 -:4', turn: 'E5:2 E5:2 -:2 D5:2 G4:4 -:4', b: 'E5:2 E5:2 -:2 E5:2 G5:2 G#5:2 A5:4 | G5:2 E5:2 -:2 D5:2 E5:4 -:4' },
-    { id: 'lazybones', a: 'E5:6 D5:2 E5:2 G5:2 E5:4 | -:4 A4:2 D5:2 E5:2 D5:2 A4:4', turn: '-:4 A4:2 D5:2 E5:2 D5:2 G4:4', b: 'E5:6 D5:2 E5:2 G5:2 A5:4 | -:4 G5:2 E5:2 D5:4 -:4' }
+    { id: 'lazybones', a: 'E5:6 D5:2 E5:2 G5:2 E5:4 | -:4 A4:2 D5:2 E5:2 D5:2 A4:4', turn: '-:4 A4:2 D5:2 E5:2 D5:2 G4:4', b: 'E5:6 D5:2 E5:2 G5:2 A5:4 | -:4 G5:2 E5:2 D5:4 -:4' },
+    { id: 'sidedoor', a: 'D5:2 E5:2 G5:2 E5:2 D5:2 C5:2 A4:4 | -:2 G4:2 A4:2 C5:2 D5:4 -:4', turn: '-:2 G4:2 A4:2 C5:2 A4:4 -:4', b: 'D5:2 E5:2 G5:2 E5:2 G5:2 A5:2 G5:4 | -:2 E5:2 D5:2 C5:2 A4:4 -:4' },
+    { id: 'matchbook', a: 'E5:4t G5:4t E5:4t D5:4 A4:4 | -:4 D5:2 E5:2 G5:4 -:4', turn: '-:4 D5:2 E5:2 A4:4 -:4', b: 'E5:4t G5:4t E5:4t D5:4 G5:4 | A5:2 G5:2 E5:2 D5:2 E5:4 -:4' }
   ],
   // The bridge: somewhere else, and the way back.
   breaks: [
     { id: 'dominants', loop: chain('dominants', 'E9:2 A13:2 D9:2 G13:2', own), line: 'B4:4 D5:4 E5:4 D5:4 | G#4:10 -:6 | A4:4 C#5:4 E5:4 C#5:4 | G5:6 E5:4 -:6 | A4:4 C5:4 E5:4 D5:4 | F#5:10 -:6 | D5:4 E5:4 F5:4 D5:4 | B4:6 A4:2 G4:4 -:4' },
     { id: 'tofour', loop: chain('tofour', 'Gm9 C13 Fmaj9 Fmaj9 Am9 D13 Dm9 G13', own), line: 'A4:4 Bb4:2 D5:2 F5:4 D5:4 | E5:6 D5:2 A4:4 -:4 | A4:4 C5:2 E5:2 G5:4 E5:4 | A5:8 -:8 | B4:4 C5:2 E5:2 G5:4 E5:4 | F#5:6 E5:2 B4:4 -:4 | A4:4 D5:4 F5:4 E5:4 | D5:4 B4:4 G4:4 -:4' },
-    { id: 'minor', loop: chain('minor', 'Fmaj9 Fm6 Em7 A7b9 Dm9 Dm9 G13 G13', own), line: 'C5:4 E5:4 G5:8 | C5:4 D5:4 F5:4 -:4 | B4:4 D5:4 G5:8 | C#5:4 E5:4 G5:4 -:4 | A5:6 F5:2 E5:4 D5:4 | A4:8 -:8 | B4:4 D5:4 E5:4 F5:4 | G5:8 -:8' }
+    { id: 'minor', loop: chain('minor', 'Fmaj9 Fm6 Em7 A7b9 Dm9 Dm9 G13 G13', own), line: 'C5:4 E5:4 G5:8 | C5:4 D5:4 F5:4 -:4 | B4:4 D5:4 G5:8 | C#5:4 E5:4 G5:4 -:4 | A5:6 F5:2 E5:4 D5:4 | A4:8 -:8 | B4:4 D5:4 E5:4 F5:4 | G5:8 -:8' },
+    { id: 'backroad', loop: chain('backroad', 'Am9 Am9 Dm9 Dm9 Bm7b5 E7b9 Am9 G13', own), line: 'E5:4 D5:4 C5:4 A4:4 | B4:6 C5:2 E5:4 -:4 | F5:4 E5:4 D5:4 A4:4 | C5:6 D5:2 E5:4 -:4 | D5:4 F5:4 A5:4 F5:4 | G#5:4 F5:4 D5:4 B4:4 | C5:4 E5:4 A5:4 -:4 | G5:6 E5:2 D5:4 -:4' }
   ],
   // Where a pianist puts the chords: never where you'd expect the next one.
   comps: ['X---..x-........|......X-........|X---..x-........|..x-......x-..>-', '....X-......x-..|..X-......x-....', '......X-......x-|..x-....X-......', 'X-....x-....X-..|......x-......>-', '..X-..........x-|....X-....x-....'],
