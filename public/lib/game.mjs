@@ -1,32 +1,21 @@
 // 節奏遊戲, the rhythm game: every song of the radio is a level. Its chart is
-// drawn from the song's own notes (lib/radio.mjs's radioSong: the drums'
-// hits as the engine placed them, and the melody and chords inside each riff),
-// so every tap lands on a sound you hear; a long chord or note is a hold.
-// Four lanes, four levels; judged by the ear's windows, scored to 1,000,000.
-// No DOM (lib/gameview.mjs draws it).
+// drawn from the song's own score (lib/writer.mjs: the drums' hits, the tune,
+// the chords and the figure under them), so every tap lands on a sound you
+// hear; a long chord or note is a hold. Four lanes, four levels; judged by the
+// ear's windows, scored to 1,000,000. No DOM (lib/gameview.mjs draws it).
 
-import { swingOf } from './synth.mjs';
-
-// The one hook in the song maker (lib/radio.mjs): a piece with its notes riding along, as
-// `tune`: [{ inst, g, notes: [[beat, midi, beats long]] }]. From a clip (its notes, swing in
-// the beat) or from parts summed (theirs, each at its level). -> the piece
-export function noted(piece, { clip = null, parts = null } = {}) {
-  const tune = clip
-    ? clip.kind === 'notes' && clip.notes.length ? [{ inst: clip.inst, g: 1, notes: clip.notes.map(n => [(n.step + swingOf(clip, n.step)) / 4, n.midi, n.len / 4]) }] : []
-    : (parts || []).flatMap(x => (x.tune || []).map(t => ({ ...t, g: t.g * (x.g ?? 1) })));
-  return tune.length ? { ...piece, tune } : piece;
-}
+import { moodStyles, seedFrom } from './radio.mjs';
 
 export const LANES = 4;
 export const LEVELS = ['easy', 'normal', 'hard', 'expert'];
 export const LEVEL_NAMES = { easy: ['簡單', 'Easy'], normal: ['普通', 'Normal'], hard: ['困難', 'Hard'], expert: ['專家', 'Expert'] };
-// Each level: the grid notes keep to (beats), the least time between two (s),
-// how long a held sound must be to be a hold (beats), and how often two lanes at once.
+// Each level: the grid notes keep to (beats), the least time between two (s), how long a held sound must be to be a
+// hold and the longest a hold gets (beats), and how often two lanes at once.
 const RULES = {
-  easy: { grid: 1, gap: 0.42, hold: 2, two: 0 },
-  normal: { grid: 0.5, gap: 0.24, hold: 1.5, two: 0 },
-  hard: { grid: 0.25, gap: 0.15, hold: 1, two: 0.35 },
-  expert: { grid: 0.25, gap: 0.1, hold: 1, two: 0.7 }
+  easy: { grid: 1, gap: 0.6, hold: 2, most: 3, two: 0 },
+  normal: { grid: 0.5, gap: 0.3, hold: 1.5, most: 3, two: 0 },
+  hard: { grid: 0.25, gap: 0.16, hold: 1, most: 4, two: 0.35 },
+  expert: { grid: 0.25, gap: 0.12, hold: 1, most: 2, two: 0.7 }
 };
 // Played with two thumbs: the left one on lanes 0 and 1, the right on 2 and 3. Each level: the least
 // time between two notes for one thumb (s), and the most notes in any one second.
@@ -35,21 +24,20 @@ export const THUMBS = {
   easy: { same: 0.5, dense: 3 },
   normal: { same: 0.32, dense: 5 },
   hard: { same: 0.22, dense: 7 },
-  expert: { same: 0.17, dense: 9 }
+  expert: { same: 0.17, dense: 7 }
 };
 // After a hold lets go, the time before that thumb taps again (s).
 export const LIFT = 0.15;
-// What leads in each section: the hook sings, the verse drums, the quiet ones hold.
+// What leads in each section: the hook sings, the verse drums, the quiet ones hold (and a bass may walk in alone).
 const LEADS = {
   hook: { lead: 5, kick: 4, snare: 3.5, chord: 2, tick: 1 },
   verse: { kick: 5, snare: 4.5, lead: 3.5, chord: 2, tick: 1.5 },
   pre: { snare: 5, lead: 4, kick: 3, chord: 2, tick: 1.5 },
   bridge: { lead: 4, chord: 4, kick: 3.5, snare: 3, tick: 1 },
   break: { chord: 5, lead: 4.5, tick: 2, kick: 1, snare: 1 },
-  intro: { chord: 5, lead: 4, tick: 2, kick: 3, snare: 2 },
+  intro: { chord: 5, lead: 4, bass: 3, tick: 2, kick: 3.5, snare: 2.5 },
   outro: { chord: 5, lead: 4, kick: 3, snare: 2, tick: 1 }
 };
-const DRUM = { kick: 'kick', sub: 'kick', snare: 'snare', tick: 'tick' };
 const NEAR = 0.035; // a sound this close to the grid (s) is on it
 
 // The section a beat is in: [[type, bars], …] -> type
@@ -61,41 +49,29 @@ function sectionAt(plan, beat) {
   }
   return plan.at(-1)?.[0] || 'verse';
 }
-// The part of a riff that sings: of its one-note-at-a-time parts, the loudest (then the one with fewer notes).
-function leadOf(tune) {
-  const mono = tune.filter(p => new Set(p.notes.map(n => n[0])).size === p.notes.length);
-  return mono.sort((a, b) => b.g - a.g || a.notes.length - b.notes.length)[0] || null;
-}
-// Its chords, each once: where any part with notes together plays one (the loudest first), its lowest note,
-// held as long as any of those parts holds it (a soft pad under a short stab rings on: a hold).
-function chordsOf(tune) {
-  const poly = tune.filter(p => new Set(p.notes.map(n => n[0])).size < p.notes.length).sort((a, b) => b.g - a.g);
-  if (!poly.length) return [];
-  const by = new Map();
-  for (const p of poly)
-    for (const [b, m, l] of p.notes) {
-      const c = by.get(b);
-      if (!c) by.set(b, [b, m, l, p]);
-      else (c[1] = c[3] === p ? Math.min(c[1], m) : c[1]), (c[2] = Math.max(c[2], l));
-    }
-  return [...by.values()].map(([b, m, l]) => [b, m, l]);
-}
 
-// Every sound a note could be: { t, beat, kind, midi, len (beats) }, in time order.
-export function sounds({ events, roles, tunes, sr, bpm, seconds }) {
-  const spb = 60 / bpm;
-  const out = [];
-  for (const e of events) {
-    const role = roles[e.i];
-    const t0 = e.a / sr;
-    if (DRUM[role]) out.push({ t: t0, beat: e.beat, kind: DRUM[role], midi: role === 'snare' ? 62 : role === 'tick' ? 70 : 36, len: 0 });
-    const tune = tunes[e.i];
-    if (!tune || (role !== 'riff' && role !== 'phrase')) continue;
-    const lead = leadOf(tune);
-    for (const [b, m, l] of lead?.notes || []) out.push({ t: t0 + b * spb, beat: e.beat + b, kind: 'lead', midi: m, len: l });
-    for (const [b, m, l] of chordsOf(tune)) out.push({ t: t0 + b * spb, beat: e.beat + b, kind: 'chord', midi: m, len: l });
-  }
-  // (A loop that runs on past the song's end has no note there.)
+// What a drum's sound is to a finger (the kit's letters, lib/songs/page.mjs; a breakbeat's have a b before them), its
+// pitch, and how hard it's hit at the least: a ghost note is no tap. (A crash comes with a kick, which is the tap.)
+const DRUM = { k: ['kick', 36, 0.45], s: ['snare', 62, 0.45], x: ['snare', 62, 0.4], t: ['snare', 57, 0.5], m: ['snare', 53, 0.5], f: ['snare', 48, 0.5], ...Object.fromEntries([...'hopqrbz'].map(c => [c, ['tick', 70, 0.3]])) };
+const TUNES = ['lead', 'bell'];
+// A beat as it was written, whatever the swing: an off-beat played late is still on its place of the grid.
+const straight = ({ swing = 0, shuffle = 0 }) => t => {
+  const [span, late] = shuffle ? [1, shuffle] : [0.5, (1 + swing) / 4], k = Math.floor(t / span + 1e-6) * span, f = t - k;
+  return k + (f < late ? (f / late) * (span / 2) : span / 2 + ((f - late) / (span - late)) * (span / 2));
+};
+// Every sound of a song a note could be, from its score: { t, beat, kind, midi, len (beats) }, in time order.
+export function soundsOf(score, seconds) {
+  const out = [], beat = straight(score), add = (q, kind, midi, len = 0) => out.push({ t: (q.t * 60) / score.bpm, beat: beat(q.t), kind, midi, len });
+  const once = parts => { const by = new Map(); for (const p of parts) for (const q of p.notes) { const k = Math.round(q.t * 16); if (!by.has(k)) by.set(k, []); by.get(k).push({ ...q, id: p.id }); } return [...by].sort((a, b) => a[0] - b[0]).map(([, l]) => l); };
+  for (const p of score.parts) for (const q of p.notes) if (q.s) { const [kind, midi, v] = DRUM[q.s.replace(/^b(?=.)/, '')] || []; if (kind && q.v >= v) add(q, kind, midi); }
+  // The tune: of what sings together, the hook's own voice before one that doubles or answers it.
+  for (const l of once(score.parts.filter(p => p.group === 'lead'))) { const q = l.find(x => TUNES.includes(x.id)) || l[0]; add(q, 'lead', q.m, q.d); }
+  for (const [q] of once(score.parts.filter(p => p.group === 'bass'))) add(q, 'bass', q.m);
+  // The chords and the figure on them, each once: its lowest note; a chord held as long as any of it rings, a figure's
+  // note until its next.
+  const music = once(score.parts.filter(p => (!p.group || p.group === 'music') && p.notes.some(q => q.m || q.ms)));
+  music.forEach((l, i) => { const ms = l.flatMap(q => q.ms || [q.m]), low = Math.min(...ms), rings = Math.max(...l.map(q => q.d)); add(l[0], 'chord', low, ms.some(m => m !== low) ? rings : Math.min(rings, (music[i + 1]?.[0].t ?? Infinity) - l[0].t)); });
+  // (What runs on past the song's end has no note there.)
   return out.filter(x => x.t >= 0.25 && x.t < seconds - 0.4).sort((a, b) => a.t - b.t || a.beat - b.beat);
 }
 
@@ -110,7 +86,7 @@ function rng(seed) {
   };
 }
 
-// A level's chart. -> { notes: [{ t, lane, end? }], bpm, seconds, level }
+// A level's chart of a song { sounds, bpm, plan, seconds }. -> { notes: [{ t, lane, end? }], bpm, seconds, level }
 // (end: a hold's end, in seconds. Notes in time order; playable with two thumbs: at most one note a thumb
 // at a time, nothing for a thumb while it holds, each thumb's notes far enough apart, and a level's density.)
 export function chartOf(song, level = 'normal', seed = 1) {
@@ -118,7 +94,7 @@ export function chartOf(song, level = 'normal', seed = 1) {
   const T = THUMBS[level] || THUMBS.normal;
   const spb = 60 / song.bpm;
   const R = rng(seed ^ (LEVELS.indexOf(level) + 1) * 0x9e3779b1);
-  const all = sounds(song);
+  const all = song.sounds;
   // The melody's range, for its lanes: low notes left, high right.
   const tones = all.filter(x => x.kind === 'lead' || x.kind === 'chord').map(x => x.midi).sort((a, b) => a - b);
   const lo = tones[Math.floor(tones.length * 0.1)] ?? 48;
@@ -174,17 +150,18 @@ export function chartOf(song, level = 'normal', seed = 1) {
     if (!ready(lane, x.t)) lane = (lane < 2 ? [2, 3] : [1, 0]).find(k => k !== lastLane && ready(k, x.t)) ?? -1;
     if (lane < 0) continue;
     const n = { t: round(x.t), lane };
-    const melodic = x.kind === 'lead' || x.kind === 'chord';
-    if (melodic && x.len >= L.hold && x.len * spb >= 0.45) {
-      n.end = round(x.t + x.len * spb * 0.85);
+    // (A hold: a note that rings; and, every other bar, a drum's hit with a chord held under it.)
+    const long = x.kind === 'lead' || x.kind === 'chord' ? x.len : (g * L.grid) % 8 === 0 ? Math.max(0, ...others.map(o => o.len)) : 0;
+    if (long >= L.hold && Math.min(long, L.most) * spb >= 0.45) {
+      n.end = round(x.t + Math.min(long, L.most) * spb * 0.85);
       // (Easy and normal: one thing at a time, so nothing starts inside a hold.)
       if (level === 'easy' || level === 'normal') last = n.end;
     }
     place(n);
     if (!n.end || level === 'hard' || level === 'expert') last = x.t;
     lastLane = lane;
-    // Two at once: a hook's or a verse's downbeat where another sound lands too, one note a thumb.
-    if (L.two && !n.end && others.length && x.beat % 4 === 0 && (x.sec === 'hook' || (level === 'expert' && x.sec === 'verse')) && R() < L.two && room(x.t)) {
+    // Two at once: a hook's downbeat (any, for experts) where another sound lands too, one note a thumb.
+    if (L.two && (!n.end || level === 'expert') && others.length && (g * L.grid) % 4 === 0 && (x.sec === 'hook' || level === 'expert') && R() < L.two && room(x.t)) {
       const o = (lane < 2 ? [3, 2] : [0, 1]).find(k => ready(k, x.t));
       if (o != null) place({ t: n.t, lane: o });
     }
@@ -228,10 +205,12 @@ export function hashOf(s) {
   for (let i = 0; i < s.length; i++) x = Math.imul(x ^ s.charCodeAt(i), 0x01000193) >>> 0;
   return x;
 }
-// The day's challenge: one song for everyone that day. -> { seed, mood }
-export const dailyOf = day => ({ seed: hashOf(`game:${day}`) % 1e9, mood: 'all' });
-// A mood's songs for the day, `n` of them. -> [{ seed, mood }]
-export const setOf = (day, mood, n = 6) => Array.from({ length: n }, (_, i) => ({ seed: hashOf(`game:${day}:${mood}:${i}`) % 1e9, mood }));
+// A song for a day, the same for everyone: its number and one of the mood's genres. -> { seed, mood, style }
+const songFor = (text, mood) => { const h = hashOf(text), styles = moodStyles(mood); return { seed: seedFrom(h), mood, style: styles[hashOf(`${text}:style`) % styles.length] }; };
+// The day's challenge.
+export const dailyOf = day => songFor(`game:${day}`, 'all');
+// A mood's songs for the day, `n` of them.
+export const setOf = (day, mood, n = 6) => Array.from({ length: n }, (_, i) => songFor(`game:${day}:${mood}:${i}`, mood));
 // The key a song's best is kept under, a level each.
 export const bestKey = (spec, level) => `${spec.seed}:${spec.mood || 'all'}:${spec.style || ''}:${level}`;
 // What's kept with a new round in it: the best of each song and level (and when), how many rounds,

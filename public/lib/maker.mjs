@@ -15,6 +15,10 @@
 const copied = s => s && Object.fromEntries(Object.entries(s).map(([k, x]) => [k, x.slice()]));
 const buffersOf = s => (s ? Object.values(s).map(x => x.buffer) : []);
 
+// (On the page, too, one call after another: each has its recordings in hand while it waits for more.)
+let line = Promise.resolve();
+const inLine = job => { const done = line.then(job); line = done.catch(() => {}); return done; };
+
 export function maker(url, { limit = 90000, read = async () => ({}) } = {}) {
   let worker = null, local = null, n = 0, last = null, watch = 0, reading = 0;
   const waiting = new Map();   // a call's id -> { resolve, reject, retry }
@@ -58,7 +62,7 @@ export function maker(url, { limit = 90000, read = async () => ({}) } = {}) {
   const call = (fn, ...args) =>
     new Promise((resolve, reject) => {
       // (A call that throws on the page rejects: never left waiting.)
-      const onPage = () => fallback().then(m => m[fn](...args)).then(resolve, reject);
+      const onPage = () => inLine(() => fallback().then(m => m[fn](...args))).then(resolve, reject);
       if (!worker) return onPage();
       const id = ++n;
       waiting.set(id, { resolve, reject, retry: () => (fn !== 'setKit' && last ? fallback().then(m => m.setKit(last)).then(onPage, reject) : onPage()) });
@@ -92,6 +96,6 @@ export function maker(url, { limit = 90000, read = async () => ({}) } = {}) {
     restart, reset, letGo,
     busy: () => waiting.size > 0,
     setKit: k => ((last = k), call('setKit', k)),
-    ...Object.fromEntries(['song', 'stems', 'midi', 'radio', 'radioStart', 'radioWav', 'game', 'clip', 'jamBand', 'cuts'].map(fn => [fn, ask(fn)]))
+    ...Object.fromEntries(['song', 'stems', 'midi', 'radio', 'radioStart', 'radioWav', 'facts', 'game', 'clip', 'jamBand', 'cuts'].map(fn => [fn, ask(fn)]))
   };
 }

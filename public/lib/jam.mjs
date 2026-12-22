@@ -118,13 +118,13 @@ export function withPads(all, print, pads, at = Date.now(), most = 40) {
 }
 
 // A take is kept at its last 32 bars: what came before is dropped and the rest
-// shifted back. The cut falls where a 16-beat cycle begins (the take's `from`
-// counted in), so the four-bar parts, which hit again on every cycle, are
-// whole from the cut. -> { hits, beats }
+// shifted back. The cut falls where a 32-beat cycle begins (the take's `from`
+// counted in), so the four- and eight-bar parts, which hit again on every
+// cycle, are whole from the cut. -> { hits, beats }
 export const MOST_TAKE = 128;
 export function trimTake(hits, beats, from = 0, most = MOST_TAKE) {
   if (beats <= most) return { hits, beats };
-  const cut = Math.ceil((beats - most + from) / 16 - 1e-9) * 16 - from;
+  const cut = Math.ceil((beats - most + from) / 32 - 1e-9) * 32 - from;
   return {
     hits: hits.filter(h => h.beat >= cut - 1e-9).map(h => ({ ...h, beat: h.beat - cut })),
     beats: beats - cut
@@ -187,6 +187,13 @@ export class Jam {
   cut(i, at) {
     for (const t of this.takes)
       for (const h of t.hits) if (h.i === i && h.lp && h.beat + t.from < at) h.cut = Math.min(h.cut ?? Infinity, at - t.from - h.beat);
+  }
+  // A loop turned up or down at `beat`, as it plays: the takes have it from there at the new level.
+  relevel(i, beat) {
+    const l = this.loops.get(i);
+    if (!l?.phase || beat <= l.from || beat >= l.to) return;
+    this.cut(i, beat);
+    this.keep([{ i, beat, off: beat - Math.floor(beat / l.beats) * l.beats, lp: true }]);
   }
   // A one-shot pad tapped at `beat`. -> the beat it plays on. A step the
   // windows have passed isn't queued: the caller plays it at once, and it's

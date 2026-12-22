@@ -51,7 +51,7 @@ const some = (list, ok) => { const l = list.filter(ok); return l.length ? l : li
 // -> { style, bpm, bars, seconds, plan: [[section, bars]], key: { tonic, minor }, band, hook, loop }, or null: one from
 // before the writer, known only by what was kept of it.
 const looked = new Map();
-const ASKS = ['bpm', 'seconds', 'shift', 'band', 'hook'];
+export const ASKS = ['bpm', 'seconds', 'shift', 'band', 'hook'];
 export function songOf(spec) {
   if (!spec || isOld(spec.seed) || !SONGS[spec.style]) return null;
   const { seed, style } = spec, ask = Object.fromEntries(ASKS.filter(k => spec[k] != null).map(k => [k, spec[k]])), k = JSON.stringify([seed, style, ask]);
@@ -125,5 +125,5 @@ export function holdOf({ plan, bpm }) {
   return hook == null || !(outro > hook) ? null : { from: hook * bar, to: outro * bar };
 }
 
-// The parts a remix may leave out.
-export const PART_LIST = ['drums', 'bass', 'melody'];
+// The parts a remix may leave out, and a clip can be of. (The chords and the tune were one in the songs from before.)
+export const partsOf = seed => (isOld(seed) ? ['drums', 'bass', 'melody'] : ['drums', 'bass', 'music', 'lead']);

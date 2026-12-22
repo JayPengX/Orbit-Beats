@@ -4,7 +4,7 @@
 //   'style:<id>'         one groove
 //   'tempo:slow|mid|fast' a range of tempos
 //   'taste'              the grooves you keep (♡), most kept first
-import { MOODS, radioPick, radioSpec, songSeconds } from './radio.mjs';
+import { MOODS, radioPick, seedFrom, songOf } from './radio.mjs';
 import { STYLE_ORDER, STYLE_NAMES, name } from './names.mjs';
 import { W } from './lang.mjs';
 
@@ -13,7 +13,7 @@ export const TEMPOS = {
   mid: { zh: '中', en: 'Medium', bpm: [95, 125] },
   fast: { zh: '快', en: 'Fast', bpm: [125, 200] }
 };
-export const POPULAR = ['lofi', 'hiphop', 'house', 'kpop', 'citypop', 'jazz', 'afro', 'synthwave'];
+export const POPULAR = ['kpop', 'lofi', 'hiphop', 'house', 'citypop', 'punk', 'dnb', 'jazz'];
 
 // The grooves you keep most, most first: [style, count].
 export const tasteList = (taste = {}, max = 6) =>
@@ -22,11 +22,12 @@ export const tasteList = (taste = {}, max = 6) =>
     .sort((a, b) => b[1] - a[1])
     .slice(0, max);
 
+// (One of the genres there are: a station kept for one that's gone is 隨機.)
+const isStyle = id => /^style:/.test(id) && STYLE_ORDER.includes(id.slice(6));
 // A station's id as the radio takes it: { mood, styles?, bpm? } (the mood the one the songs are listed under).
 export function stationFilter(id, taste = {}) {
   const s = String(id || 'all');
-  if (MOODS[s]) return { mood: s };
-  if (/^style:/.test(s)) return { mood: s };
+  if (MOODS[s] || isStyle(s)) return { mood: s };
   if (/^tempo:/.test(s)) {
     const t = TEMPOS[s.slice(6)];
     return t ? { mood: 'all', bpm: t.bpm } : { mood: 'all' };
@@ -41,7 +42,7 @@ export function stationFilter(id, taste = {}) {
   return { mood: 'all' };
 }
 // An id that is a station, else 'all'.
-export const stationId = id => (id === 'taste' || MOODS[id] || /^style:[a-z]+$/.test(id) || /^tempo:(slow|mid|fast)$/.test(id) || sayOf(id) ? id : 'all');
+export const stationId = id => (id === 'taste' || MOODS[id] || isStyle(String(id)) || /^tempo:(slow|mid|fast)$/.test(id) || sayOf(id) ? id : 'all');
 // A said station, say:lofi.jazz@60-95 → { styles, bpm }, or null.
 export function sayOf(id) {
   const m = /^say:([a-z]+(?:\.[a-z]+)*)?(?:@(\d{2,3})-(\d{2,3}))?$/.exec(String(id || ''));
@@ -75,10 +76,9 @@ export const dayKey = (d = new Date()) => new Date(d.getTime() + 8 * 3600e3).toI
 export function dailyPicks(day, n = 8, from = []) {
   const out = from.slice(0, n);
   for (let i = out.length; i < n; i++) {
-    const seed = dayHash(`${day}:${i}`) % 1e9;
-    const p = radioPick('all', out, seed, null);
-    const sp = radioSpec(p.seed, p.mood, p.style);
-    out.push({ seed: p.seed, mood: p.mood, style: p.style, bpm: sp.bpm, key: { tonic: sp.key.tonic, minor: Boolean(sp.key.minor) }, seconds: Math.round(songSeconds(sp)) });
+    const p = radioPick('all', out, seedFrom(dayHash(`${day}:${i}`)));
+    const { bpm, key, seconds } = songOf(p);
+    out.push({ ...p, bpm, key, seconds: Math.round(seconds) });
   }
   return out;
 }

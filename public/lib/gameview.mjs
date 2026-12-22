@@ -11,7 +11,7 @@
 import { h } from './ui.mjs';
 import { icon } from './icons.mjs';
 import { W, en } from './lang.mjs';
-import { playedSpec, MOODS } from './radio.mjs';
+import { isOld, songOf, MOODS } from './radio.mjs';
 import { coverSvg, coverUrl, coverPalette } from './cover.mjs';
 import { STYLE_NAMES, SECTION_NAMES, name } from './names.mjs';
 import { dayKey } from './stations.mjs';
@@ -226,14 +226,22 @@ export function mountGame(host, api) {
   let mood = store.mood && (store.mood === 'all' || MOODS[store.mood]) ? store.mood : 'all';
   const offset = () => (Number.isFinite(store.offset) ? store.offset : 0);
 
-  // A song to play: its spec, and what it is (the radio's spec is drawn from its seed, no sound made;
-  // as make.game makes it, its groove passed on).
+  // A song to play: its spec, and what it is, read off its seed with no sound made. (One from before 2026-12:
+  // the worker knows, asked by `look`.)
+  const idOf = it => `${it.seed}:${it.mood || 'all'}:${it.style}`;
+  const looked = new Map();
   const itemOf = s => {
-    const sp = playedSpec(s.seed, s.mood || 'all', s.style || null);
-    return { seed: s.seed, mood: s.mood || 'all', style: sp.style, bpm: sp.bpm, key: sp.key, title: s.title || api.title(s.seed) };
+    const { bpm, key } = songOf(s) || looked.get(idOf(s)) || s;
+    return { seed: s.seed, mood: s.mood || 'all', style: s.style, bpm, key, title: s.title || api.title(s.seed) };
+  };
+  // Whether any of these songs' tempo and key had to be asked for, and came.
+  const look = async list => {
+    const ask = list.filter(s => isOld(s.seed) && !looked.has(idOf(s)));
+    await Promise.all(ask.map(s => api.make.facts({ seed: s.seed, mood: s.mood || 'all', style: s.style }).then(f => looked.set(idOf(s), f), () => looked.set(idOf(s), {}))));
+    return ask.length > 0;
   };
   const coverOf = it => coverUrl(coverSvg({ seed: it.seed, style: it.style, mood: it.mood, key: it.key, bpm: it.bpm, text: false }));
-  const subOf = it => `${name(STYLE_NAMES, it.style)} · ${it.bpm} BPM`;
+  const subOf = it => [name(STYLE_NAMES, it.style), it.bpm && `${it.bpm} BPM`].filter(Boolean).join(' · ');
   const bestOf = (it, lv = level) => store.bests?.[bestKey(it, lv)] || null;
 
   // ---- The screens ----
@@ -339,18 +347,14 @@ export function mountGame(host, api) {
   }
 
   // ---- Records: every song played, its best at each level ----
-  function drawRecords() {
+  function drawRecords(top = 0) {
     const r = recordsOf(store);
     show(recs);
     const tile = (n, label) => h('div', {}, [h('b', { text: String(n) }), h('span', { text: label })]);
-    // (A song from the game's own lists is drawn with its style left to the seed, as there.)
-    const itemOfRec = x => {
-      const plain = itemOf({ seed: x.seed, mood: x.mood });
-      return plain.style === x.style ? plain : itemOf(x);
-    };
+    look(r.songs).then(more => more && !recs.hidden && drawRecords(recs.scrollTop));
     const songs = r.songs.map(x => {
-      const it = itemOfRec(x);
-      return h('button', { class: 'gm-rec', type: 'button', onclick: () => openSheet(it, r.songs.map(itemOfRec)) }, [
+      const it = itemOf(x);
+      return h('button', { class: 'gm-rec', type: 'button', onclick: () => openSheet(it, r.songs.map(itemOf)) }, [
         h('span', { class: 'gm-rec-top' }, [h('img', { alt: '', src: coverOf(it), draggable: 'false', loading: 'lazy' }), h('div', {}, [h('b', { text: it.title }), h('span', { text: subOf(it) })])]),
         h(
           'span',
@@ -383,12 +387,11 @@ export function mountGame(host, api) {
             ])
           ])
     );
-    recs.scrollTop = 0;
+    recs.scrollTop = top;
   }
 
   // ---- Songs made, and their sound ----
   const made = new Map(); // id -> promise of { info, charts, buffer? , wav? }
-  const idOf = it => `${it.seed}:${it.mood}:${it.style}`;
   function warm(it) {
     const id = idOf(it);
     if (!made.has(id)) {

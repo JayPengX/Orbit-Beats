@@ -1,34 +1,139 @@
-// What a song's made into, from the kit in hand: its WAV, its stems in a
-// zip, its MIDI, a jam's take. The page runs this in a worker
-// (lib/maker.worker.mjs) so a batch never freezes the screen, or here on
-// the page where workers can't load modules; the tests call it directly.
-// No DOM.
+// What a song's made into: the radio's songs, from lib/writer.mjs's scores
+// (lib/band.mjs plays them); 做歌's, from the kit in hand; 即興's band and
+// takes; and out of any of them its WAV, its parts, a clip of one section, a
+// game's charts. The page runs this in a worker (lib/maker.worker.mjs) so a
+// song never freezes the screen, or here on the page where workers can't load
+// modules; the tests call it directly. No DOM.
+//
+// Every call may wait: a song's recordings are asked for once it is written
+// (setReader), so only what it plays is fetched. A song from before the
+// writer is made by the maker of its time, lib/old/maker21.mjs, loaded when
+// one is asked for.
 
 import { makeSong, renderEvents, encodeWav, zipParts, loopBeats } from '../engine.mjs';
 import { midiFile, songTracks } from './midi.mjs';
-import { radioSong, radioIntro, cutOf, holdOf, radioKit, RADIO_SR } from './radio.mjs';
+import { ASKS, RADIO_SR, RADIO_V, cutOf, holdOf, isOld, songOf } from './radio.mjs';
+import { writeSong } from './writer.mjs';
+import { playScore } from './band.mjs';
+import { dropTapes, isStereo, needsOf, seamed, tapePath, useTapes } from './tapes.mjs';
 import { retime, clipSpan, partOf } from './remix.mjs';
-import { specOf, setOf } from './jamset.mjs';
+import { BAND_ROLES, setOf } from './jamset.mjs';
+import { takenApart } from './jamband.mjs';
 import { fromOffsets } from './jam.mjs';
-import { chartsOf } from './game.mjs';
-
-import { useBanks, forgetBanks } from './samples.mjs';
-import { forgetVoices } from './synth.mjs';
+import { chartsOf, soundsOf } from './game.mjs';
+import { MIX, dbGain, master, mixOf } from './mix.mjs';
 import { planCuts } from './rhythm.mjs';
 
-let kit = null;
+// ---- The recordings ----
 
-// The recorded instruments the page decoded (lib/samples.mjs), for every song made after.
-export const setSamples = list => useBanks(list);
-// Out of sight, between songs (lib/maker.mjs letGo): the instruments and the notes rendered from them let
-// go, a hundred MB and more after an hour of the radio, so the phone keeps the page (and the music) rather
-// than closing it for memory. The next call is handed what it needs again.
-export function letGo() {
-  forgetVoices();
-  return forgetBanks();
+// How they are had: read([[path under samples/, 1 for both sides]], first: someone is waiting to hear it) -> { path: sound | null }
+let read = async () => ({});
+export const setReader = f => (read = f);
+// Those in hand, the ones used last at the end: id -> bytes. (A song's are 5 to 20 MB: the next one of its genre finds some here.)
+const held = new Map(), HOLD = 24e6;
+const bytes = s => Object.values(s).reduce((a, x) => a + x.byteLength, 0);
+async function inHand(scores, { from = 0, until = Infinity, first = false } = {}) {
+  const ids = new Set(scores.flatMap(s => needsOf(s, until, from))), missing = [...ids].filter(id => !held.has(id));
+  if (missing.length) {
+    const got = await read(missing.map(id => [tapePath(id), isStereo(id) ? 1 : 0]), first), list = {};
+    for (const id of missing) { const s = got[tapePath(id)]; if (!s) continue; if (s.x) seamed(id, s.x); list[id] = s; held.set(id, bytes(s)); }
+    useTapes(list);
+  }
+  let all = 0;
+  for (const id of ids) if (held.has(id)) { const b = held.get(id); held.delete(id); held.set(id, b); }
+  for (const b of held.values()) all += b;
+  for (const [id, b] of held) { if (all <= HOLD || ids.has(id)) break; held.delete(id); dropTapes([id]); all -= b; }
+}
+// Out of sight, between songs (lib/maker.mjs letGo): what is held of them let go, so the phone keeps the page (and the
+// music) rather than closing it for memory. The next song asks again.
+export function letGo() { dropTapes(); held.clear(); board = null; before?.letGo(); return true; }
+
+// ---- Songs from before the writer ----
+
+let before = null;
+async function old(fn, args, first = false) {
+  before ||= await import('./old/maker21.mjs');
+  const { files, take } = before.needs(fn, args);
+  if (files.length) take(await read(files.map(p => [p, 0]), first));
+  return before[fn](...args);
+}
+const fromBefore = r => Boolean(r && ((r.print === 'radio' && r.radio && isOld(r.radio.seed)) || (r.band && isOld(r.band.seed))));
+
+// ---- The radio's songs ----
+
+export const radioId = ({ seed, mood, style }) => `radio:${seed}:${mood}:${style}`;
+// What a song is without making it: { style, bpm, key, seconds, plan }.
+export async function facts(spec) {
+  if (!isOld(spec.seed)) return songOf(spec);
+  before ||= await import('./old/maker21.mjs');
+  return before.facts(spec);
+}
+// A song, or a stretch of it (`from`, `until`, in beats), or some of its band (`part`: drums, bass, music or lead).
+// (The sweeps and crashes between sections go with the drums; a part on its own is without them, and doesn't step aside for a kick it hasn't got.)
+const groupOf = p => (p.id === 'fx' ? 'drums' : p.group || 'music');
+async function played(spec, { from = 0, until = Infinity, part = 'all', stems = false, first = false } = {}) {
+  const info = songOf(spec);
+  if (!info) throw new Error(`no song ${spec.seed} in ${spec.style}`);
+  const { seed, style, mood = 'all' } = spec, asked = Object.fromEntries([...ASKS, 'mute', 'fade'].filter(k => spec[k] != null).map(k => [k, spec[k]])), score = writeSong({ seed, style, ...asked }), out = new Set(spec.mute || []);
+  score.parts = score.parts.filter(p => !out.has(groupOf(p)) && (part === 'all' || (p.id !== 'fx' && groupOf(p) === part)));
+  if (out.has('drums') || (part !== 'all' && part !== 'drums')) score.kicks = [];
+  await inHand([score], { from, until, first });
+  const audio = playScore(score, RADIO_SR, { from, until, stems });
+  if (spec.fade && until === Infinity) faded(audio, info);
+  return { audio, score, info: { ...info, mood, radio: { seed, mood, style, ...asked, v: RADIO_V }, ...(until === Infinity && { seconds: audio.L.length / RADIO_SR }) } };
+}
+// An ending that fades away: its last section down to nothing by its last bar's end.
+function faded(audio, info) {
+  const end = Math.min(audio.L.length, cutOf(info, RADIO_SR)), from = Math.round(end - ((info.plan.at(-1)[1] * 240) / info.bpm) * RADIO_SR);
+  for (const t of [audio, ...Object.values(audio.stems || {})]) {
+    for (const x of [t.L, t.R]) for (let i = from; i < end; i++) x[i] *= Math.cos(((i - from) / (end - from)) * (Math.PI / 2)) ** 2;
+    t.L = t.L.subarray(0, end); t.R = t.R.subarray(0, end);
+  }
+}
+// (`as` 'blob', for a phone that plays the songs file by file: the WAV as a Blob, made here: a song's tens of megabytes
+// copied into a Blob on the page held its thread while the music played.)
+const wavOut = (audio, as) => { const wav = encodeWav(audio, 16); return as === 'blob' ? { blob: new Blob([wav], { type: 'audio/wav' }) } : { wav }; };
+
+// The radio's next song, whole: to its cut (`seconds`, its last bar's end) and what rings on after it (`ring`, seconds),
+// which the stream plays under the next song's start (lib/tape.mjs tapeFeed); a song tapped or skipped to starts as it is.
+// Files: the ring's first second and a half, eased out, so the file ends soon after its last bar and the next starts.
+// -> { id, info, wav | blob, seconds, ring, hold }
+export async function radio(spec, after = null, as = 'wav') {
+  if (isOld(spec.seed)) return old('radio', [spec, after, as]);
+  const { audio, info } = await played(spec), sr = audio.sr, cut = Math.min(cutOf(info, sr), audio.L.length);
+  let { L, R } = audio;
+  if (as === 'blob') {
+    const end = Math.min(L.length, cut + Math.round(1.5 * sr)), ease = Math.round(sr);
+    L = L.subarray(0, end); R = R.subarray(0, end);
+    for (let i = Math.max(cut, end - ease); i < end; i++) { const g = (end - i) / ease; L[i] *= g; R[i] *= g; }
+  }
+  return { id: radioId(info.radio), info, ...wavOut({ sr, L, R }, as), seconds: cut / sr, ring: (L.length - cut) / sr, hold: holdOf(info) };
+}
+// A song's first eight bars, to play while the rest is made: the very start of the song, so the one runs into the other.
+// -> { id, info, wav | blob, seconds (the song's), hold, length, quick: true }
+const OPENING = 32;   // beats
+export async function radioStart(spec, as = 'wav') {
+  if (isOld(spec.seed)) return old('radioStart', [spec, as], true);
+  const song = songOf(spec), last = 4 * (song.bars - song.plan.at(-1)[1]), { audio, info } = await played(spec, { until: Math.max(8, Math.min(OPENING, last)), first: true }), length = audio.L.length / audio.sr;
+  // (Gone round only if the song still isn't made: from its second half, never back to its first notes.)
+  return { id: radioId(info.radio), info, ...wavOut(audio, as), seconds: song.seconds, hold: { from: length / 2, to: length }, length, quick: true };
+}
+// A radio song whole, to keep (歌單) or to list (簡單's 隨機做一批). -> { info, wav }
+export async function radioWav(spec) {
+  if (isOld(spec.seed)) return old('radioWav', [spec]);
+  const { audio, info } = await played(spec);
+  return { info, wav: encodeWav(audio, 16) };
+}
+// 節奏遊戲 (lib/game.mjs): a song whole, and its charts. -> { info, wav, charts: { easy, normal, hard, expert } }
+export async function game(spec) {
+  if (isOld(spec.seed)) return old('game', [spec], true);
+  const { audio, score, info } = await played(spec, { first: true });
+  return { info, wav: encodeWav(audio, 16), charts: chartsOf({ sounds: soundsOf(score, info.seconds), bpm: info.bpm, plan: info.plan, seconds: info.seconds }, spec.seed) };
 }
 
-// The kit: its pieces, their rate, the analysis, and the tempo and roles in use.
+// ---- 做歌's songs, from the kit: its pieces, their rate, the analysis, and the tempo and roles in use ----
+
+let kit = null;
 export function setKit({ pieces, sr, heard, bpm, roles }) {
   kit = { pieces, sr, roles, bpm, analysis: { ...heard, bpm, loops: heard.analyses.map(a => loopBeats(a, bpm)) } };
   return true;
@@ -38,15 +143,14 @@ export function cuts(x, sr) {
   const { how, bpm, bars, cuts } = planCuts(x, sr);
   return { how, bpm, bars, cuts };
 }
-const need = () => {
-  if (!kit) throw new Error('No kit');
-  return kit;
-};
+const need = () => { if (!kit) throw new Error('No kit'); return kit; };
 
-// A recipe's song: { seed, detail, style, plan, minBars, maxBars, styles,
-// humanize (%), weights, mix } (or a jam's: { jam: [{ i, beat }], plan, mix }).
-function render(recipe, stems = false) {
-  const out = renderRaw(recipe, stems);
+// A recipe's song: a radio song's { print: 'radio', radio }, a take's on 即興's band { band, jam } or on the kit's pieces
+// { jam }, or the kit's own { seed, detail, style, plan, minBars, maxBars, styles, humanize (%), weights, mix }.
+// -> { audio, info, stems?, events? }
+async function made(recipe, stems = false) {
+  const out = recipe.print === 'radio' && recipe.radio ? await played(recipe.radio, { stems }) : recipe.band ? await take(recipe) : ofKit(recipe, stems);
+  if (out.audio.stems) out.stems = out.audio.stems;
   return recipe.speed && recipe.speed !== 1 ? slower(out, recipe.speed) : out;
 }
 // A song played `f` times as fast (the pitch follows, as a tape's does): its audio, stems and clock.
@@ -55,9 +159,7 @@ function slower(out, f) {
   const info = { ...out.info, bpm: Math.round(out.info.bpm * f * 10) / 10, seconds: out.info.seconds / f };
   return { ...out, audio: sp(out.audio), stems: out.stems && Object.fromEntries(Object.entries(out.stems).map(([k, v]) => [k, sp(v)])), info };
 }
-function renderRaw(recipe, stems = false) {
-  if (recipe.print === 'radio' && recipe.radio) return radioSong(recipe.radio, RADIO_SR, stems);
-  if (recipe.band) return bandTake(recipe, stems);
+function ofKit(recipe, stems) {
   const k = need();
   if (recipe.jam) return renderEvents(k.pieces, k.sr, k.bpm, k.roles, recipe.jam, { mix: recipe.mix, stems, plan: recipe.plan || null });
   return makeSong(k.pieces, k.sr, recipe.seed, {
@@ -77,112 +179,107 @@ function renderRaw(recipe, stems = false) {
 }
 
 // -> { info, wav: Uint8Array }
-export function song(recipe, bits = 16) {
-  const { audio, info } = render(recipe);
+export async function song(recipe, bits = 16) {
+  if (fromBefore(recipe)) return old('song', [recipe, bits]);
+  const { audio, info } = await made(recipe);
   return { info, wav: encodeWav(audio, bits) };
 }
-// Each bus a WAV, in a zip: "<name> - Drums.wav", …  -> Uint8Array
-export function stems(recipe, bits = 16, { title = 'Orbit Beats', names = {} } = {}) {
-  const { stems: parts } = render(recipe, true);
-  const files = Object.entries(parts || {}).map(([bus, a]) => ({ name: `${title} - ${names[bus] || bus}.wav`, data: encodeWav(a, bits) }));
-  const all = zipParts(files);
+// Each part a WAV, in a zip: "<name> - Drums.wav", …  -> Uint8Array
+export async function stems(recipe, bits = 16, { title = 'Orbit Beats', names = {} } = {}) {
+  if (fromBefore(recipe)) return old('stems', [recipe, bits, { title, names }]);
+  const { stems: parts } = await made(recipe, true);
+  const all = zipParts(Object.entries(parts || {}).map(([bus, a]) => ({ name: `${title} - ${names[bus] || bus}.wav`, data: encodeWav(a, bits) })));
   const out = new Uint8Array(all.reduce((s, p) => s + p.length, 0));
   let o = 0;
-  for (const p of all) {
-    out.set(p, o);
-    o += p.length;
-  }
+  for (const p of all) { out.set(p, o); o += p.length; }
   return out;
 }
-// The song's hits as a MIDI file, a track a bus. -> Uint8Array
+// The song's hits as a MIDI file, a track a bus. (The kit's songs.) -> Uint8Array
 export function midi(recipe, { names = {} } = {}) {
-  const k = need();
-  const { events } = render(recipe);
+  const k = need(), { events } = ofKit(recipe, false);
   return midiFile({ bpm: k.bpm, tracks: songTracks(events, k.roles, k.pieces, k.sr, k.bpm, names) });
 }
-
-// A part of one section of a song, as a loop to keep: `k` the section (its place in info.plan),
-// `part` all / drums / bass / melody. -> { wav, seconds, bars, bpm, peak } (peak 0: that part is silent there)
+// A part of one section of a song, as a loop to keep: `k` the section (its place in info.plan), `part` all or one of its
+// parts. (A radio song's section is made on its own; another's is cut out of the whole.)
+// -> { wav, seconds, bars, bpm, peak } (peak 0: that part is silent there)
 let last = null;
-export function clip(recipe, k, part = 'all') {
+export async function clip(recipe, k, part = 'all') {
+  if (fromBefore(recipe)) return old('clip', [recipe, k, part]);
+  if (recipe.print === 'radio' && recipe.radio && (recipe.speed || 1) === 1) {
+    const { plan, bpm } = songOf(recipe.radio), { bar, bars, seconds, from, to } = clipSpan(plan, bpm, k, RADIO_SR), { audio } = await played(recipe.radio, { from: bar * 4, until: (bar + bars) * 4, part, first: true }), x = partOf(audio, 'all', 0, to - from);
+    return { wav: encodeWav(x, 16), seconds, bars, bpm, peak: x.peak };
+  }
   const key = JSON.stringify(recipe);
   if (last?.key !== key) last = null;
-  last ||= { key, out: render(recipe, true) };
-  const { audio, stems, info } = last.out;
-  const span = clipSpan(info.plan, info.bpm, k, audio.sr);
-  const x = partOf(part === 'all' ? audio : stems, part, span.from, span.to);
+  last ||= { key, out: await made(recipe, true) };
+  const { audio, stems: parts, info } = last.out, span = clipSpan(info.plan, info.bpm, k, audio.sr), x = partOf(part === 'all' ? audio : parts, part, span.from, span.to);
   return { wav: encodeWav(x, 16), seconds: span.seconds, bars: span.bars, bpm: info.bpm, peak: x.peak };
 }
 
-// ---- 聽, the radio (lib/radio.mjs): no kit needed ----
+// ---- 即興's built-in band (lib/jamset.mjs, lib/jamband.mjs) ----
 
-export const radioId = ({ seed, mood, style }) => `radio:${seed}:${mood}:${style}`;
-// The radio's next song, whole: to its cut (`seconds`, just before its last hit) and the last hit's ring after it
-// (`ring`, seconds). The stream plays the ring under the next song's start, where one runs into the next
-// (lib/tape.mjs tapeFeed); a song tapped or skipped to starts as it is. (V21: the ring used to be mixed into
-// whichever song was made next, `after`, so a song tapped began on the last one's crash.)
-// Files (`as` 'blob', a phone that plays the songs file by file): the ring's first second and a half, eased out,
-// so the file ends soon after its last hit and the next starts. -> { id, info, wav | blob, seconds, ring, hold }
-// (`as` 'blob': the WAV as a Blob, made here: a song's tens of megabytes copied into a Blob on the
-// page held its thread while the music played.)
-const wavOut = (wav, as) => (as === 'blob' ? { blob: new Blob([wav], { type: 'audio/wav' }) } : { wav });
-export function radio(spec, after = null, as = 'wav') {
-  const { audio, info } = radioSong(spec);
-  const sr = audio.sr, cut = Math.min(cutOf(info, sr), audio.L.length);
-  let { L, R } = audio;
-  if (as === 'blob') {
-    const end = Math.min(L.length, cut + Math.round(1.5 * sr)), ease = Math.round(1 * sr);
-    L = L.slice(0, end);
-    R = R === audio.L ? L : R.slice(0, end);
-    for (let i = Math.max(cut, end - ease); i < end; i++) {
-      const g = (end - i) / ease;
-      L[i] *= g;
-      if (R !== L) R[i] *= g;
-    }
+const SHAKER = { layers: [{ rec: 'perc.shaker1', eq: [['hp', 3500, 0, 0.7]] }], db: 0, pan: -0.35 };
+let board = null;   // the last set made: { id, sp, pieces, marks }
+// A set's pieces, 16-bit (made once; the take's song uses the same). -> { sp, pieces: [{ L, R }], roles, sr, marks }
+export async function jamBand(set) {
+  if (isOld(set?.seed)) return old('jamBand', [set], true);
+  const s = setOf(set), id = `${s.seed}:${s.style}`;
+  if (board?.id !== id) board = { id, ...(await boardOf(s)) };
+  return { sp: board.sp, pieces: board.pieces, roles: BAND_ROLES, sr: RADIO_SR, marks: board.marks };
+}
+async function boardOf(set) {
+  const x = takenApart(set), sr = RADIO_SR, beat = 60 / x.sp.bpm, pieces = BAND_ROLES.map(() => null), SEAM = 0.012;
+  // (Nothing here steps aside for a kick or opens a filter: a pad sounds the same whatever else is on.)
+  const page = (song, parts, beats) => ({ ...song, beats, sections: [], kicks: [], parts, kit: { z: SHAKER, ...song.kit }, groups: Object.fromEntries(Object.entries(song.groups || {}).map(([k, { lp, ...g }]) => [k, g])) });
+  // A loop: written twice over and the second time round kept, so it begins on its own ring; its last hundredth of a
+  // second runs into what came before its first, and it goes round with no seam.
+  const loops = [...x.rounds, ...x.beats].flatMap((job, k) => Object.entries(job.parts).map(([i, [parts, beats]]) => {
+    const longest = Math.max(0, ...parts.flatMap(p => p.notes.map(q => q.d || 0)));
+    return { i, beats, before: Math.min(beats, Math.max(8, longest + 4)), score: page(k < x.rounds.length ? x.song : x.drums, parts.map(p => ({ ...p, notes: [0, beats].flatMap(add => p.notes.map(q => ({ ...q, t: q.t + add }))) })), 2 * beats + 4) };
+  }));
+  // The single hits one after another on one tape, each with room to ring.
+  const slots = [];
+  let at = 1;
+  for (const h of x.hits) { const long = Math.max(0, ...h.parts.flatMap(p => p.notes.map(q => q.t))), secs = long * beat + (h.i === 13 || h.i === 12 ? 2.8 : 1.1); slots.push({ i: h.i, at, secs, parts: h.parts.map(p => ({ ...p, notes: p.notes.map(q => ({ ...q, t: q.t + at })) })) }); at += Math.ceil((secs + 0.4) / beat); }
+  const singles = page(x.drums, slots.flatMap(s => s.parts), at + 4), deep = x.tonic && page(x.song, x.tonic, 12);
+  await inHand([...loops.map(l => l.score), singles, ...(deep ? [deep] : [])], { first: true });
+  for (const { i, beats, before, score } of loops) {
+    if (!score.parts.length) continue;
+    const y = playScore(score, sr, { from: beats - SEAM / beat, until: 2 * beats, before }), n = Math.round(beats * beat * sr), f = y.L.length - n;
+    pieces[i] = Object.fromEntries(['L', 'R'].map(k => { const p = y[k].slice(f); for (let j = 0; j < f; j++) { const w = (j + 1) / (f + 1), e = n - f + j; p[e] = p[e] * (1 - w) + y[k][j] * w; } return [k, p]; }));
   }
-  return { id: radioId(info.radio), info, ...wavOut(encodeWav({ sr, L, R }, 16), as), seconds: cut / sr, ring: (L.length - cut) / sr, hold: holdOf(info) };
+  const tape = playScore(singles, sr, { until: at + 3 }), cut = (y, from, secs) => { const a = Math.round(from * beat * sr), z = Math.min(y.L.length, a + Math.round(secs * sr)), ease = Math.round(0.25 * sr); return Object.fromEntries(['L', 'R'].map(k => { const p = y[k].slice(a, z); for (let j = 0; j < ease; j++) p[p.length - 1 - j] *= j / ease; return [k, p]; })); };
+  for (const s of slots) pieces[s.i] = cut(tape, s.at, s.secs);
+  if (deep) pieces[13] = cut(playScore(deep, sr, { until: 11 }), 0, 4 * beat + 0.6);
+  for (const [i, p] of pieces.entries()) pieces[i] = p ? narrow(p) : (e => ({ L: e, R: e }))(new Float32Array(1));
+  // How loud the board is: everything on at once just reaches full scale, no more (nothing after the pads holds it down).
+  const full = 32 * beat * sr, on = [5, 9, 10, 6, 0, 2];
+  let peak = 0;
+  for (let j = 0; j < full; j += 3) { let l = 0, r = 0; for (const i of on) { const p = pieces[i], q = j % p.L.length; l += p.L[q]; r += p.R[q]; } peak = Math.max(peak, Math.abs(l), Math.abs(r)); }
+  // (Kept and handed over as 16-bit: half the memory, on the page and here.)
+  const g = 32767 * Math.min(1, 0.94 / peak), small = y => { const o = new Int16Array(y.length); for (let j = 0; j < y.length; j++) o[j] = Math.max(-32768, Math.min(32767, Math.round(y[j] * g))); return o; };
+  return { sp: x.sp, marks: x.marks, pieces: pieces.map(({ L, R }) => { const l = small(L); return { L: l, R: R === L ? l : small(R) }; }) };
 }
-// A song's opening, to play while the song is made (lib/radio.mjs radioIntro): round again until it is.
-// -> { id, info, wav, seconds (the song's, about), hold, quick: true }
-export function radioStart(spec, as = 'wav') {
-  const { audio, info, seconds } = radioIntro(spec);
-  const len = audio.L.length / audio.sr;
-  // (Gone round only if the song still isn't made: from its second half, never back to its first notes.)
-  return { id: radioId(info.radio), info, ...wavOut(encodeWav(audio, 16), as), seconds, hold: { from: len / 2, to: len }, length: len, quick: true };
+const floats = ({ L, R }) => { const f = x => Float32Array.from(x, v => v / 32767), l = f(L); return { L: l, R: R === L ? l : f(R) }; };
+// (A piece whose sides are the same to the ear is one side, half the memory: most bass lines.)
+function narrow({ L, R }) {
+  let both = 0, apart = 0;
+  for (let j = 0; j < L.length; j += 2) (both += (L[j] + R[j]) ** 2), (apart += (L[j] - R[j]) ** 2);
+  if (apart > both * 1e-4) return { L, R };
+  for (let j = 0; j < L.length; j++) L[j] = (L[j] + R[j]) / 2;
+  return { L, R: L };
 }
-// A radio song whole, to keep (歌單) or to list (簡單's 隨機做一批). -> { info, wav }
-export function radioWav(spec) {
-  const { audio, info } = radioSong(spec);
-  return { info, wav: encodeWav(audio, 16) };
-}
-
-// ---- 節奏遊戲 (lib/game.mjs): a radio song whole, and its charts ----
-
-// -> { info, wav, charts: { easy, normal, hard, expert } }
-export function game(spec) {
-  const { audio, info, events, roles, tunes } = radioSong(spec);
-  const charts = chartsOf({ events, roles, tunes, sr: audio.sr, bpm: info.bpm, plan: info.plan, seconds: info.seconds }, spec.seed);
-  return { info, wav: encodeWav(audio, 16), charts };
-}
-
-// ---- 即興's built-in set (lib/jamset.mjs): the radio's band as pads ----
-
-let band = null; // the last set made: { id, sp, pieces, roles }
-// A set's pieces and roles (made once; the take's song uses the same).
-// -> { sp, pieces: [{ L, R }], roles, sr }
-export function jamBand(set) {
-  const s = setOf(set);
-  const id = `${s.seed}:${s.style}`;
-  if (band?.id !== id) {
-    const sp = specOf(s);
-    band = { id, sp, ...radioKit(sp, RADIO_SR) };
+// A take on the band: { band: { seed, style }, jam: hits, mix }: what was played, as it was heard, each kind of part moved
+// by what the mixer adds to it, and the whole brought to a song's loudness.
+async function take(recipe) {
+  const { sp, pieces, roles, sr } = await jamBand(recipe.band), used = new Set(recipe.jam.map(h => h.i)), k = fromOffsets(pieces.map((p, i) => (used.has(i) ? floats(p) : { L: new Float32Array(1), R: new Float32Array(1) })), roles, recipe.jam, sp.bpm, sr);
+  const { audio, stems: parts, info } = renderEvents(k.pieces, sr, sp.bpm, k.roles, k.hits, { mix: null, stems: true, plan: recipe.plan || null });
+  const m = mixOf(recipe.mix), n = audio.L.length, out = { sr, L: new Float32Array(n), R: new Float32Array(n), stems: parts };
+  for (const [bus, p] of Object.entries(parts)) {
+    const g = m.on ? dbGain(m[bus] - MIX[bus]) : 1;
+    p.L = p.L.slice(); p.R = p.R.slice();
+    for (let j = 0; j < n; j++) (p.L[j] *= g), (p.R[j] *= g), (out.L[j] += p.L[j]), (out.R[j] += p.R[j]);
   }
-  return { sp: band.sp, pieces: band.pieces, roles: band.roles, sr: RADIO_SR };
-}
-// A take played on the built-in set: { band: { seed, style }, jam: hits, mix }.
-function bandTake(recipe, stems) {
-  const { sp, pieces, roles, sr } = jamBand(recipe.band);
-  const k = fromOffsets(pieces, roles, recipe.jam, sp.bpm, sr);
-  const out = renderEvents(k.pieces, sr, sp.bpm, k.roles, k.hits, { mix: recipe.mix, stems, plan: recipe.plan || null });
-  return { ...out, info: { ...out.info, key: sp.key, style: sp.style } };
+  master(out, sr);
+  return { audio: out, info: { ...info, key: sp.key, style: sp.style, seconds: n / sr } };
 }

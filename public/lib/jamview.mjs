@@ -1,21 +1,22 @@
 // 即興 (Jam) on the screen: pads played live over a groove (lib/jam.mjs
-// keeps the timing). Two sets of pads: 內建, the app's own band (lib/jamset.mjs:
-// drums, hats, two bass lines, chords and melodies in one key, made in the
-// worker from a groove and a seed; 🎲 a new one), so it plays the moment it
+// keeps the timing). Two sets of pads: 內建, one of the radio's songs taken
+// apart (lib/jamset.mjs: its beats, hats, bass lines, chords and tunes, made in
+// the worker from a groove and a seed; 🎲 a new one), so it plays the moment it
 // opens; and 我的片段, the kit's pieces, once there are some. A loop pad
 // starts on the next bar and goes round until tapped again (the set's
-// four-bar parts in step with each other, one of a group at a time); a
+// parts in step with each other, one of a group at a time); a
 // one-shot plays on the next step of the grid (16th, 8th, beat, or as
 // tapped). ● records from the next bar; stopped, what was played (the groove
 // too, when it's on) becomes a song (api.take, mixed like any other), kept
 // in 資料庫 and listed in 即興's takes row. A long press on a pad: its level, mute and choke (kept per kit on
 // this phone, by the kit's fingerprint; the built-in set's as one).
 import { h, segmented, sheet, toggle, toast } from './ui.mjs';
-import { STYLES, drumKit, grooveHits, loopBeats } from '../engine.mjs';
+import { STYLE_ORDER, drumKit, grooveHits, loopBeats } from '../engine.mjs';
 import { Jam, GRIDS, PAD, padsOf, padOf, gainOf, chokeKey, withPads, trimTake, nextBar } from './jam.mjs';
 import { coverSvg, coverUrl } from './cover.mjs';
 import { clock } from './length.mjs';
-import { SET_STYLES, BAND_ROLES, FAMILY, bandPads, specOf, setOf, diceSet } from './jamset.mjs';
+import { SET_STYLES, BAND_ROLES, BEATS, FAMILY, bandPads, specOf, setOf, diceSet } from './jamset.mjs';
+import { newSeed } from './radio.mjs';
 import { ROLE_NAMES, STYLE_NAMES, name } from './names.mjs';
 import { W } from './lang.mjs';
 import { icon } from './icons.mjs';
@@ -43,9 +44,11 @@ const DRUM_TILES = [
 ];
 const HIT_PADS = [11, 14, 15, 17];
 const HIT_KIND = { 11: 'kick', 14: 'clap', 15: 'hat', 17: 'fill' }; // each hit its own colour
-// The second bass and the second melody, by how they play.
-const CHARACTER = { 7: ['跳躍貝斯', 'Bouncy bass'], 3: ['副旋律', 'Counter-melody'] };
-const DRUM_LOOPS = [8, 9, 10];
+// The two bass lines, by how they play.
+const CHARACTER = { 6: ['副歌貝斯', 'Hook bass'], 7: ['簡單貝斯', 'Simple bass'] };
+// The drums column's loops: 基本 is the verse's beat and hats, 熱鬧 the hook's, with open hats or a shaker over them.
+const DRUM_TILE_LOOPS = { basic: [BEATS.verse, 8], busy: [BEATS.hook, 9, 10] };
+const DRUM_LOOPS = Object.values(DRUM_TILE_LOOPS).flat();
 // Every kit's pads on this phone. (A read that fails isn't "none": nothing is saved over it.)
 function readPads() {
   try {
@@ -64,7 +67,7 @@ export function readSet() {
 }
 const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// api: { kit(), audio(), quiet(), styles(), simple(), band(set) -> the set's { pieces, roles, sr }, take(hits, beats, set|null, { keep }) }
+// api: { kit(), audio(), quiet(), styles(), simple(), band(set) -> the set's { pieces, roles, sr, marks }, take(hits, beats, set|null, { keep }) }
 export function mountJam(panel, api) {
   const jam = new Jam();
   let running = false;
@@ -77,8 +80,9 @@ export function mountJam(panel, api) {
   let bpm = 120;
   let pads = [];
   let cur = null; // what the pads play: { band, roles, bpm, print, heard }
-  let buffers = []; // each piece as an AudioBuffer, at the phone's rate
-  let kitOf = null; // the pieces the buffers were made of
+  let buffers = []; // each piece as an AudioBuffer: the set's, or my clips'
+  let mine = []; // my clips' buffers
+  let kitOf = null; // and the pieces they were made of
   const hits = new Map(); // pad element by piece, for the flash
   let sets = {}; // piece -> its pad's level, mute and choke (this kit's)
   let setsOf = ''; // the kit they're for
@@ -88,7 +92,7 @@ export function mountJam(panel, api) {
   let pick = null; // 'band' / 'mine' as switched (none yet: my clips when there are some)
   let set = readSet(); // the built-in set: { seed, style }
   let sp = specOf(set); // and its tempo, key and instruments
-  let band = null; // its sound once made: { id, pieces, roles, sr }
+  let band = null; // its sound once made: { id, buffers, marks: what its beats light, roles }
   let making = ''; // the set being made
   let waiting = false; // ▶ pressed before the set's sound was ready
   let drumMode = 'basic'; // 簡單's drums column: 'basic', 'busy' or '' (off)
@@ -259,7 +263,7 @@ export function mountJam(panel, api) {
       tileGrid.replaceChildren();
       hitRow.replaceChildren();
       padGrid.replaceChildren(
-        ...pads.map(p => {
+        ...pads.filter(p => !p.hidden).map(p => {
           const big = p.name ? W(...p.name) : String(p.i + 1);
           const small = p.name ? (p.sub ? W(...p.sub) : '') : name(ROLE_NAMES, p.role);
           const b = h('button', { class: `jam-pad${p.loop ? ' loop' : ''}`, type: 'button', 'data-i': String(p.i), 'data-fam': p.fam, 'aria-label': `${p.name ? (p.clip ? small : [big, small].filter(Boolean).join(' · ')) : `${small} ${big}`}${p.loop ? W('（循環）', ' (loop)') : ''}` }, [
@@ -278,7 +282,7 @@ export function mountJam(panel, api) {
     loading(!sound());
     // My clips' groove: the styles picked in 做歌 (the first, until another is picked).
     if (!cur.band) {
-      const styles = api.styles().length ? api.styles() : STYLES;
+      const styles = api.styles().length ? api.styles() : STYLE_ORDER;
       if (!styles.includes(style)) style = styles[0];
       styleSel.replaceChildren(...styles.map(s => h('option', { value: s, text: name(STYLE_NAMES, s) })));
       styleSel.value = style;
@@ -354,12 +358,12 @@ export function mountJam(panel, api) {
     pending = to;
     dice.classList.add('busy');
     paintSet(to);
-    api.band(to).then(
+    soundOf(to).then(
       b => {
         if (pending !== to) return;
         pending = null;
         dice.classList.remove('busy');
-        band = { id: `${to.seed}:${to.style}`, pieces: b.pieces, roles: b.roles, sr: b.sr };
+        band = { id: `${to.seed}:${to.style}`, ...b };
         swapSet(next, opts);
       },
       () => {
@@ -396,18 +400,27 @@ export function mountJam(panel, api) {
     shown = -2;
   }
   // The grooves sheet (lib/genres.mjs): a tap makes a new set of it and the music goes on.
-  const styleSheet = () => genreSheet({ selected: set.style, styles: SET_STYLES, onPick: st => changeSet({ seed: Math.floor(Math.random() * 1e9), style: st }) });
-  // The set's sound, made in the worker (a second or two on a phone).
+  const styleSheet = () => genreSheet({ selected: set.style, styles: SET_STYLES, onPick: st => changeSet({ seed: newSeed(), style: st }) });
+  // A set's sound, made in the worker (a second or two on a phone), each piece then turned into a buffer with a breath
+  // between, so nothing on the screen (or in the music) waits for it.
+  async function soundOf(it) {
+    const b = await api.band(it), out = [];
+    for (const { L, R } of b.pieces) {
+      out.push(bufferOfPiece(L, R, b.sr));
+      await new Promise(ok => setTimeout(ok, 0));
+    }
+    return { buffers: out, marks: b.marks || {}, roles: b.roles };
+  }
   function makeBand() {
     const id = setId();
     if (band?.id === id || making === id) return;
     making = id;
     loading(true);
-    api.band(set).then(
+    soundOf(set).then(
       b => {
         if (making !== id) return;
         making = '';
-        band = { id, pieces: b.pieces, roles: b.roles, sr: b.sr };
+        band = { id, ...b };
         if (!cur?.band) return;
         if (!panel.hidden) ready();
         loading(false);
@@ -443,11 +456,14 @@ export function mountJam(panel, api) {
     const p = padOf({ ...jam.pad(i), ...change });
     if (p.level === 1 && !p.mute && !p.choke) delete sets[i];
     else sets[i] = p;
+    // (A loop playing takes it at once, not when it next comes round.)
+    const v = running && looping.get(i);
+    if (v) v.amp.gain.setTargetAtTime((v.g = gainOf(p)), api.audio().currentTime, 0.02);
     paintPad(i);
     savePads();
     return p;
   }
-  // The pad's own sheet: its level (live, and in a take from the next hit), mute and choke group.
+  // The pad's own sheet: its level, mute and choke group.
   function padSheet(p, ids = [p.i]) {
     const now = jam.pad(p.i);
     const pct = h('span', { class: 'pct', text: `${Math.round(now.level * 100)}%` });
@@ -458,7 +474,10 @@ export function mountJam(panel, api) {
       for (const i of ids) i !== p.i && setPad(i, { level: q.level });
       pct.textContent = `${Math.round(q.level * 100)}%`;
     });
-    const mute = toggle({ checked: now.mute, label: W('靜音', 'Mute'), onChange: on => ids.forEach(i => setPad(i, { mute: on })) });
+    // (In a take from here on, once the finger lets go.)
+    const kept = () => running && ids.forEach(i => jam.relevel(i, beatNow()));
+    level.addEventListener('change', kept);
+    const mute = toggle({ checked: now.mute, label: W('靜音', 'Mute'), onChange: on => (ids.forEach(i => setPad(i, { mute: on })), kept()) });
     const choke = segmented(
       [
         { id: '', label: W('不切', 'Off') },
@@ -478,17 +497,26 @@ export function mountJam(panel, api) {
       ])
     });
   }
+  // The groove under the pads: my clips' drums playing a style's pattern; the built-in set's own beat, one of its loops.
   function setBacking() {
     const kit = drumKit(cur.roles);
-    const any = kit.kick != null || kit.snare != null || kit.tick != null;
-    jam.setBacking(any ? grooveHits(cur.band ? sp.style : style, kit, 4, 1) : [], 16);
+    const any = !cur.band && (kit.kick != null || kit.snare != null || kit.tick != null);
+    jam.setBacking(any ? grooveHits(style, kit, 4, 1) : [], 16);
+  }
+  function setGroove(on) {
+    jam.groove = on;
+    if (running && cur?.band) {
+      const beat = Math.max(0, beatNow());
+      cutLoops(loopSet(BEATS.hook, on, beat), nextBar(beat));
+    }
+    paintGroove();
   }
   function paintGroove() {
     grooveSw.replaceChildren(
       ...[
         [true, W('開', 'On')],
         [false, W('關', 'Off')]
-      ].map(([on, label]) => h('button', { type: 'button', 'aria-pressed': String(jam.groove === on), text: label, onclick: () => ((jam.groove = on), paintGroove()) }))
+      ].map(([on, label]) => h('button', { type: 'button', 'aria-pressed': String(jam.groove === on), text: label, onclick: () => setGroove(on) }))
     );
     styleSel.disabled = !jam.groove;
   }
@@ -522,12 +550,13 @@ export function mountJam(panel, api) {
     const r = jam.toggle(i, beat, p.beats, { group: p.group, phase: p.phase });
     return [...r.off, ...(r.on ? [] : [i])];
   }
-  // The drums column: 基本 (slow hats), 熱鬧 (fast and open hats), or off (no groove, no hats).
+  // The drums column: 基本, 熱鬧, or off (no beat, no hats).
   function setDrums(mode, beat) {
     drumMode = mode;
     jam.groove = mode !== '';
+    const on = DRUM_TILE_LOOPS[mode] || [];
     const off = [];
-    for (const i of DRUM_LOOPS) off.push(...loopSet(i, (mode === 'basic' && i === 8) || (mode === 'busy' && i !== 8), beat));
+    for (const i of DRUM_LOOPS) off.push(...loopSet(i, on.includes(i), beat));
     cutLoops(off, nextBar(beat));
   }
   // Every piece as a buffer (made once per kit, ahead of the first tap; one
@@ -541,24 +570,25 @@ export function mountJam(panel, api) {
       return api.audio().createBuffer(channels, length, sampleRate);
     }
   };
-  function makeBuffers(k) {
-    buffers = k.pieces.map(p => {
-      const mono = p.R === p.L;
-      const b = bufferOf(mono ? 1 : 2, Math.max(1, p.L.length), k.sr);
-      b.copyToChannel(p.L, 0);
-      if (!mono) b.copyToChannel(p.R, 1);
-      return b;
+  // (The built-in set's pieces come as 16-bit samples, the kit's as floats.)
+  function bufferOfPiece(L, R, sr) {
+    const sides = R === L ? [L] : [L, R];
+    const b = bufferOf(sides.length, Math.max(1, L.length), sr);
+    sides.forEach((x, k) => {
+      if (x instanceof Float32Array) return b.copyToChannel(x, k);
+      const y = b.getChannelData(k);
+      for (let j = 0; j < x.length; j++) y[j] = x[j] / 32768;
     });
+    return b;
   }
 
   // The pads' sound ready to play (false: the set is still being made).
   function ready() {
     const k = sound();
     if (!k) return false;
-    if (kitOf !== k.pieces) {
-      makeBuffers(k);
-      kitOf = k.pieces;
-    }
+    if (k.buffers) buffers = k.buffers;
+    else if (kitOf !== k.pieces) mine = k.pieces.map(p => bufferOfPiece(p.L, p.R, k.sr)), (kitOf = k.pieces);
+    if (!k.buffers) buffers = mine;
     return true;
   }
 
@@ -586,7 +616,7 @@ export function mountJam(panel, api) {
       jam.record(0);
       setDrums(drumMode, 0);
       for (const i of want) if (!DRUM_LOOPS.includes(i)) loopSet(i, true, 0);
-    }
+    } else if (cur?.band && jam.groove) loopSet(BEATS.hook, true, 0);
     timer = setInterval(schedule, 25);
     schedule();
     shown = -2;
@@ -659,7 +689,8 @@ export function mountJam(panel, api) {
     const b = buffers[i];
     const p = jam.pad(i);
     const g = gainOf(p);
-    if (!b || g <= 0) return;
+    // (A loop turned all the way down still goes round, for when it's turned up.)
+    if (!b || (g <= 0 && !lp)) return;
     const c = api.audio();
     const src = c.createBufferSource();
     src.buffer = b;
@@ -685,8 +716,13 @@ export function mountJam(panel, api) {
         voices.set(key, { when: at, list: [me] });
       }
     }
+    setTimeout(() => flash(i), Math.max(0, (when - c.currentTime) * 1000));
+  }
+  function flash(i) {
     const pad = hits.get(i);
-    if (pad) setTimeout(() => (pad.classList.add('hit'), setTimeout(() => pad.classList.remove('hit'), 110)), Math.max(0, (when - c.currentTime) * 1000));
+    if (!pad) return;
+    pad.classList.add('hit');
+    setTimeout(() => pad.classList.remove('hit'), 110);
   }
   // Takes that have ended: a song made of each (on the built-in set: of its seed and groove).
   function finish() {
@@ -702,10 +738,18 @@ export function mountJam(panel, api) {
   }
   // The beat: which of the four beats of the bar, and the loops' tiles (on, waiting for the bar, leaving).
   let shown = -1;
+  let lit = 0; // the beat the last frame was at
   const waits = new Set(); // tiles with a ring
   function paint() {
     if (!running) return;
     const beat = beatNow();
+    // (The kick and snare pads light with the set's beat.)
+    for (const i of Object.values(BEATS)) {
+      const l = cur?.band && jam.loops.get(i);
+      if (!l || beat < l.from || beat >= l.to) continue;
+      for (const [pad, at] of band?.marks[i] || []) if (Math.floor((beat - at) / l.beats) > Math.floor((lit - at) / l.beats)) flash(pad);
+    }
+    lit = beat;
     const at = beat < 0 ? -1 : Math.floor(beat);
     // (Before the first beat, what starts on it is already lit: no dark board between ▶ and the music.)
     const b0 = Math.max(0, beat);
@@ -730,13 +774,13 @@ export function mountJam(panel, api) {
         if (on) glow(pad);
       }
       for (const [m, el] of tileEls) {
-        const lit = drumMode === m;
-        const l = lit ? jam.loops.get(m === 'basic' ? 8 : 9) : null;
+        const on = drumMode === m;
+        const l = on ? jam.loops.get(DRUM_TILE_LOOPS[m][0]) : null;
         const wait = Boolean(l && b0 < l.from);
-        el.classList.toggle('on', lit);
+        el.classList.toggle('on', on);
         el.classList.toggle('wait', wait);
         if (wait) waits.add(el);
-        if (lit) glow(el);
+        if (on) glow(el);
       }
       paintTransport();
     }

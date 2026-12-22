@@ -7,7 +7,7 @@
 // Pass (kits.mjs SETTING_KEYS): everyone opens simple, settings kept before
 // it existed too (the owner's call); advanced only once someone picks it.
 
-import { STYLES } from '../engine.mjs';
+import { STYLE_ORDER } from '../engine.mjs';
 import { MIX, mixOf } from './mix.mjs';
 import { MOODS } from './radio.mjs';
 
@@ -43,15 +43,15 @@ export const levelCss = () =>
 export const SIMPLE_MAKE = Object.freeze({ count: 6, minBars: 25, maxBars: 29, humanize: 100, seed: '', bits: 16, smart: false, mood: 'all', silenceDb: -90, minGap: 0.2 });
 export function makeSettings(level, settings) {
   if (level === 'pro') return settings;
-  return { ...settings, ...SIMPLE_MAKE, length: settings.length, styles: [...STYLES], mix: mixOf(MIX) };
+  return { ...settings, ...SIMPLE_MAKE, length: settings.length, styles: [...STYLE_ORDER], mix: mixOf(MIX) };
 }
 
 // ---- 簡單's 情境 cards ----
 //
-// 簡單 has no mood chips, but four cards (放鬆, 熱血, 律動, 經典) a tap picks
+// 簡單 has no mood chips, but four cards (放鬆, 熱血, 律動, 流行) a tap picks
 // one, a tap again lets it go (every groove, as before). The pick only narrows
 // the grooves (and the human feel) a batch is made from: the rest stays fixed.
-export const EASY_MOODS = ['chill', 'hype', 'groove', 'classic'];
+export const EASY_MOODS = ['chill', 'hype', 'groove', 'pop'];
 export const easyMood = v => (EASY_MOODS.includes(v) ? v : 'all');
 // What a batch is made on at this level, with the mood picked on 簡單's cards.
 export function makeWith(level, settings, mood = 'all') {

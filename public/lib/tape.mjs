@@ -219,6 +219,15 @@ export function wavPcm(wav) {
   throw new Error('no data in the WAV');
 }
 
+// Where a stream can be cut, at `when` or as soon after as there's a whole frame's start: its frames run on from each
+// place it was cut before (`bases`, one after another). Never past what's laid down (`end`). All in the stream's clock.
+// (Counted from the last cut alone, a ⏭ just before one laid ahead, a song coming in where its opening ends, waited for
+// it: up to 16 s of the song skipped, 2026-12-22.)
+export function frameAt(bases, when, fr, end) {
+  const i = Math.max(0, bases.findLastIndex(b => b <= when));
+  return Math.min(bases[i] + Math.max(0, Math.ceil((when - bases[i]) / fr)) * fr, bases[i + 1] ?? end, end);
+}
+
 // The order the songs go onto the tape, sample by sample: each song from its
 // start to its end; at the outro, with nothing made to follow, back to the
 // last hook (its bar line) until something is. A frame can hold the end of

@@ -20,9 +20,9 @@
 
 import { toast, menu } from './ui.mjs';
 import { stationFilter, stationId, stationName } from './stations.mjs';
-import { MOODS, RADIO_SR, RADIO_V, radioPick, radioQueue, stationStyles } from './radio.mjs';
+import { MOODS, RADIO_SR, isOld, radioPick, radioQueue, stationStyles, versionOf } from './radio.mjs';
 import { heardKey, heardHas, heardHasNow, heardHead, heardItem, keepHeard } from './heard.mjs';
-import { FRAME, CODECS, bytesOf, tapeInit, tapeSegment, tapeFragment, tapeFeed, wavPcm, pickStream, timescaleOf, audioData } from './tape.mjs';
+import { FRAME, CODECS, bytesOf, frameAt, tapeInit, tapeSegment, tapeFragment, tapeFeed, wavPcm, pickStream, timescaleOf, audioData } from './tape.mjs';
 import { STYLE_NAMES, name } from './names.mjs';
 import { W } from './lang.mjs';
 import { coverSvg, coverUrl, coverPalette } from './cover.mjs';
@@ -40,6 +40,15 @@ function hush() {
   return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
 }
 
+// 最近播放 as this phone has it, newest first.
+function recentKept() {
+  try {
+    return recentParse(localStorage.getItem(RECENT_KEY) || '[]');
+  } catch {
+    return [];
+  }
+}
+
 // api: { make, quick (lib/maker.mjs), quiet(), title(seed), keep(item), kept(id), session(owner), mood, setMood(m), rec(kind, data)? (the 除錯紀錄) }
 export function mountRadio(panel, api) {
   const audio = new Audio();
@@ -52,7 +61,8 @@ export function mountRadio(panel, api) {
   let want = false; // the music asked for (play tapped, not paused)
   let silent = null;
   let fails = 0;
-  let last = []; // the songs played lately ({ seed, mood, style }), so the next differs
+  // The songs played lately ({ seed, mood, style }, oldest first), the ones from before the app was opened too: the next differs.
+  let last = recentKept().reverse();
   const away = () => document.visibilityState === 'hidden'; // out of sight: locked, or another app in front
 
   // ---- Telling the screens (lib/homeview.mjs, lib/playerview.mjs draw them) ----
@@ -67,10 +77,12 @@ export function mountRadio(panel, api) {
   // ---- Making ahead ----
   const spec = () => {
     const f = stationFilter(mood, api.taste?.());
-    const s = exact.length ? exact.shift() : radioPick(f.mood, last, Math.floor(Math.random() * 1e9), f.styles || f.bpm ? f : null);
+    const s = exact.length ? exact.shift() : pickOf(f);
     last = [...last, s].slice(-24);
     return s;
   };
+  // (Not one waiting on the phone either: it may well play next.)
+  const pickOf = f => radioPick(f.mood, [...Object.values(nexts), ...last], undefined, f.styles || f.bpm ? f : null);
   // Two ahead of the one playing (on the tape, one already laid down counts); one more as soon as one is used.
   // (Out of sight, one: a song is about 20 MB waiting, and the phone closes the heaviest page it can when the
   // app in front wants memory. The next is still made a couple of minutes before it's due.)
@@ -197,7 +209,7 @@ export function mountRadio(panel, api) {
         else (item.url = URL.createObjectURL(new Blob([v.wav], { type: 'audio/wav' }))), delete item.wav;
         prepared.set(prepKey(e), item);
         // (Once kept on the phone, let go here: a tap plays it from there just as soon, the memory freed.)
-        keepHeard(heardKey(e), item, pcm, RADIO_SR, RADIO_V, 'ready').then(ok => ok && prepared.get(prepKey(e)) === item && (prepared.delete(prepKey(e)), drop(item)));
+        keepHeard(heardKey(e), item, pcm, RADIO_SR, versionOf(e.seed), 'ready').then(ok => ok && prepared.get(prepKey(e)) === item && (prepared.delete(prepKey(e)), drop(item)));
       })
       .catch(() => {})
       .finally(() => preparing === mine && ((preparing = false), setTimeout(() => (prepWant.length ? prepNext() : fill()), 300)));
@@ -211,6 +223,8 @@ export function mountRadio(panel, api) {
   try {
     nexts = JSON.parse(localStorage.getItem('orbit-beats-next')) || {};
   } catch {}
+  // (One made before 2026-12's songs: never what a station starts with now.)
+  for (const [id, e] of Object.entries(nexts)) if (isOld(e?.seed)) delete nexts[id];
   const saveNexts = () => {
     try {
       localStorage.setItem('orbit-beats-next', JSON.stringify(nexts));
@@ -228,13 +242,13 @@ export function mountRadio(panel, api) {
     if (preparing || q.busy || looking || starting || document.visibilityState === 'hidden') return;
     if (want && q.ready.length + (upcoming() ? 1 : 0) < 2) return;
     const f = stationFilter(id, api.taste?.());
-    const s = radioPick(f.mood, last, Math.floor(Math.random() * 1e9), f.styles || f.bpm ? f : null);
+    const s = pickOf(f);
     const mine = (preparing = {});
     api.make
       .radio(s, null)
       .then(v => {
         const e = { seed: s.seed, mood: s.mood || 'all', style: v.info.style };
-        return keepHeard(heardKey(e), v, wavPcm(v.wav), RADIO_SR, RADIO_V, 'ready').then(() => heardHasNow(heardKey(e)) && ((nexts[id] = e), saveNexts()));
+        return keepHeard(heardKey(e), v, wavPcm(v.wav), RADIO_SR, versionOf(e.seed), 'ready').then(() => heardHasNow(heardKey(e)) && ((nexts[id] = e), saveNexts()));
       })
       .catch(() => {})
       .finally(() => preparing === mine && ((preparing = false), setTimeout(prepNext, 300)));
@@ -281,12 +295,12 @@ export function mountRadio(panel, api) {
   const CHUNK = 20; // FLAC frames an append (2.6 s); as many samples a time to the encoder
   const SR = RADIO_SR;
   // The stream: FLAC as it is, or AAC / Opus packed on the phone (WebCodecs).
-  // Times on it: `time`, `base` in its clock (ts a second), `inTime` in samples.
+  // Times on it: `time`, `bases` (where it was cut, its frames running on from each) in its clock (ts a second), `inTime` in samples.
   function openTape(choice, warm = false) {
     const MS = globalThis.ManagedMediaSource || globalThis.MediaSource;
     const ms = new MS();
     const c = choice.codec;
-    const t = { ms, sb: null, codec: c, type: CODECS.find(x => x.codec === c).type, ts: timescaleOf(c, SR), fr: c === 'flac' ? FRAME : c === 'aac' ? 1024 : 960, base: 0, time: 0, inTime: 0, number: 0, seq: 1, marks: [], cut: null, feed: tapeFeed(SR), stuck: 0, last: -1, inited: false, enc: null, pending: [], desc: null, config: choice.config };
+    const t = { ms, sb: null, codec: c, type: CODECS.find(x => x.codec === c).type, ts: timescaleOf(c, SR), fr: c === 'flac' ? FRAME : c === 'aac' ? 1024 : 960, bases: [0], time: 0, inTime: 0, number: 0, seq: 1, marks: [], cut: null, feed: tapeFeed(SR), stuck: 0, last: -1, inited: false, enc: null, pending: [], desc: null, config: choice.config };
     if (c !== 'flac') {
       t.enc = new AudioEncoder({
         output: (chunk, meta) => {
@@ -357,7 +371,8 @@ export function mountRadio(panel, api) {
         // (⏭: what was laid down past here goes; the next song from here, the encoder started afresh.)
         const at = t.cut;
         t.cut = null;
-        t.time = t.base = Math.round(at * t.ts);
+        t.time = Math.round(at * t.ts);
+        t.bases = [...t.bases.filter(b => b < t.time), t.time];
         t.inTime = Math.round(at * SR);
         t.marks = t.marks.filter(m => m.t < at);
         if (t.enc) t.enc.reset(), t.enc.configure(t.config), (t.pending = []), (t.warming = false);
@@ -417,7 +432,7 @@ export function mountRadio(panel, api) {
     if (t.warming || t.enc.state !== 'configured' || t.enc.encodeQueueSize > 1 || t.inTime / SR - t.time / t.ts > 6) return;
     const at = t.inTime;
     // (The first stretch a fifth as long: out of the encoder and playing that much sooner.)
-    const got = take(t, (t.time === t.base && t.inTime / SR - t.time / t.ts < 1 ? CHUNK / 4 : CHUNK) * FRAME);
+    const got = take(t, (t.time === t.bases.at(-1) && t.inTime / SR - t.time / t.ts < 1 ? CHUNK / 4 : CHUNK) * FRAME);
     if (got) t.enc.encode(audioData(got.pcm, SR, at));
   }
   // The stretch playing: which song and where in it. -> { item, at (s) } | null
@@ -436,8 +451,7 @@ export function mountRadio(panel, api) {
   function cutTo(item, from = 0, when = audio.currentTime + 0.25) {
     const t = tape;
     // (At the first whole frame a quarter second on (or at `when`), or where the stream ends if sooner.)
-    const k = Math.ceil((Math.max(when, audio.currentTime + 0.25) * t.ts - t.base) / t.fr);
-    const at = (t.cut = Math.min(t.time, t.base + Math.max(0, k) * t.fr) / t.ts);
+    const at = (t.cut = frameAt(t.bases, Math.max(when, audio.currentTime + 0.25) * t.ts, t.fr, t.time) / t.ts);
     // (What plays there, crossfaded out under the song cut to: never a click, never two at full.)
     let m = null;
     for (const x of t.marks) if (x.t <= at + 1e-6) m = x;
@@ -684,7 +698,6 @@ export function mountRadio(panel, api) {
     q.ready = [];
     for (const it of old) drop(it), unart(it);
     q.gen++;
-    last = [];
     exact.length = 0;
     looking = null;
     q.skip = Boolean(cur);
@@ -714,7 +727,7 @@ export function mountRadio(panel, api) {
     const mine = (looking = ready || miss ? null : {});
     // (Its opening kept: that at once, the song made while it plays, in at its fifth bar.)
     if (mine && open)
-      heardItem(okey(spec), RADIO_V).then(o => {
+      heardItem(okey(spec), versionOf(spec.seed)).then(o => {
         if (looking !== mine) return o && URL.revokeObjectURL(o.url);
         looking = null;
         if (!o) return rush(spec), fill();
@@ -730,7 +743,7 @@ export function mountRadio(panel, api) {
       let head = null;
       heardHas(key)
         // (On the stream: its first bars at once, then the rest once unpacked, at its fifth bar.)
-        .then(has => (has && taped ? heardHead(key, RADIO_V, RADIO_SR).then(h => ((head = h), has)) : has))
+        .then(has => (has && taped ? heardHead(key, versionOf(spec.seed), RADIO_SR).then(h => ((head = h), has)) : has))
         .then(has => {
           if (looking !== mine) return null;
           if (head) {
@@ -740,7 +753,7 @@ export function mountRadio(panel, api) {
             arrived();
           }
           // (Unpacked once its first bars play, not in their way.)
-          return has ? (head ? started() : Promise.resolve()).then(() => heardItem(key, RADIO_V)) : null;
+          return has ? (head ? started() : Promise.resolve()).then(() => heardItem(key, versionOf(spec.seed))) : null;
         })
         .then(hit => {
           if (looking !== mine) return hit && URL.revokeObjectURL(hit.url);
@@ -777,7 +790,7 @@ export function mountRadio(panel, api) {
       // (A station's kept next song, heard now: another made for next time.)
       if (cur && !cur.quick) for (const id of Object.keys(nexts)) if (nexts[id] && heardKey(nexts[id]) === heardKey({ ...cur.spec, style: cur.info.style })) delete nexts[id], saveNexts();
       // (Kept small for 最近播放, while the screen is on: a tap on it later plays at once.)
-      if (cur?.pcm && !cur.kept && !cur.quick && document.visibilityState === 'visible') keepHeard(heardKey({ ...cur.spec, style: cur.info.style }), cur, cur.pcm, RADIO_SR, RADIO_V);
+      if (cur?.pcm && !cur.kept && !cur.quick && document.visibilityState === 'visible') keepHeard(heardKey({ ...cur.spec, style: cur.info.style }), cur, cur.pcm, RADIO_SR, versionOf(cur.spec.seed));
       emit('song');
     }
     emit('state');
@@ -958,10 +971,7 @@ export function mountRadio(panel, api) {
   }
   // ---- 最近播放 ----
   // On this phone only (a convenience): the songs that played, newest first; ♡ keeps one in 歌單.
-  let recent = [];
-  try {
-    recent = recentParse(localStorage.getItem(RECENT_KEY) || '[]');
-  } catch {}
+  let recent = recentKept();
   let heard = null;
   function remember(item) {
     recent = recentAdd(recent, recentEntry(item));
@@ -1032,7 +1042,7 @@ export function mountRadio(panel, api) {
   }
 
   // A song as the queue keeps it (lib/queue.mjs): its spec, a few words, never sound.
-  const track = it => it && { id: `radio:${it.spec.seed}:${it.spec.mood}:${it.info.style}`, kind: 'radio', title: it.title, seed: it.spec.seed, mood: it.spec.mood, style: it.info.style, bpm: it.info.bpm, key: it.info.key ? { tonic: it.info.key.tonic, minor: Boolean(it.info.key.minor) } : null, seconds: it.seconds };
+  const track = it => it && { id: `radio:${it.spec.seed}:${it.spec.mood}:${it.info.style}`, kind: 'radio', title: it.title, seed: it.spec.seed, mood: it.spec.mood, style: it.info.style, bpm: it.info.bpm, key: it.info.key ? { tonic: it.info.key.tonic, minor: Boolean(it.info.key.minor) } : null, seconds: it.seconds, plan: it.info.plan };
   const trackOf = e => ({ id: `radio:${e.seed}:${e.mood}:${e.style}`, kind: 'radio', title: api.title(e.seed), seed: e.seed, mood: e.mood, style: e.style, bpm: e.bpm, key: e.key || null, seconds: e.seconds });
   const upList = () => [upcoming(), ...q.ready].filter((x, i, a) => x && a.indexOf(x) === i);
   return {

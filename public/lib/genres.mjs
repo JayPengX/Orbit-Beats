@@ -13,13 +13,11 @@ export const MOST_RECENT = 8;
 
 // The moods, each a few genres; every genre of the app is in exactly one.
 export const MOODS = [
-  { id: 'chill', name: ['放鬆', 'Chill'], styles: ['lofi', 'ambient', 'ballad', 'cinematic', 'half'] },
-  { id: 'hype', name: ['熱血', 'Hype'], styles: ['trap', 'drill', 'phonk', 'dnb', 'jungle', 'dubstep', 'hardstyle', 'metal', 'punk', 'footwork', 'jersey'] },
-  { id: 'groove', name: ['律動', 'Groove'], styles: ['four', 'house', 'techno', 'trance', 'garage', 'broken', 'disco', 'funk'] },
-  { id: 'classic', name: ['經典', 'Classic'], styles: ['hiphop', 'boombap', 'rock', 'country'] },
-  { id: 'pop', name: ['流行', 'Pop'], styles: ['kpop', 'citypop', 'synthwave', 'chiptune', 'chinese'] },
-  { id: 'jazz', name: ['爵士', 'Jazz & soul'], styles: ['jazz', 'bossa', 'neosoul', 'blues', 'gospel'] },
-  { id: 'world', name: ['世界', 'World'], styles: ['afro', 'amapiano', 'baile', 'dembow', 'reggae', 'samba', 'salsa', 'cumbia', 'kizomba', 'highlife', 'bhangra'] }
+  { id: 'pop', name: ['流行', 'Pop'], styles: ['kpop', 'citypop', 'chinese', 'synthwave', 'chiptune'] },
+  { id: 'hype', name: ['熱血', 'Hype'], styles: ['punk', 'dnb', 'trap'] },
+  { id: 'groove', name: ['律動', 'Groove'], styles: ['house', 'hiphop', 'dembow'] },
+  { id: 'chill', name: ['放鬆', 'Chill'], styles: ['lofi', 'ballad', 'ambient'] },
+  { id: 'jazz', name: ['爵士', 'Jazz'], styles: ['jazz', 'bossa'] }
 ];
 
 // The moods as sections of the genres offered (`styles`, in the app's order):

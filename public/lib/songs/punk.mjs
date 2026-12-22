@@ -91,7 +91,7 @@ export function write(R, ask) {
   if (ask.facts) return told(bpm, key, form, band, hook, loop);
 
   form.forEach((S, i) => {
-    const next = form[i + 1], c = chordsOver(S.kind === 'verse' ? verse : S.kind === 'pre' ? pre.chords ? pre : pre : loop, S.bars);
+    const next = form[i + 1], c = chordsOver(S.kind === 'verse' && !ask.jam ? verse : S.kind === 'pre' ? pre : loop, S.bars);
     if (S.kind === 'riff') {
       // The hook's tune on guitar: alone with one guitar at first, then with everyone.
       const alone = S.at === 0 && S.bars === 8 ? 4 : 0;

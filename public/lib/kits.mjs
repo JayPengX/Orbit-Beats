@@ -6,16 +6,17 @@
 // The Pass's payload: { v: 1, settings: { …, at }, kits: { <fp>: { bpm, roles: { <piece>: role }, at } }, taste, game (the rhythm game's records),
 // songs, lists } (songs and lists: 資料庫's songs made on the app's own band, as recipes, and 清單; lib/songsync.mjs).
 
-import { STYLES } from '../engine.mjs';
+import { STYLES, STYLE_ORDER } from '../engine.mjs';
 import { mixOf } from './mix.mjs';
 import { levelOk } from './easy.mjs';
+import { stationId } from './stations.mjs';
 import { songsMap, listsMap, mergeMap, trimSongs } from './songsync.mjs';
 
 // (mood, smart, studioBpm and mix were set on the page but never kept until 2026-10-18: they came back as they open.)
 // (level, 2026-10-18: 簡單 / 進階, lib/easy.mjs; radioMood: what 聽 plays, lib/radio.mjs.)
 export const SETTING_KEYS = ['count', 'minBars', 'maxBars', 'styles', 'humanize', 'seed', 'bits', 'silenceDb', 'minGap', 'mood', 'smart', 'studioBpm', 'mix', 'level', 'radioMood', 'length'];
 // The settings as the page opens them.
-export const DEFAULTS = { count: 8, minBars: 25, maxBars: 29, styles: [...STYLES], humanize: 100, seed: '', bits: 32, silenceDb: -90, minGap: 0.2, mood: 'all', smart: true, studioBpm: 120, mix: mixOf(null), level: 'simple', radioMood: 'all', length: 180 };
+export const DEFAULTS = { count: 8, minBars: 25, maxBars: 29, styles: [...STYLE_ORDER], humanize: 100, seed: '', bits: 32, silenceDb: -90, minGap: 0.2, mood: 'all', smart: true, studioBpm: 120, mix: mixOf(null), level: 'simple', radioMood: 'all', length: 180 };
 // Each kept setting as it can be used (another phone's, an old version's, a
 // typo): a wrong kind or out of range is left as it was.
 const CHECK = {
@@ -32,15 +33,15 @@ const CHECK = {
   smart: v => typeof v === 'boolean',
   studioBpm: v => Number.isFinite(v) && v >= 60 && v <= 200,
   level: levelOk,
-  radioMood: v => typeof v === 'string' && /^(all|chill|hype|groove|classic|pop|jazz|world|style:[a-z]+)$/.test(v)
+  radioMood: v => typeof v === 'string' && v.length < 200 && stationId(v) === v
 };
 export function settingsOf(kept, base = DEFAULTS) {
   const out = { ...base, styles: [...base.styles], mix: mixOf(base.mix) };
   for (const [k, v] of Object.entries(kept && typeof kept === 'object' ? kept : {})) {
     if (k === 'styles') {
-      const ok = Array.isArray(v) ? STYLES.filter(x => v.includes(x)) : [];
-      // (Every one of the first twenty kept: every groove there is now, the newer ones too.)
-      if (ok.length) out.styles = STYLES.slice(0, 20).every(x => ok.includes(x)) ? [...STYLES] : ok;
+      const ok = Array.isArray(v) ? STYLE_ORDER.filter(x => v.includes(x)) : [];
+      // (Every one of the first twenty there were kept: every genre there is now.)
+      if (ok.length) out.styles = STYLES.slice(0, 20).every(x => v.includes(x)) ? [...STYLE_ORDER] : ok;
     } else if (k === 'mix') out.mix = mixOf(v);
     else if (CHECK[k]?.(v)) out[k] = v;
   }

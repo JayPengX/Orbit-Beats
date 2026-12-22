@@ -738,10 +738,10 @@ html[data-look='native'] .cr-wide .cr-sets > .q-chip > span {
   }
 }
 
-/* 正在播放: no blur of the cover behind it (another app's look); the page's own dark, the
+/* 正在播放: no blur of the cover behind it (another app's look); the page's own dark, flat, the
    bar and ▶ on the app's colour (what's playing now, the one action). */
 html[data-look='native'] .np {
-  background: linear-gradient(180deg, #19191c, #0b0b0d);
+  background: #131316;
 }
 html[data-look='native'] .np > .np-bg,
 html[data-look='native'] .np > .np-shade {
@@ -786,7 +786,7 @@ html[data-look='native'] .bt-cover { box-shadow: 0 6px 16px -8px rgb(0 0 0 / 48%
 
 /* Flat (Jay 12-17): the player and today's first song on plain surfaces, no glow or wash; the play
    key a solid flat key, as every primary key. */
-html[data-look='native'] .np { isolation: isolate; background-image: none; }
+html[data-look='native'] .np { isolation: isolate; }
 html[data-look='native'] .np-cover { border-radius: 7%; box-shadow: none; }
 html[data-look='native'] .np-title { letter-spacing: -.02em; text-wrap: balance; }
 html[data-look='native'] :is(.np-play, .bt-play) { box-shadow: none; } /* (Flat: no slab under a key, Jay 12-17 "I don't like this kind of fat button".) */

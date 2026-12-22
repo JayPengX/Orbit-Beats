@@ -15,8 +15,8 @@ const inHand = new Map();
 export const useTapes = list => { for (const [id, x] of Object.entries(list || {})) if (x) inHand.set(id, x); return inHand.size; };
 export const dropTapes = ids => { for (const id of ids || [...inHand.keys()]) inHand.delete(id); return inHand.size; };
 
-// Where a recording is: this folder's own, or a drum machine or hand drum the app had already.
-export const tapeUrl = (base, id) => `${base}samples/${id.includes('-') ? 'v3' : 'drums'}/${id}.m4a`;
+// Where a recording is under samples/: this folder's own, or a drum machine or hand drum the app had already.
+export const tapePath = id => `${id.includes('-') ? 'v3' : 'drums'}/${id}.m4a`;
 // (A kit's drums are recorded in stereo, everything else on one side.)
 export const isStereo = id => id.includes('-') && Boolean(HITS[id.split('/')[0]]);
 

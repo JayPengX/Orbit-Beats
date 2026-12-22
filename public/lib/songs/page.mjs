@@ -70,9 +70,9 @@ export function minorOf(loop) {
   const on = root => loop.chords.reduce((a, c, i) => a + (c.bass === root ? c.bars + (i === 0 ? 1.5 : 0) + (i === loop.chords.length - 1 ? 0.5 : 0) : 0), 0);
   return on(9) >= on(0);
 }
-// A hook and a loop it sits on: the seed's own, or the ones asked for.
+// A hook and a loop it sits on: the seed's own, or the ones asked for (`tune`: another genre's hook, in a remix).
 export function pair(B, ask, pick) {
-  const own = pick(B.hooks), hook = B.hooks.find(h => h.id === ask.hook) || own, on = B.loops.filter(l => fits(hook, l)), first = pick(on), loop = on.find(l => l.id === ask.loop) || first;
+  const own = pick(B.hooks), asked = ask.tune || B.hooks.find(h => h.id === ask.hook), hook = asked && B.loops.some(l => fits(asked, l)) ? asked : own, on = B.loops.filter(l => fits(hook, l)), first = pick(on), loop = on.find(l => l.id === ask.loop) || first;
   return { hook, loop, lead: fits(hook, loop) };
 }
 // Another tune for the same loop, one of those that sit on it: a verse's own. [tune, its notes], or null.

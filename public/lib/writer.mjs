@@ -24,7 +24,8 @@ import * as chinese from './songs/chinese.mjs';
 
 export const SONGS = { kpop, punk, dnb, dembow, house, hiphop, trap, lofi, citypop, synthwave, chiptune, jazz, bossa, ballad, ambient, chinese };
 
-// (`bpm`, `shift`, `seconds`, `band`, `hook`, `loop`, `verse`: asked for, in place of the song's own: a remix, or a check.)
+// (`bpm`, `shift`, `seconds`, `band`, `hook`, `loop`, `verse`: asked for, in place of the song's own: a remix, or a check.
+// `jam`: its verse on its hook's chords, for the pads of 即興.)
 export function writeSong({ seed, style, ...ask }) {
   const score = write(seed, style, ask);
   score.style = style; score.seed = seed;
@@ -35,7 +36,9 @@ export function writeSong({ seed, style, ...ask }) {
 export const factsOf = ({ seed, style, ...ask }) => ({ style, seed, ...write(seed, style, { ...ask, facts: true }) });
 function write(seed, style, ask) {
   if (!SONGS[style]) throw new Error(`no songs written for ${style}`);
-  return SONGS[style].write(makeRng(seed ^ 0x2f6e2b1), ask);
+  // (`hook` as 'kpop/breeze': another genre's, a remix keeps the song's tune. Nearly all of them sit on every genre's chords.)
+  const [from, id] = String(ask.hook || '').split('/'), tune = id && SONGS[from]?.BOOK.hooks.find(h => h.id === id);
+  return SONGS[style].write(makeRng(seed ^ 0x2f6e2b1), tune ? { ...ask, tune } : ask);
 }
 // How slow and how fast a genre's songs go: [lo, hi] BPM.
 const paces = new Map();

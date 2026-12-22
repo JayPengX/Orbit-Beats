@@ -9,14 +9,14 @@
 // offline; the Orbit Pass keeps the settings, each kit's tempo and roles
 // and the styles you keep (your taste); the sound never leaves the phone.
 import './testing.mjs';
-import { banksFor } from './lib/sampleload.mjs';
+import { recordings } from './lib/sampleload.mjs';
 import { orbitSession, storedAccount, topActions, installGate, watchUpdates, keepOffline, tabBar, ask } from '#kit/orbit.mjs';
 import * as kit from '#kit/orbit.mjs';
 import { passSync } from '#kit/pass-sync.mjs';
 import { h, sheet, menu, toast, toggle, empty } from './lib/ui.mjs';
 import * as ui from './lib/ui.mjs';
 import { sectionTimes, sectionIndex, labelFits } from './lib/sections.mjs';
-import { STYLES, SECTIONS, ROLES, NOTE_NAMES, keyOf, pieceChroma, parseWav, analyzeRecording, guessRole, batch, encodeWav, zipParts, demoRecording } from './engine.mjs';
+import { SECTIONS, ROLES, NOTE_NAMES, keyOf, pieceChroma, parseWav, analyzeRecording, guessRole, batch, encodeWav, zipParts, demoRecording } from './engine.mjs';
 import { atRate, splitAll, baseName, planAll, unplanned, beatTempo, cutWay } from './lib/sources.mjs';
 import { fingerprint, decode, encode, merge, mergeGame, keptSettings, settingsOf, DEFAULTS, kitEntry, saveLast, loadLast, liked, saveSong, listSongs, deleteSong, getSong, swapSong, dropTemps, tempId, renameSong, forgetLast, saveNamed, deleteNamed, listNamed, renameNamed } from './lib/kits.mjs';
 import { songsPlan, songEntry, syncable, soundless, listsChanged, listsPlan } from './lib/songsync.mjs';
@@ -35,7 +35,7 @@ import { mountJam, readSet, setCover } from './lib/jamview.mjs';
 import { specOf, setOf } from './lib/jamset.mjs';
 import { W, en, lang } from './lib/lang.mjs';
 import { shows, levelCss, makeSettings, makeWith, easyMood, EASY_MOODS } from './lib/easy.mjs';
-import { MOODS, radioPick, askedPlan, RADIO_V } from './lib/radio.mjs';
+import { MOODS, newSeed, radioPick, seedFrom, versionOf } from './lib/radio.mjs';
 import { tasteFrom, grooveItem, LISTEN_DONE, LISTEN_SKIP, LISTENED_OLD, oldListening } from './lib/listen.mjs';
 import { mountRadio } from './lib/radioview.mjs';
 import { mountGame } from './lib/gameview.mjs';
@@ -47,10 +47,10 @@ import { icon, inner } from './lib/icons.mjs';
 import { createPlayer, coverOfTrack } from './lib/player.mjs';
 import { mountPlayerView, subOf, onLong, speedText } from './lib/playerview.mjs';
 import { mountHome, songRowOf, songListOf, stationCover, isWide, songTileOf, songGridOf, wayTilesOf } from './lib/homeview.mjs';
-import { remix, surprise, remixId, remixTitle, kindOfRecipe, baseOf, radioBase, bandBase, remixNow, retime, clipSpan, partOf } from './lib/remix.mjs';
+import { remix, surprise, remixId, remixTitle, kindOfRecipe, baseOf, radioBase, bandBase, retime, clipParts, clipSpan, partOf } from './lib/remix.mjs';
 import { remixSheet, clipSheet, PART_NAMES } from './lib/remixview.mjs';
 import * as Q from './lib/queue.mjs';
-import { LENGTH_MIN, LENGTH_MAX, LENGTH_STEP, LENGTH_PRESETS, clampLength, clock, kitLength } from './lib/length.mjs';
+import { LENGTH_MIN, LENGTH_MAX, LENGTH_STEP, LENGTH_PRESETS, askedPlan, clampLength, clock, kitLength } from './lib/length.mjs';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -130,8 +130,8 @@ let busy = false;
 let signedIn;
 const inside = new Promise(r => (signedIn = r));
 if (storedAccount()) signedIn(); // (signed in on this phone: no wait)
-const prep = (...a) => inside.then(() => banksFor(...a));
-const make = maker(new URL('./lib/maker.worker.mjs', import.meta.url), { prep });
+const read = (files, how) => inside.then(() => recordings(files, how));
+const make = maker(new URL('./lib/maker.worker.mjs', import.meta.url), { read });
 let kitSent = ''; // the kit the maker has: its print, tempo and roles
 
 // ---- What's kept: this phone's copy of the Pass's payload, and the Pass's ----
@@ -271,8 +271,8 @@ let game = null;
   const cover = h('img', { alt: '', class: 'cr-cover', draggable: 'false' });
   const style = h('span', { class: 'cr-title' });
   const about = h('small', { class: 'cr-sub' });
-  // 即興's sets: six grooves, each a band of its own (the same set every time).
-  const JAM_SETS = ['hiphop', 'house', 'citypop', 'jazz', 'kpop', 'afro', 'trap'].filter(x => STYLES.includes(x)).slice(0, 6).map((style, i) => setOf({ seed: 11 + i * 97, style }));
+  // 即興's sets: six genres, each a song of its own taken apart (the same set every time).
+  const JAM_SETS = ['kpop', 'hiphop', 'house', 'dnb', 'citypop', 'jazz'].map((style, i) => setOf({ seed: seedFrom(11 + i * 97), style }));
   const openJam = set => {
     showTab('jam');
     if (set) jam?.useSet?.(set);
@@ -512,7 +512,7 @@ $('styles').addEventListener('click', e => {
   if (!b) return;
   const s = b.dataset.style;
   const on = settings.styles.includes(s);
-  settings.styles = on ? settings.styles.filter(x => x !== s) : STYLES.filter(x => x === s || settings.styles.includes(x));
+  settings.styles = on ? settings.styles.filter(x => x !== s) : STYLE_ORDER.filter(x => x === s || settings.styles.includes(x));
   settings.mood = moodOf();
   save();
   showSettings();
@@ -1443,7 +1443,7 @@ async function bandBatch(count) {
   try {
     for (let k = 0; k < count; k++) {
       const spec = radioPick(cfg().mood, recent);
-      recent.push(spec.style);
+      recent.push(spec);
       const song = await bandSong({ ...spec, seconds: settings.length });
       songs.push(song);
       rows.fill(k, songRow(song));
@@ -1534,7 +1534,7 @@ function songSheet(x, anchor, { np = false, list = null, after = () => {} } = {}
       { label: W('分享', 'Share'), icon: 'share', onClick: async () => (await sound().then(s => s && shareSong(s))) }
     ],
     [
-      ...(Number.isFinite(seed) && style ? [{ label: W('玩節奏遊戲', 'Play the rhythm game'), icon: 'grid', onClick: () => game?.open({ seed, mood: t.mood || radio?.mood || 'all', style, title: t.title }) }] : []),
+      ...(Number.isFinite(seed) && style ? [{ label: W('玩節奏遊戲', 'Play the rhythm game'), icon: 'grid', onClick: () => game?.open({ seed, mood: t.mood || radio?.mood || 'all', style, title: t.title, bpm: t.bpm, key: t.key }) }] : []),
       { label: W('重新混音', 'Remix'), icon: 'shuffle', onClick: () => remixOf(x) },
       { label: W('取出片段', 'Take a clip'), icon: 'cut', onClick: () => clipOf(x) },
       ...(can
@@ -1570,14 +1570,13 @@ function remixBase(x) {
   const kind = r ? kindOfRecipe(r) : 'kit';
   if (kind === 'radio' || kind === 'band' || (heard && r?.print === print)) return { base: baseOf(r, song.info), kind, note: '' };
   // (Its pieces aren't loaded: the same groove and length, on the app's own band.)
-  return { base: bandBase(r || {}, song.info, Math.floor(Math.random() * 1e9)), kind: 'radio', note: W('沒有原本的片段，改用內建樂團', "The original pieces aren't here: using the built-in band") };
+  return { base: bandBase(r || {}, song.info, newSeed()), kind: 'radio', note: W('沒有原本的片段，改用內建樂團', "The original pieces aren't here: using the built-in band") };
 }
 function remixOf(x) {
   const r = remixBase(x);
   if (!r) return toast(W('找不到這首歌', "Can't find that song"), { tone: 'bad' });
   remixSheet({
-    kind: r.kind,
-    now: remixNow(r.base),
+    base: r.base,
     note: r.note,
     pick: c => makeRemix(r.base, c, x.kind ? x.title : x.name, x.id)
   });
@@ -1628,7 +1627,7 @@ async function clipOf(x) {
   if (!song?.info?.plan?.length) return toast(W('找不到這首歌', "Can't find that song"), { tone: 'bad' });
   const r = song.recipe;
   const kind = r ? kindOfRecipe(r) : 'kit';
-  const remake = ((kind === 'radio' || kind === 'band') && r?.radio?.v >= RADIO_V) || Boolean(heard && r?.print === print && kind !== 'radio' && kind !== 'band');
+  const remake = (kind === 'radio' && r.radio.v === versionOf(r.radio.seed)) || Boolean(heard && r?.print === print && kind !== 'radio' && kind !== 'band');
   let decoded = null;
   if (remake) {
     if (kind === 'kit' || kind === 'jam') await kitToMaker();
@@ -1644,7 +1643,7 @@ async function clipOf(x) {
   const made = [];
   clipSheet({
     plan: info.plan,
-    parts: remake,
+    parts: remake ? clipParts(r) : null,
     stop: () => P.state()?.playing && P.toggle(),
     closed: () => made.forEach(u => URL.revokeObjectURL(u)),
     render: async (k, part) => {
@@ -1676,7 +1675,7 @@ function addAudioClip({ title, section, part, audio, bpm: clipBpm }) {
   const f = bpm / clipBpm;
   if (had && f > 0.5 && f < 2 && Math.abs(f - 1) > 0.01) ({ L, R } = retime({ L, R, sr: csr }, f));
   const label = [title, section, part === 'all' ? '' : name(PART_NAMES, part)].filter(Boolean).join(' · ');
-  const role = { all: 'riff', melody: 'riff', drums: 'beat', bass: 'bass' }[part] || 'riff';
+  const role = { drums: 'beat', bass: 'bass', lead: 'phrase' }[part] || 'riff';
   return insertMade([{ src: { name: `♪ ${label}`, sr: csr, L, R, whole: true }, role }], had ? bpm : Math.round(clipBpm), had);
 }
 function pickGroove(song) {
@@ -1688,7 +1687,7 @@ function pickGroove(song) {
       h(
         'div',
         { class: 'chips three' },
-        STYLES.map(st =>
+        STYLE_ORDER.map(st =>
           h('button', {
             class: 'chip',
             type: 'button',
@@ -2661,9 +2660,9 @@ async function boot() {
   showSettings();
   radio = mountRadio(null, {
     // (The radio's own worker: a song tapped can drop what it's making ahead, never a batch being made in 做歌.)
-    make: maker(new URL('./lib/maker.worker.mjs', import.meta.url), { prep }),
+    make: maker(new URL('./lib/maker.worker.mjs', import.meta.url), { read }),
     // (And one for a song's opening alone, started now and idle till a tap: never a worker to start, nor one busy, then.)
-    quick: maker(new URL('./lib/maker.worker.mjs', import.meta.url), { prep }),
+    quick: maker(new URL('./lib/maker.worker.mjs', import.meta.url), { read }),
     quiet: () => quiet({ keep: 'radio' }),
     title: seed => songTitle(seed),
     keep: item => keepRadio(item),
@@ -2724,7 +2723,7 @@ async function boot() {
     sleep: anchor => radio.sleepMenu(anchor),
     sleeping: () => radio.sleeping(),
     // (A song of the radio's band, its own or kept: played as a level.)
-    game: t => (Number.isFinite(t?.seed) && t.style ? game?.open({ seed: t.seed, mood: t.mood || 'all', style: t.style, title: t.title }) : null),
+    game: t => (Number.isFinite(t?.seed) && t.style ? game?.open({ seed: t.seed, mood: t.mood || 'all', style: t.style, title: t.title, bpm: t.bpm, key: t.key }) : null),
     // (Every song's ⋯ is the one sheet, songSheet.)
     menu: (t, anchor, o) => songSheet(t, anchor, o)
   };
@@ -2804,7 +2803,7 @@ async function boot() {
     quiet: () => quiet({ keep: 'jam' }),
     styles: () => cfg().styles,
     // (The built-in set made in a worker of its own: not queued behind 聽's songs.)
-    band: set => (jamMake ||= maker(new URL('./lib/maker.worker.mjs', import.meta.url), { prep })).jamBand(set),
+    band: set => (jamMake ||= maker(new URL('./lib/maker.worker.mjs', import.meta.url), { read })).jamBand(set),
     simple,
     take: (hits, beats, band) => jamSong(hits, beats, band),
     takes: () =>

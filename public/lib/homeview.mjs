@@ -10,8 +10,7 @@ import * as kit from '#kit/orbit.mjs';
 import { icon } from './icons.mjs';
 import { genreSheet } from './genres.mjs';
 import { W, en } from './lang.mjs';
-import { MOODS, stationStyles, radioSpec, radioPlan } from './radio.mjs';
-import { makeRng } from '../engine.mjs';
+import { MOODS, stationStyles, songOf } from './radio.mjs';
 import { sectionTimes, sectionIndex } from './sections.mjs';
 import { SECTION_NAMES, name } from './names.mjs';
 import { stationFilter, stationName, homeRows, dailyPicks, dayKey, nowStation } from './stations.mjs';
@@ -47,19 +46,8 @@ export function tapTrack(api, t) {
   if (!(s.playing || s.busy)) return api.P.toggle();
   return api.openNow ? api.openNow() : null;
 }
-// A song's parts: a kept song's own plan; a radio song's worked out from its seed, as the radio makes it.
-const plans = new Map();
-function planOf(t, songs) {
-  if (!t) return null;
-  if (t.kind === 'song') return songs().find(s => s.id === t.id)?.info?.plan || null;
-  if (!Number.isFinite(t.seed)) return null;
-  const k = `${t.seed}:${t.mood}:${t.style}`;
-  if (!plans.has(k)) {
-    const sp = radioSpec(t.seed, t.mood || 'all', t.style);
-    plans.set(k, { plan: radioPlan(makeRng(t.seed ^ 0x1b873593), sp.bpm, sp.seconds), bpm: sp.bpm });
-  }
-  return plans.get(k).plan;
-}
+// A song's parts: a kept song's own; a radio song's from its seed (one from before 2026-12: once it's made).
+const planOf = (t, songs) => (t?.kind === 'song' ? songs().find(s => s.id === t.id)?.info?.plan : t?.plan || songOf(t)?.plan) || null;
 
 const PICKS_KEY = 'orbit-beats-picks';
 const SHOW = 3;
@@ -190,22 +178,21 @@ export function mountHome(panel, api) {
     play.innerHTML = icon(playing ? 'pause' : 'play');
     play.setAttribute('aria-label', playing ? W('暫停', 'Pause') : W('播放', 'Play'));
     next.hidden = !live;
-    const key = `${t.id}|${live}`;
+    const plan = planOf(t, api.songs);
+    const key = `${t.id}|${live}|${Boolean(plan)}`;
     if (key !== cardKey) {
       cardKey = key;
       if (cover.getAttribute('src') !== c) cover.src = c;
       title.textContent = t.title;
       sub.textContent = [subOf(t), live ? '' : clock(t.seconds || 0)].filter(Boolean).join(' · ');
-      drawParts(t);
+      drawParts(t, plan);
       card.classList.toggle('idle', !live);
       kit.fitNames(card);
     }
     paintTime();
   }
-  function drawParts(t) {
-    const plan = planOf(t, api.songs);
-    const bpm = t.bpm || plans.get(`${t.seed}:${t.mood}:${t.style}`)?.bpm || 100;
-    times = plan ? sectionTimes(plan, bpm) : [];
+  function drawParts(t, plan) {
+    times = plan ? sectionTimes(plan, t.bpm || 100) : [];
     const bars = times.reduce((a, s) => a + s.bars, 0);
     const px = Math.max(160, (card.clientWidth || Math.min(innerWidth, 440) - 32) - 32);
     parts.setAttribute('aria-label', times.map(s => name(SECTION_NAMES, s.type)).join(', '));

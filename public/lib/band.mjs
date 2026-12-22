@@ -419,9 +419,9 @@ function sharp(L, R, sr) {
 }
 
 // The whole song, finished. -> { sr, L, R }, and `stems` when asked for: { drums, bass, music, lead } as they are in it
-// (`from`, `until`: that stretch of beats exactly, the same sound as there in the song: two bars before it are made and let go.)
-export function playScore(score, sr = 32000, { from = 0, until = Infinity, stems = false, ...opts } = {}) {
-  const set = opts.set ?? levelsOf(score), base = Math.max(0, from - 8), apart = stems ? {} : null, at = t => Math.round(((t * 60) / score.bpm) * sr);
+// (`from`, `until`: that stretch of beats exactly, the same sound as there in the song: `before` beats of what leads to it are made and let go.)
+export function playScore(score, sr = 32000, { from = 0, until = Infinity, before = 8, stems = false, ...opts } = {}) {
+  const set = opts.set ?? levelsOf(score), base = Math.max(0, from - before), apart = stems ? {} : null, at = t => Math.round(((t * 60) / score.bpm) * sr);
   const { L, R } = mixScore(base ? later(score, base) : score, sr, { ...opts, set, until: until - base, apart });
   finish({ L, R }, sr, score.master || {}, { set, tell: opts.tell, apart: Object.values(apart || {}) });
   const end = until < score.beats ? at(until - base) : endOf(L, R, sr, Object.values(apart || {})), start = at(from - base), part = t => ({ sr, L: t.L.slice(start, end), R: t.R.slice(start, end) });
