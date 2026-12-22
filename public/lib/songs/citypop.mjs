@@ -1,7 +1,7 @@
 // City Pop: a drummer and a bass guitar that dance, bright major sevenths, a clean guitar's chops, a tune for driving at night.
 
 import { chain, tune, chordsOver } from './book.mjs';
-import { page, pair, second, bandOf, bound, laid, hands, clear } from './page.mjs';
+import { page, pair, second, bandsOf, bound, laid, hands, clear, told } from './page.mjs';
 import * as V from '../tones.mjs';
 import { FX, hp, lp, pk, hi, lo, rec, made, air, rhodes, sung, picked, bassGuitar, chops, drummer, mix, grand, vibes, nylon, flute, strings, silk, cp80, fm } from './rack.mjs';
 import { GROOVES, FILLS } from '../grooves.mjs';
@@ -70,9 +70,10 @@ const FORMS = [
   [['tease', 8], ['verse', 8], ['pre', 4], ['hook', 8], ['hook', 8, { more: true }], ['verse', 8, { more: true }], ['pre', 4], ['hook', 8, { more: true }], ['break', 8], ['pre', 4], ['hook', 8, { more: true }], ['hook', 8, { more: true, last: true }], ['outro', 8]]
 ];
 export function write(R, ask) {
-  const pick = R.choice, B = BOOK, { hook, loop, lead } = pair(B, ask, pick), band = bandOf(BANDS, ask, pick), pace = R.int(...band.bpm), bpm = ask.bpm ?? pace, pre = pick(B.pres), mid = pick(B.breaks), talk = second(B.verses, loop, ask.verse, pick), beats = [GROOVES[pick(band.verse)], GROOVES[pick(band.hook)]];
+  const pick = R.choice, B = BOOK, { hook, loop, lead } = pair(B, ask, pick), { own, band } = bandsOf(BANDS, ask, pick), pace = R.int(...own.bpm), bpm = ask.bpm ?? pace, pre = pick(B.pres), mid = pick(B.breaks), talk = second(B.verses, loop, ask.verse, pick), beats = [GROOVES[pick(band.verse)], GROOVES[pick(band.hook)]];
   const form = laid(pick(FORMS), bpm, ask), bars = form.at(-1).at + form.at(-1).bars, top = Math.max(...lead.map(q => q.m)), key = R.int(75 - top, 81 - top) + (ask.shift || 0);
   const P = page(R, { bpm }), H = hands(P, { R, LO: 36 - key }), comps = [pick(B.comps), pick(B.comps)], riff = pick(B.riffs), strum = pick(B.strum), low = [pick(B.basses), pick(B.basses)], fill = S => H.bar(S.at + S.bars - 1, pick(FILLS.pop), { v: 0.9 });
+  if (ask.facts) return told(bpm, key, form, band, hook, loop);
 
   form.forEach((S, i) => {
     const next = form[i + 1], end = (S.at + S.bars) * 16, c = chordsOver(loop, S.bars);

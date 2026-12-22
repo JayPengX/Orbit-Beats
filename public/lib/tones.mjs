@@ -288,6 +288,7 @@ export function surf(secs, sr, { hz = 620, seed = 23, floor = 0.22, waves = 2 } 
 }
 // Any sound backwards, ending on the beat (a crash sucked in before a downbeat).
 export function backwards({ L, R }, secs, sr) {
-  const n = Math.min(L.length, Math.round(secs * sr)), take = x => { const y = x.slice(0, n).reverse(); for (let i = 0; i < n; i++) y[i] *= Math.min(1, (i / n) * 1.2) ** 1.5; const f = Math.round(0.006 * sr); for (let i = 0; i < f; i++) y[n - 1 - i] *= i / f; return y; };
+  const n = Math.round(secs * sr), m = Math.min(L.length, n), f = Math.round(0.006 * sr);
+  const take = x => { const y = new Float32Array(n); for (let i = 0; i < m; i++) y[n - 1 - i] = x[i]; for (let i = 0; i < n; i++) y[i] *= Math.min(1, (i / n) * 1.2) ** 1.5; for (let i = 0; i < f; i++) y[n - 1 - i] *= i / f; return y; };
   return { L: take(L), R: take(R) };
 }

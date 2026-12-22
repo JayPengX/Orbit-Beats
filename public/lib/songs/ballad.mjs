@@ -1,7 +1,7 @@
 // Ballad: a piano that thinks out loud, a tune with long breaths, then the strings, then the drums, each when the song can't do without it.
 
 import { chain, tune, chordsOver } from './book.mjs';
-import { page, pair, second, bandOf, bound, deep, formOf, laid, hands, clear } from './page.mjs';
+import { page, pair, second, bandsOf, bound, deep, formOf, laid, hands, clear, told } from './page.mjs';
 import { FX, hp, lp, pk, hi, lo, rec, air, rhodes, sung, picked, bassGuitar, drummer, mix, grand, vibes, nylon, felt, flute, strings, silk, cp80 } from './rack.mjs';
 import { GROOVES, FILLS } from '../grooves.mjs';
 
@@ -71,9 +71,10 @@ const FORMS = [
   [['intro', 4], ['verse', 8], ['pre', 4], ['hook', 8], ['verse', 8, { more: true }], ['hook', 8, { more: true }], ['break', 8], ['pre', 4, { more: true }], ['hook', 8, { more: true, last: true }], ['outro', 4]]
 ];
 export function write(R, ask) {
-  const pick = R.choice, B = BOOK, { hook, loop, lead } = pair(B, ask, pick), band = bandOf(BANDS, ask, pick), pace = R.int(...band.bpm), bpm = ask.bpm ?? pace, pre = pick(B.pres), mid = pick(B.breaks), talk = second(B.verses, loop, ask.verse, pick), beats = [GROOVES[pick(band.verse)], GROOVES[pick(band.hook)]];
+  const pick = R.choice, B = BOOK, { hook, loop, lead } = pair(B, ask, pick), { own, band } = bandsOf(BANDS, ask, pick), pace = R.int(...own.bpm), bpm = ask.bpm ?? pace, pre = pick(B.pres), mid = pick(B.breaks), talk = second(B.verses, loop, ask.verse, pick), beats = [GROOVES[pick(band.verse)], GROOVES[pick(band.hook)]];
   const form = laid(formOf(FORMS, pace, pick), bpm, ask), bars = form.at(-1).at + form.at(-1).bars, top = Math.max(...lead.map(q => q.m)), key = R.int(74 - top, 80 - top) + (ask.shift || 0);
   const P = page(R, { bpm }), H = hands(P, { R, LO: 36 - key }), arps = [pick(B.arps), pick(B.arps)], comp = pick(B.comps), low = [pick(B.basses.slice(0, 2)), pick(B.basses.slice(1))];
+  if (ask.facts) return told(bpm, key, form, band, hook, loop);
 
   form.forEach((S, i) => {
     const next = form[i + 1], end = (S.at + S.bars) * 16, c = chordsOver(loop, S.bars), into = () => H.bar(S.at + S.bars - 1, pick(FILLS.soft), { v: 0.9 });

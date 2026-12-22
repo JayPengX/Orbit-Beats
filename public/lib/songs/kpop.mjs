@@ -1,7 +1,7 @@
 // K-pop: bright, syncopated in sixteenths, a hook of a few notes with air round it.
 
 import { C, loop, tune, chordsOver, under, strays } from './book.mjs';
-import { page, pair, bandOf, bound, laid, marks, hits, HARD, deep, stepUnder, below, clear } from './page.mjs';
+import { page, pair, bandOf, bound, laid, marks, hits, HARD, LEAD, deep, stepUnder, below, clear, told } from './page.mjs';
 import * as V from '../tones.mjs';
 import { FX, bassGuitar, hp, pk, hi, lo, rec, made, saws, pluck, air, rhodes, sub, body, sung, picked, chops } from './rack.mjs';
 
@@ -129,6 +129,7 @@ export function write(R, ask) {
   const fill = (S, n = 1) => { const b = (S.at + S.bars - n) * 16; [['....X.......X.xX', '..............x.'], ['....X...x.x.xxXX', ''], ['....X.....x.X.x.', '......x.......x.'], ['....X..x..x.X.XX', '']][Math.floor(R.random() * 4)].forEach((line, i) => marks(line || '................', 1, hits((s, c) => P.hit(i ? 'hats' : 'snare', b + s, i ? 'o' : 's', HARD[c] * 0.9)))); };
   const cut = (id, from, to) => { const l = P.parts.get(id); if (l) for (let i = l.length - 1; i >= 0; i--) { if (l[i].t >= from / 4 - 0.01 && l[i].t < to / 4 - 0.01) l.splice(i, 1); else if (l[i].d && l[i].t < from / 4 && l[i].t + l[i].d > from / 4) l[i].d = from / 4 - l[i].t; } };
   const into = S => { P.hit('fx', S.at * 16, 'crash', 0.8); };
+  if (ask.facts) return told(bpm, key, form, band, hook, loop);
 
   form.forEach((S, i) => {
     const next = form[i + 1], up = S.last ? lift : 0, start = P.parts, before = new Map([...start].map(([k, v]) => [k, v.length]));
@@ -138,7 +139,7 @@ export function write(R, ask) {
       pad(S, c, 0, S.bars, 0.55);
       if (S.kind === 'tease') tuneAt('soft', S.at, lead, 0.7), marks('..x...x...x...x.', 4, hits((s, m) => P.hit('hats', (S.at + 4) * 16 + s, 'h', HARD[m] * 0.8)));
       else if (S.bars > 4) tuneAt('soft', S.at + 4, lead.filter(q => q.s < 32 || (q.s >= 48 && q.s < 64)), 0.65);
-      P.hit('fx', (S.at + S.bars) * 16, 'suck', 0.8);
+      P.hit('fx', (S.at + S.bars) * 16 - LEAD.suck, 'suck', 0.8);
     } else if (S.kind === 'verse') {
       const c = chordsOver(S.half ? loop : verseLoop, S.bars), pat = S.half ? beat.half : S.more ? beat.verseMore : beat.verse;
       drums(S, pat, 0, S.bars - 1); drums(S, pat, S.bars - 1, 1, ['s']); fill(S);
@@ -158,7 +159,7 @@ export function write(R, ask) {
       // The build: hits twice as close every so often, louder, then a beat of nothing.
       const b0 = (S.at + S.bars - 4) * 16;
       for (let s = 0; s < 60; s += s < 32 ? 4 : s < 48 ? 2 : 1) P.hit('snare', b0 + s, 's', 0.35 + 0.5 * (s / 60)), s < 48 && s % 4 === 0 && P.hit('kick', b0 + s, 'k', 0.8);
-      P.hit('fx', (S.at + S.bars) * 16 - 64, 'rise', 0.9);
+      P.hit('fx', (S.at + S.bars) * 16 - LEAD.rise, 'rise', 0.9);
       const stop = (S.at + S.bars) * 16 - 4;
       for (const id of ['pad', 'riff', 'bass', 'soft', 'kick', 'shake']) cut(id, stop, stop + 4);
     } else if (S.kind === 'hook') {
@@ -187,7 +188,7 @@ export function write(R, ask) {
       for (let b = 0; b < S.bars; b += 4) tuneAt('soft', S.at + b, line, 0.8);
       for (const q of c) if (q.s >= 64) P.note('bass', S.at * 16 + q.s, q.n, deep(q.bass, LO), 0.65, { gap: 0.03 });
       marks('....x.......x...', S.bars - 4, hits((s, m) => P.hit('perc', (S.at + 4) * 16 + s, 'p', HARD[m])));
-      into(S); P.hit('fx', (S.at + S.bars) * 16 - 32, 'rise2', 0.7);
+      into(S); P.hit('fx', (S.at + S.bars) * 16 - LEAD.rise2, 'rise2', 0.7);
       if (next?.kind === 'hook' && !next.thin) for (const id of ['pad', 'soft2', 'bass', 'soft', 'perc']) cut(id, (S.at + S.bars) * 16 - 4, (S.at + S.bars) * 16);
     } else {
       const c = chordsOver(loop, S.bars);

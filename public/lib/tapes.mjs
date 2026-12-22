@@ -70,10 +70,11 @@ export function plays(score, each, { notes = NOTES, hits = HITS } = {}) {
     });
   }
 }
-// The recordings it needs up to beat `until`, those heard first first. -> [id]
-export function needsOf(score, until = Infinity) {
+// The recordings it needs from beat `from` to beat `until`, those heard first first. -> [id]
+// (A little to either side: what still rings from before it, and what its master hears coming.)
+export function needsOf(score, until = Infinity, from = 0) {
   const first = new Map();
-  plays(score, (id, t) => { if (t < until && !(first.get(id) <= t)) first.set(id, t); });
+  plays(score, (id, t) => { if (t >= from - 8 && t < until + 0.2 && !(first.get(id) <= t)) first.set(id, t); });
   return [...first].sort((a, b) => a[1] - b[1]).map(([id]) => id);
 }
 

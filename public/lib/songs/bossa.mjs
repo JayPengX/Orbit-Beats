@@ -1,7 +1,7 @@
 // Bossa nova: a nylon guitar with the whole band in its hand, a stick on the rim, and a tune that leans back.
 
 import { chain, tune, chordsOver } from './book.mjs';
-import { page, pair, second, bandOf, bound, formOf, laid, hands, clear } from './page.mjs';
+import { page, pair, second, bandsOf, bound, formOf, laid, hands, clear, told } from './page.mjs';
 import { FX, hp, lp, pk, hi, lo, rec, rhodes, picked, drummer, mix, grand, vibes, nylon, flute, upright, silk } from './rack.mjs';
 
 // ---- What it is made of ----
@@ -74,9 +74,10 @@ const FORMS = [
   [['tease', 8], ['verse', 8], ['hook', 8], ['hook', 8, { more: true }], ['verse', 8, { more: true }], ['break', 8], ['hook', 8, { more: true }], ['verse', 8, { more: true }], ['break', 8], ['hook', 8, { more: true }], ['hook', 8, { more: true, last: true }], ['outro', 8]]
 ];
 export function write(R, ask) {
-  const pick = R.choice, B = BOOK, { hook, loop, lead } = pair(B, ask, pick), band = bandOf(BANDS, ask, pick), pace = R.int(...band.bpm), bpm = ask.bpm ?? pace, mid = pick(B.breaks), talk = second(B.verses, loop, ask.verse, pick), beat = pick(B.beats);
+  const pick = R.choice, B = BOOK, { hook, loop, lead } = pair(B, ask, pick), { own, band } = bandsOf(BANDS, ask, pick), pace = R.int(...own.bpm), bpm = ask.bpm ?? pace, mid = pick(B.breaks), talk = second(B.verses, loop, ask.verse, pick), beat = pick(B.beats);
   const form = laid(formOf(FORMS, pace, pick), bpm, ask), bars = form.at(-1).at + form.at(-1).bars, top = Math.max(...lead.map(q => q.m)), key = R.int(74 - top, 80 - top) + (ask.shift || 0);
   const P = page(R, { bpm }), H = hands(P, { R, LO: 35 - key }), hand = [pick(B.hand), pick(B.hand)], comp = pick(B.comps), low = [pick(B.basses), pick(B.basses)];
+  if (ask.facts) return told(bpm, key, form, band, hook, loop);
 
   form.forEach((S, i) => {
     const next = form[i + 1], c = chordsOver(loop, S.bars), play = (more = {}) => { H.beat(S, beat, { n: S.bars - 1, ...more }); H.beat(S, beat, { from: S.bars - 1, skip: 'xk' }); H.fill(S, B.fills, { v: 0.85 }); };

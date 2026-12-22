@@ -1,7 +1,7 @@
 // House: a kick on every beat, chords off it, a short tune that comes round again.
 
 import { chain, tune, chordsOver } from './book.mjs';
-import { page, pair, bandOf, bound, laid, hands, clear } from './page.mjs';
+import { page, pair, bandOf, bound, laid, hands, clear, told } from './page.mjs';
 import * as V from '../tones.mjs';
 import { FX, hp, lp, pk, hi, lo, rec, made, saws, pluck, air, rhodes, sub, body, sung, picked, chops, bassGuitar, machine, organ, grand, vibes, silk } from './rack.mjs';
 
@@ -81,6 +81,7 @@ export function write(R, ask) {
   const P = page(R, { bpm, swing: beat.swing }), H = hands(P, { R, LO: 28 - key }), comp = [pick(B.comps), pick(B.comps)], riffs = [pick(B.riffs), pick(B.riffs)], low = [pick(B.bass), pick(B.bass)];
   // (The filter over the band: shut at the start, open by the first groove, shut again as it leaves.)
   P.sweep('music', [0, 900], [form[0].bars - 1, 5200], [form[0].bars, 15000]);
+  if (ask.facts) return told(bpm, key, form, band, hook, loop);
 
   form.forEach((S, i) => {
     const next = form[i + 1], end = (S.at + S.bars) * 16, c = chordsOver(loop, S.bars);

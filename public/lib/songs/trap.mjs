@@ -1,7 +1,7 @@
 // Trap: half as fast as it is counted, a long low note under everything, hats that run, a cold little tune.
 
 import { chain, tune, chordsOver } from './book.mjs';
-import { page, pair, second, bandOf, bound, laid, hands, clear } from './page.mjs';
+import { page, pair, second, bandOf, bound, laid, hands, clear, told } from './page.mjs';
 import * as V from '../tones.mjs';
 import { FX, hp, pk, hi, lo, rec, made, pluck, air, rhodes, sung, picked, machine, mix, grand, nylon, felt, flute, zither, strings, silk, boom808 } from './rack.mjs';
 
@@ -80,7 +80,8 @@ const FORMS = [
 export function write(R, ask) {
   const pick = R.choice, B = BOOK, beat = pick(B.beats), pace = R.int(...beat.bpm), bpm = ask.bpm ?? pace, { hook, loop, lead } = pair(B, ask, pick), band = bandOf(BANDS, ask, pick), mid = pick(B.breaks), talk = second(B.verses, loop, ask.verse, pick);
   const form = laid(pick(FORMS), bpm, ask), bars = form.at(-1).at + form.at(-1).bars, top = Math.max(...lead.map(q => q.m)), key = R.int(74 - top, 80 - top) + (ask.shift || 0);
-  const P = page(R, { bpm }), H = hands(P, { R, LO: 33 - key }), riffs = [pick(B.riffs), pick(B.riffs)], comp = pick(B.comps);
+  const P = page(R, { bpm }), H = hands(P, { R, LO: 33 - key }), riffs = [pick(B.riffs), pick(B.riffs)], own = pick(B.comps), comp = band.slow && own.startsWith('..') ? B.comps[0] : own;   // (short chords on a sound that swells are hardly there)
+  if (ask.facts) return told(bpm, key, form, band, hook, loop);
 
   form.forEach((S, i) => {
     const next = form[i + 1], end = (S.at + S.bars) * 16, c = chordsOver(loop, S.bars);
@@ -151,7 +152,7 @@ export const BANDS = [
     }
   },
   {
-    id: 'keys', kit: 'cellar', ...MIX, parts: {
+    id: 'keys', kit: 'cellar', slow: true, ...MIX, parts: {
       ...DRUMS, bass: boom808({ p: { warm: 0.6, drop: [7, 0.02], decay: 1.3, rel: 0.09, over: 0.12 } }), chords: silk({ lv: -24, plate: -11 }), riff: grand({ rel: 0.2, eq: [hp(170), pk(380, -2.5, 0.8), pk(2200, 1.5, 0.9)], lv: -20.5, plate: -11, echo: -15, pan: -0.15 }),
       pad: air(1400, { lv: -26.5, plate: -8 }), talk: grand({ group: 'lead', lv: -20, plate: -11, echo: -13 }), soft: grand({ group: 'lead', lv: -18.5, plate: -10, echo: -12 }),
       lead: [sung({ lv: -20, plate: -11, echo: -11 }, { osc: [{ w: 'soft', uni: 3, det: 9, wide: 0.8 }, { w: 'sine', g: 0.7 }] }), grand({ group: 'lead', lv: -22, plate: -11, echo: -13 })], harm: strings({ group: 'lead', lv: -24, plate: -10 })

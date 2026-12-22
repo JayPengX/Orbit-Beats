@@ -1,7 +1,7 @@
 // Lo-fi: slow and swung, jazz chords on an old piano, a double bass, a few notes over them, all a little worn.
 
 import { chain, tune, chordsOver } from './book.mjs';
-import { page, pair, bandOf, bound, laid, hands, clear } from './page.mjs';
+import { page, pair, bandOf, bound, laid, hands, clear, told } from './page.mjs';
 import * as V from '../tones.mjs';
 import { FX, hp, lp, pk, hi, lo, rec, made, air, rhodes, sub, picked, drummer, mix, nylon, wurli, felt, vibes, upright, needle, dusty } from './rack.mjs';
 import { GROOVES, FILLS } from '../grooves.mjs';
@@ -59,6 +59,7 @@ export function write(R, ask) {
   const pick = R.choice, B = BOOK, pace = R.int(...B.bpm), bpm = ask.bpm ?? pace, { hook, loop, lead } = pair(B, ask, pick), band = bandOf(BANDS, ask, pick), mid = pick(B.breaks), groove = GROOVES[pick(band.beats)], swing = 0.2 + 0.06 * R.random();
   const form = laid(pick(FORMS), bpm, ask), bars = form.at(-1).at + form.at(-1).bars, top = Math.max(...lead.map(q => q.m)), key = R.int(73 - top, 79 - top) + (ask.shift || 0);
   const P = page(R, { bpm, swing }), H = hands(P, { R, LO: 36 - key }), comps = [pick(B.comps), pick(B.comps)], riff = pick(B.riffs), low = [pick(B.bass), pick(B.bass)], fill = S => H.bar(S.at + S.bars - 1, pick(FILLS.hiphop), { v: 0.8 });
+  if (ask.facts) return told(bpm, key, form, band, hook, loop);
 
   form.forEach((S, i) => {
     const next = form[i + 1], end = (S.at + S.bars) * 16, c = chordsOver(loop, S.bars);

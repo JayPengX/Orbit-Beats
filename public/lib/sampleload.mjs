@@ -1,192 +1,123 @@
-// The page's side of the recorded instruments (lib/samples.mjs): each
-// instrument's notes fetched (kept by sw.js, so offline after the first
-// time) and decoded once at 32 kHz, mono; then handed to each worker that
-// makes a song with it, once. A note that can't be fetched or read leaves
-// the instrument on its made voice.
-import { SAMPLED, sampleNotes, sampleUrl, specInsts, useBanks, DRUM_KITS, drumUrl, kitBanks } from './samples.mjs';
-import { radioSpec, REMIX_KEYS, bedFor } from './radio.mjs';
-import { specOf, setOf } from './jamset.mjs';
+// The page's side of the recordings: a file of public/samples/ fetched
+// (sw.js keeps it, so it's there offline after the first time) and decoded
+// at 32 kHz as 16-bit samples, for whoever plays it: the worker making a
+// song (it asks for what that song plays, lib/maker.mjs), and 樂器's own
+// instruments (loadBank). One that can't be fetched or read is null: a
+// sound the band makes itself plays instead.
+//
+//   recordings(files, { first, gone, each }) -> { path: { x } | { L, R } | null }
+//     files: [path, 1 for both sides], a path under samples/ ('v3/bass/36-3-1.m4a')
+//     first: someone is waiting to hear it (a song's opening): ahead of a song made ahead
+//     gone(): whoever asked no longer wants it: what hasn't started is left
+//     each(path, sound): as each comes
+
+import { SAMPLED, sampleNotes, sampleUrl, useBanks } from './samples.mjs';
 
 const RATE = 32000;
-const BASE = new URL('../', import.meta.url).href;
-const loading = new Map(); // inst -> Promise<bank | null>
-const MAX_SECONDS = 3.2;
+const HERE = new URL('../', import.meta.url).href, BASE = `${HERE}samples/`;
 
-// (One decoder for every note, not one made per note; and the notes decoded a few at a time, a pause
-// between each: a song's instruments are a hundred notes and more, and all at once they held the page's
-// thread for seconds, the home screen unable to scroll while a song was got ready behind it.)
-let ctx = null;
-const ready = [];
-let reading = 0;
-const READ_AT_ONCE = 2;
-const pause = () => new Promise(ok => setTimeout(ok, 0));
-// (And none while a finger is on the screen or the page is scrolling: the next note waits for a quiet moment.)
-let touched = 0;
-const QUIET_MS = 400;
+// ---- One thing at a time ----
+
+// (Fetched a few at once: a song's sixty files all together took the phone's whole link on a slow connection, the
+// app's own files and a tapped song waiting behind the songs made ahead (3G, 2026-11-05). And decoded two at once, a
+// breath between, and none while a finger is on the screen or the page is scrolling: they held the page's thread.)
+const FETCH_AT_ONCE = 6, READ_AT_ONCE = 2, QUIET_MS = 400, FETCH_LIMIT = 30000;
+const breath = () => new Promise(ok => setTimeout(ok, 0));
+let touched = -1e9;
 if (globalThis.document?.addEventListener) for (const type of ['touchstart', 'touchmove', 'scroll', 'wheel', 'pointerdown']) document.addEventListener(type, () => (touched = performance.now()), { capture: true, passive: true });
-const quiet = () => {
-  const left = touched + QUIET_MS - performance.now();
-  return left > 0 ? new Promise(ok => setTimeout(ok, left)).then(quiet) : Promise.resolve();
-};
-function turn() {
-  if (reading >= READ_AT_ONCE) return new Promise(ok => ready.push(ok)).then(quiet);
-  reading++;
-  return quiet();
+const quiet = async () => { for (let left; (left = touched + QUIET_MS - performance.now()) > 0; ) await new Promise(ok => setTimeout(ok, left)); };
+// A door that lets `most` through at once: a job someone is waiting on first, else in the order they came.
+function door(most) {
+  let on = 0;
+  const waiting = [];
+  return {
+    enter: job => (on < most ? (on++, Promise.resolve()) : new Promise(go => waiting.push({ job, go }))),
+    leave() { const i = Math.max(0, waiting.findIndex(w => w.job.first)), [next] = waiting.splice(i, 1); if (next) next.go(); else on--; }
+  };
 }
-function done() {
-  const next = ready.shift();
-  if (next) next();
-  else reading--;
+const fetching = door(FETCH_AT_ONCE), reading = door(READ_AT_ONCE);
+
+// (The 測試工具's 樂器聲音載入, testing.mjs: 2 s a file, or none.)
+async function fetchFile(path) {
+  const how = globalThis.ORBIT_TEST?.flags?.instruments;
+  if (how === 'fail') throw new Error('test: instruments fail');
+  if (how === 'slow') await new Promise(ok => setTimeout(ok, 2000));
+  const r = await fetch(BASE + path, { signal: AbortSignal.timeout?.(FETCH_LIMIT) });
+  if (!r.ok) throw new Error(String(r.status));
+  return r.arrayBuffer();
 }
-async function decode(buf) {
+// (One decoder for every file, not one made for each.)
+let ctx = null;
+function decoded(buf) {
   const C = globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext;
   if (!C) throw new Error('no decoder');
   ctx ||= new C(1, 1, RATE);
-  const a = await new Promise((ok, no) => {
-    const p = ctx.decodeAudioData(buf, ok, no);
-    p?.then?.(ok, no);
-  });
-  await pause();
-  const L = a.getChannelData(0);
-  // (Both sides averaged when it came in stereo; kept no longer than the notes need, and as 16-bit
-  // samples: half the memory of floats, on the page and in every worker it's handed to, which on a
-  // phone is what keeps the app from being closed in the background.)
-  const n = Math.min(L.length, Math.round(MAX_SECONDS * a.sampleRate));
-  const x = new Int16Array(n);
-  const R = a.numberOfChannels > 1 ? a.getChannelData(1) : L;
-  for (let i = 0; i < n; i++) x[i] = Math.max(-32768, Math.min(32767, Math.round(16384 * (L[i] + R[i]))));
-  return { x, sr: a.sampleRate };
+  return new Promise((ok, no) => ctx.decodeAudioData(buf, ok, no)?.then?.(ok, no));
 }
-// (Fetched a few at a time, in the order asked, an opening's notes first.
-// All at once, a song's hundred notes shared the phone's link with
-// everything else: on a slow connection the app's own files and a tab's
-// pictures waited a minute behind the songs made ahead (3G, 2026-11-05), and
-// a song tapped had its opening's notes in with all of them.)
-const FETCH_AT_ONCE = 6;
-let fetching = 0;
-const queued = []; // { url, go, first }: the openings' first, each in the order asked
-const firstEnd = () => {
-  let i = 0;
-  while (i < queued.length && queued[i].first) i++;
-  return i;
-};
-const slot = (url, first) => {
-  if (fetching < FETCH_AT_ONCE) return (fetching++, Promise.resolve());
-  return new Promise(go => {
-    const e = { url, go, first };
-    if (first) queued.splice(firstEnd(), 0, e);
-    else queued.push(e);
-  });
-};
-const free = () => {
-  const next = queued.shift();
-  if (next) next.go();
-  else fetching--;
-};
-// An instrument an opening wants, already asked for by a song made ahead: its notes still waiting go first.
-function hurry(urls) {
-  const want = new Set(urls);
-  const moved = queued.filter(e => !e.first && want.has(e.url));
-  if (!moved.length) return;
-  for (const e of moved) queued.splice(queued.indexOf(e), 1);
-  queued.splice(firstEnd(), 0, ...moved.map(e => ((e.first = true), e)));
+// How late this browser's decoder starts an .m4a: where a click put exactly a tenth of a second in comes out.
+let lag = null;
+const lagOf = () => (lag ||= fetchFile('v3/click.m4a').then(decoded).then(a => { const x = a.getChannelData(0); let at = 0; for (let i = 1; i < x.length; i++) if (Math.abs(x[i]) > Math.abs(x[at])) at = i; const late = at - RATE / 10; return Math.abs(late) < 4000 ? late : 0; }).catch(() => ((lag = null), 0)));
+// Samples as 16-bit (half the memory of floats, on the page and in the worker they are handed to), from `late` on.
+function int16(L, R, late) {
+  const n = Math.max(0, L.length - late), x = new Int16Array(n);
+  for (let i = Math.max(0, -late); i < n; i++) x[i] = Math.max(-32768, Math.min(32767, Math.round(16384 * (L[i + late] + R[i + late]))));
+  return x;
 }
-// (The 測試工具's 樂器聲音載入, testing.mjs: 2 s a file, or none.)
-const fetchFile = url => {
-  const how = globalThis.ORBIT_TEST?.flags?.instruments;
-  if (how === 'fail') return Promise.reject(new Error('test: instruments fail'));
-  return how === 'slow' ? new Promise(ok => setTimeout(ok, 2000)).then(() => fetch(url)) : fetch(url);
-};
-const fetchDecode = (url, first = false) =>
-  slot(url, first)
-    .then(() => fetchFile(url).then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))).finally(free))
-    .then(buf => turn().then(() => decode(buf).finally(() => pause().then(done))));
-const drumFiles = name => {
-  const [, kit, drum] = name.split(':');
-  const layers = DRUM_KITS[kit]?.[drum];
-  return layers ? { kit, layers, files: [...new Set(layers.flat())] } : null;
-};
-// Every file an instrument (or a drum) is read from.
-function urlsOf(inst) {
-  if (inst.startsWith('drum:')) {
-    const d = drumFiles(inst);
-    return d ? d.files.map(f => drumUrl(BASE, d.kit, f)) : [];
-  }
-  return SAMPLED[inst] ? sampleNotes(inst).map(m => sampleUrl(BASE, inst, m)) : [];
+async function sound(buf, path, both) {
+  const late = path.startsWith('v3/') ? await lagOf() : 0, a = await decoded(buf);
+  await breath();
+  const L = a.getChannelData(0), R = a.numberOfChannels > 1 ? a.getChannelData(1) : L;
+  return both ? { L: int16(L, L, late), R: int16(R, R, late) } : { x: int16(L, R, late) };
 }
-// One drum of a kit ('drum:<kit>:<drum>'): its takes. -> { inst, sr, takes: [[x, x], …] } | null
-function loadDrum(name, first) {
-  const d = drumFiles(name);
-  if (!d) return Promise.resolve(null);
-  const { kit, layers, files } = d;
-  return Promise.all(files.map(f => fetchDecode(drumUrl(BASE, kit, f), first))).then(got => {
-    const by = Object.fromEntries(files.map((f, k) => [f, got[k]]));
-    const bank = { inst: name, sr: got[0].sr, takes: layers.map(pair => pair.map(f => by[f].x)) };
-    useBanks({ [name]: bank });
-    return bank;
-  });
+
+// ---- Every file once ----
+
+// (The last ones read are kept, for the song after its opening, or the next one with the same band.)
+const KEEP = 40e6;   // bytes
+const kept = new Map(), jobs = new Map();
+const bytes = s => Object.values(s).reduce((a, x) => a + x.byteLength, 0);
+let held = 0;
+function keep(path, s) {
+  if (kept.has(path)) (held -= bytes(kept.get(path))), kept.delete(path);
+  kept.set(path, s); held += bytes(s);
+  for (const [old, x] of kept) { if (held <= KEEP || old === path) break; kept.delete(old); held -= bytes(x); }
 }
-// One instrument's notes. -> { inst, sr, notes: [{ midi, x }] } | null
-// `first`: for an opening (someone is waiting on it): its notes ahead of a song's made ahead.
-export function loadBank(inst, first = false) {
-  if (first && loading.has(inst)) hurry(urlsOf(inst));
-  if (inst.startsWith('drum:')) {
-    if (!loading.has(inst)) loading.set(inst, loadDrum(inst, first).catch(() => (loading.delete(inst), null)));
-    return loading.get(inst);
-  }
+export function forgetRecordings() { kept.clear(); held = 0; }
+
+function load(path, both, first, gone) {
+  const had = kept.get(path);
+  if (had) return keep(path, had), Promise.resolve(had);
+  const old = jobs.get(path);
+  // (Asked for already, for a song made ahead: whoever is waiting on it now has it first.)
+  if (old) return (old.first ||= first), old.gone.push(gone), old.got;
+  const job = { first, gone: [gone] }, wanted = () => { if (job.gone.every(g => g())) throw new Error('not wanted'); };
+  const through = async (d, f) => { await d.enter(job); try { wanted(); return await f(); } finally { d.leave(); } };
+  job.got = through(fetching, () => fetchFile(path))
+    .then(buf => through(reading, async () => { await quiet(); const s = await sound(buf, path, both); await breath(); return s; }))
+    .then(s => (keep(path, s), s), () => null)
+    .finally(() => jobs.delete(path));
+  jobs.set(path, job);
+  return job.got;
+}
+export async function recordings(files, { first = false, gone = () => false, each = null } = {}) {
+  const got = await Promise.all(files.map(async ([path, both]) => { const s = await load(path, both, first, gone); if (!gone()) await each?.(path, s); return [path, s]; }));
+  return Object.fromEntries(got);
+}
+
+// ---- 樂器's instruments (lib/samples.mjs), played on the page itself ----
+
+// All of an instrument's notes, once. -> { inst, sr, notes: [{ midi, x }] } | null
+const banks = new Map(), SECONDS = 3.2;
+export function loadBank(inst) {
   if (!SAMPLED[inst]) return Promise.resolve(null);
-  if (!loading.has(inst))
-    loading.set(
-      inst,
-      Promise.all(
-        sampleNotes(inst).map(m => fetchDecode(sampleUrl(BASE, inst, m), first).then(d => ({ midi: m, ...d })))
-      ).then(
-        notes => {
-          const bank = { inst, sr: notes[0].sr, notes: notes.map(({ midi, x }) => ({ midi, x })) };
-          useBanks({ [inst]: bank });
-          return bank;
-        },
-        () => (loading.delete(inst), null)
-      )
-    );
-  return loading.get(inst);
-}
-// The instruments a call to the maker will play: a radio song's spec, a jam set, a recipe of either.
-// (A song's opening, lib/radio.mjs radioIntro: only the few it plays, its arpeggio, chords, bed and hats,
-// so it's made in a moment even on the app's first song, while the rest are still being read.)
-const OPENING_DRUMS = /:(hat|open|shaker|tamb)$/;
-function radioInsts(spec, opening = false) {
-  if (!spec || !Number.isFinite(spec.seed)) return [];
-  const sp = radioSpec(spec.seed, spec.mood || 'all', spec.style || null);
-  for (const k of REMIX_KEYS) if (spec[k] != null) sp[k] = spec[k];
-  if (opening) return [...new Set([sp.lead2, sp.chords2, sp.bed || bedFor(sp.style)])].filter(i => i && SAMPLED[i]).concat(kitBanks(sp.style).filter(d => OPENING_DRUMS.test(d)));
-  return [...specInsts(sp), ...kitBanks(sp.style)];
-}
-const setInsts = set => {
-  const sp = specOf(setOf(set));
-  return [...specInsts(sp), ...kitBanks(sp.style)];
-};
-export function instsOf(fn, args) {
-  try {
-    if (fn === 'radioStart') return radioInsts(args[0], true);
-    if (fn === 'radio' || fn === 'radioWav' || fn === 'game') return radioInsts(args[0]);
-    if (fn === 'jamBand') return setInsts(args[0]);
-    if (fn === 'song' || fn === 'stems' || fn === 'clip' || fn === 'midi') {
-      const r = args[0];
-      if (r?.print === 'radio' && r.radio) return radioInsts(r.radio);
-      if (r?.band) return setInsts(r.band);
-    }
-  } catch {}
-  return [];
-}
-// For lib/maker.mjs: the banks a call needs that this worker hasn't had yet. -> { inst: bank } | null
-export async function banksFor(fn, args, sent) {
-  const want = instsOf(fn, args).filter(i => !sent.has(i));
-  if (!want.length) return null;
-  const got = await Promise.all(want.map(i => loadBank(i, fn === 'radioStart')));
-  const out = {};
-  got.forEach((b, k) => {
-    if (b) (out[want[k]] = b), sent.add(want[k]);
-  });
-  return Object.keys(out).length ? out : null;
+  if (!banks.has(inst)) {
+    const notes = sampleNotes(inst), path = m => sampleUrl(HERE, inst, m).slice(BASE.length);
+    banks.set(inst, recordings(notes.map(m => [path(m), 0]), { first: true }).then(got => {
+      if (notes.some(m => !got[path(m)])) return banks.delete(inst), null;
+      const bank = { inst, sr: RATE, notes: notes.map(midi => ({ midi, x: got[path(midi)].x.slice(0, SECONDS * RATE) })) };
+      useBanks({ [inst]: bank });
+      return bank;
+    }));
+  }
+  return banks.get(inst);
 }

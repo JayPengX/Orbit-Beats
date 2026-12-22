@@ -1,7 +1,7 @@
 // Synthwave: a machine bass in eighths, a snare in a big shut room, slow bright chords, and one long line over the road at night.
 
 import { chain, tune, chordsOver } from './book.mjs';
-import { page, pair, second, bandOf, bound, formOf, laid, hands, clear } from './page.mjs';
+import { page, pair, second, bandOf, bound, formOf, laid, hands, clear, told } from './page.mjs';
 import * as V from '../tones.mjs';
 import { FX, hp, pk, hi, lo, rec, made, saws, pluck, air, sung, picked, sub, body, machine, mix, fm, felt } from './rack.mjs';
 
@@ -81,6 +81,7 @@ export function write(R, ask) {
   const form = laid(formOf(FORMS, pace, pick), bpm, ask), bars = form.at(-1).at + form.at(-1).bars, top = Math.max(...lead.map(q => q.m)), key = R.int(75 - top, 81 - top) + (ask.shift || 0);
   const P = page(R, { bpm }), H = hands(P, { R, LO: 33 - key }), arps = [pick(B.arps), pick(B.arps)], comps = [pick(B.comps), pick(B.comps)], low = [pick(beat.basses), pick(beat.basses)];
   P.sweep('music', [0, 700], [form[0].bars - 1, 6000], [form[0].bars, 15000]);
+  if (ask.facts) return told(bpm, key, form, band, hook, loop);
 
   form.forEach((S, i) => {
     const next = form[i + 1], end = (S.at + S.bars) * 16, c = chordsOver(loop, S.bars);

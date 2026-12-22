@@ -28,20 +28,62 @@ export function section(kind, f, sr, { q = Math.SQRT1_2, db = 0 } = {}) {
   }
   return [b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0];
 }
+// (What rings on in a filter once its sound has stopped is dropped as soon as it is under FAINT, looked at every
+// 64 samples: left to fade for ever, numbers that small are many times slower to work with.)
+const FAINT = 1e-12, faint = v => v < FAINT && v > -FAINT;
 export function run(x, [b0, b1, b2, a1, a2], from = 0, to = x.length) {
   let s1 = 0, s2 = 0;
-  for (let i = from; i < to; i++) {
-    const v = x[i], y = b0 * v + s1;
-    s1 = b1 * v - a1 * y + s2;
-    s2 = b2 * v - a2 * y;
-    x[i] = y;
+  for (let i = from; i < to; ) {
+    for (const e = Math.min(to, i + 64); i < e; i++) {
+      const v = x[i], y = b0 * v + s1;
+      s1 = b1 * v - a1 * y + s2;
+      s2 = b2 * v - a2 * y;
+      x[i] = y;
+    }
+    if (faint(s1) && faint(s2)) s1 = s2 = 0;
   }
   return x;
 }
 // Several at once: [[kind, Hz, dB or null, q], …].
+const sections = (sr, list) => list.map(([kind, f, db = 0, q]) => section(kind, f, sr, { db: db || 0, ...(q ? { q } : {}) }));
 export function eq(x, sr, list, from = 0, to = x.length) {
-  for (const [kind, f, db = 0, q] of list) run(x, section(kind, f, sr, { db: db || 0, ...(q ? { q } : {}) }), from, to);
+  for (const c of sections(sr, list)) run(x, c, from, to);
   return x;
+}
+// The same on both sides in one go, two sections a pass (half the time: a song spends most of its own in here).
+export function eqBoth(L, R, sr, list, from = 0, to = L.length) {
+  const C = sections(sr, list);
+  let k = 0;
+  if (C.length & 1) runBoth(L, R, C[k++], from, to);
+  for (; k < C.length; k += 2) runTwo(L, R, C[k], C[k + 1], from, to);
+}
+function runBoth(L, R, [b0, b1, b2, a1, a2], from, to) {
+  let s1 = 0, s2 = 0, t1 = 0, t2 = 0;
+  for (let i = from; i < to; ) {
+    for (const e = Math.min(to, i + 64); i < e; i++) {
+      const v = L[i], w = R[i], y = b0 * v + s1, z = b0 * w + t1;
+      s1 = b1 * v - a1 * y + s2; t1 = b1 * w - a1 * z + t2;
+      s2 = b2 * v - a2 * y; t2 = b2 * w - a2 * z;
+      L[i] = y; R[i] = z;
+    }
+    if (faint(s1) && faint(s2) && faint(t1) && faint(t2)) s1 = s2 = t1 = t2 = 0;
+  }
+}
+function runTwo(L, R, [b0, b1, b2, a1, a2], [c0, c1, c2, d1, d2], from, to) {
+  let s1 = 0, s2 = 0, t1 = 0, t2 = 0, p1 = 0, p2 = 0, q1 = 0, q2 = 0;
+  for (let i = from; i < to; ) {
+    for (const e = Math.min(to, i + 64); i < e; i++) {
+      const v = L[i], w = R[i], y = b0 * v + s1, z = b0 * w + t1;
+      s1 = b1 * v - a1 * y + s2; t1 = b1 * w - a1 * z + t2;
+      s2 = b2 * v - a2 * y; t2 = b2 * w - a2 * z;
+      const m = c0 * y + p1, n = c0 * z + q1;
+      p1 = c1 * y - d1 * m + p2; q1 = c1 * z - d1 * n + q2;
+      p2 = c2 * y - d2 * m; q2 = c2 * z - d2 * n;
+      L[i] = m; R[i] = n;
+    }
+    if (faint(s1) && faint(s2) && faint(t1) && faint(t2)) s1 = s2 = t1 = t2 = 0;
+    if (faint(p1) && faint(p2) && faint(q1) && faint(q2)) p1 = p2 = q1 = q2 = 0;
+  }
 }
 
 // ---- Levels ----
@@ -56,19 +98,23 @@ export function drive(x, amount, from = 0, to = x.length) {
   return x;
 }
 // A compressor on L and R together: `thr` and `knee` in dB, times in seconds; `mix` under 1 leaves some of the
-// dry sound in (parallel compression). The gain is worked every 8 samples and eased between.
-export function squeeze(L, R, sr, { thr = -18, ratio = 3, atk = 0.01, rel = 0.12, knee = 6, gain = 0, mix = 1 } = {}, from = 0, to = L.length) {
+// dry sound in (parallel compression). The gain is worked every 8 samples and eased between. (`also`: other tracks
+// turned down with it, by what this one does.)
+export function squeeze(L, R, sr, { thr = -18, ratio = 3, atk = 0.01, rel = 0.12, knee = 6, gain = 0, mix = 1, also = null } = {}, from = 0, to = L.length) {
   const STEP = 8, cA = 1 - Math.exp(-STEP / (atk * sr)), cR = 1 - Math.exp(-STEP / (rel * sr)), slope = 1 - 1 / ratio, mk = dbOf(gain);
+  // (Under this nothing is held back, so nothing is worked out.)
+  const calm = dbOf(thr - knee / 2), nep = -Math.LN10 / 20, two = R !== L;
   let env = 0, g0 = 1;
   for (let i = from; i < to; i += STEP) {
     const e = Math.min(to, i + STEP);
     let p = 0;
     for (let j = i; j < e; j++) { const a = Math.abs(L[j]), b = Math.abs(R[j]); if (a > p) p = a; if (b > p) p = b; }
-    const over = 20 * Math.log10(p + 1e-9) - thr;
-    const want = 2 * over < -knee ? 0 : 2 * Math.abs(over) <= knee ? (slope * (over + knee / 2) ** 2) / (2 * knee) : slope * over;
+    let want = 0;
+    if (p > calm) { const over = 20 * Math.log10(p + 1e-9) - thr; want = 2 * over < -knee ? 0 : 2 * Math.abs(over) <= knee ? (slope * (over + knee / 2) ** 2) / (2 * knee) : slope * over; }
     env += (want > env ? cA : cR) * (want - env);
-    const g1 = 1 - mix + mix * 10 ** (-env / 20) * mk;
-    for (let j = i, k = 1; j < e; j++, k++) { const g = g0 + ((g1 - g0) * k) / STEP; L[j] *= g; if (R !== L) R[j] *= g; }
+    if (env < 1e-7) env = 0;
+    const g1 = 1 - mix + mix * (env ? Math.exp(env * nep) : 1) * mk, st = (g1 - g0) / STEP;
+    if (g0 !== 1 || st) for (let j = i, g = g0 + st; j < e; j++, g += st) { L[j] *= g; if (two) R[j] *= g; if (also) for (const t of also) (t.L[j] *= g), (t.R[j] *= g); }
     g0 = g1;
   }
 }
@@ -81,14 +127,14 @@ export function spread(L, R, sr, amount, hz = 250, from = 0, to = L.length) {
   const n = to - from, c = 1 - Math.exp((-TAU * hz) / sr);
   const hi = new Float32Array(n);
   let lp = 0;
-  for (let i = 0; i < n; i++) { const m = (L[from + i] + R[from + i]) * 0.5; lp += c * (m - lp); hi[i] = m - lp; }
+  for (let i = 0; i < n; i++) { const m = (L[from + i] + R[from + i]) * 0.5; lp += c * (m - lp); if (!(i & 63) && faint(lp)) lp = 0; hi[i] = m - lp; }
   for (const [d, g] of [[0.0047, 0.55], [0.0113, 0.5], [0.0181, 0.45]]) allpass(hi, Math.round(d * sr), g);
   for (let i = 0; i < n; i++) { const s = hi[i] * amount; L[from + i] += s; R[from + i] -= s; }
 }
 function allpass(x, d, g) {
   const ring = new Float32Array(d);
   let p = 0;
-  for (let i = 0; i < x.length; i++) { const z = ring[p], v = x[i] - g * z; ring[p] = v; x[i] = z + g * v; if (++p === d) p = 0; }
+  for (let i = 0; i < x.length; i++) { const z = ring[p], w = x[i] - g * z, v = faint(w) ? 0 : w; ring[p] = v; x[i] = z + g * v; if (++p === d) p = 0; }
 }
 
 // ---- The guitar amp ----
@@ -123,15 +169,20 @@ function down2(y, x, from, to) {
 }
 // A valve stage: bent one way a little sooner than the other (the even harmonics that make it warm).
 const valve = (v, bias) => bend(v + bias) - bend(bias);
+// How loud a guitar is as it plays, its twentieths of a second, the quiet ones left out.
+export function loudOf(x, sr, from = 0, to = x.length) {
+  const w = Math.round(0.05 * sr), P = [];
+  for (let i = from; i < to; i += w) { let e = 0; const z = Math.min(to, i + w); for (let j = i; j < z; j += 2) e += x[j] * x[j]; P.push((2 * e) / (z - i)); }
+  const all = P.reduce((a, v) => a + v, 0) / (P.length || 1), loud = P.filter(v => v > 0.1 * all);
+  return Math.sqrt(loud.reduce((a, v) => a + v, 0) / (loud.length || 1)) || 1;
+}
 // The whole amp, on a guitar's dry sum (its strings together, as a pickup hears a chord). `drive`: how many dB it is
 // pushed into the valves: 0 clean, 6 just breaking up, 11 a rock rhythm; `sing` adds a second stage, for a lead that
 // holds. (It hears every guitar at one level, so the same drive always sounds the same.) The low end tightened first
 // and the middle pushed, then a closed four-speaker cabinet with a microphone in front: nothing under 80 Hz, a dip
 // where it honks, the bite at 2 to 4 kHz, gone over 5 kHz.
-export function amp(x, sr, { drive = 10, sing = 0, tight = 100, push = 3, low = 0, mid = 0, bite = 0, dark = 0 } = {}, from = 0, to = x.length) {
-  const w = Math.round(0.05 * sr), P = [];
-  for (let i = from; i < to; i += w) { let e = 0; const z = Math.min(to, i + w); for (let j = i; j < z; j += 2) e += x[j] * x[j]; P.push((2 * e) / (z - i)); }
-  const all = P.reduce((a, v) => a + v, 0) / (P.length || 1), loud = P.filter(v => v > 0.1 * all), rms = Math.sqrt(loud.reduce((a, v) => a + v, 0) / (loud.length || 1)) || 1;
+export function amp(x, sr, { drive = 10, sing = 0, tight = 100, push = 3, low = 0, mid = 0, bite = 0, dark = 0, hears = 0 } = {}, from = 0, to = x.length) {
+  const rms = hears || loudOf(x, sr, from, to);
   eq(x, sr, [['hp', tight, 0, 0.75], ['peak', 800, push, 0.7], ['lp', 7000, 0, 0.7]], from, to);
   const y = up2(x, from, to), pre = (0.2 / rms) * dbOf(drive);
   for (let i = 0; i < y.length; i++) y[i] = valve(y[i] * pre, 0.15);
@@ -180,6 +231,7 @@ export function plate(send, L, R, sr, { secs = 1.8, damp = 5200, pre = 0.012, ga
     let x = b[(p + P + nP) & M], z, v;
     hp += cl * (x - hp);
     x = bw += cb * (x - hp - bw);
+    if (!x || faint(x)) { x = 0; if (faint(hp)) hp = bw = 0; }
     z = b[(p + i1 + n1) & M]; v = x - 0.75 * z; b[(p + i1) & M] = v; x = z + 0.75 * v;
     z = b[(p + i2 + n2) & M]; v = x - 0.75 * z; b[(p + i2) & M] = v; x = z + 0.75 * v;
     z = b[(p + i3 + n3) & M]; v = x - 0.625 * z; b[(p + i3) & M] = v; x = z + 0.625 * v;
@@ -207,9 +259,12 @@ export function plate(send, L, R, sr, { secs = 1.8, damp = 5200, pre = 0.012, ga
 
 // A small room: early echoes off the walls (different ones each side), then a short tail.
 const WALLS = [[[0.0073, 0.62], [0.0131, 0.5], [0.0197, 0.42], [0.0289, 0.32], [0.0367, 0.25]], [[0.0089, 0.6], [0.0151, 0.48], [0.0223, 0.4], [0.0313, 0.3], [0.0401, 0.22]]];
+function walls(x, out, [d0, d1, d2, d3, d4], [g0, g1, g2, g3, g4]) {
+  for (let i = 0; i < d4; i++) out[i] += (i >= d0 ? x[i - d0] * g0 : 0) + (i >= d1 ? x[i - d1] * g1 : 0) + (i >= d2 ? x[i - d2] * g2 : 0) + (i >= d3 ? x[i - d3] * g3 : 0);
+  for (let i = d4, n = x.length; i < n; i++) out[i] += x[i - d0] * g0 + x[i - d1] * g1 + x[i - d2] * g2 + x[i - d3] * g3 + x[i - d4] * g4;
+}
 export function room(send, L, R, sr, { secs = 0.5, damp = 5000, gain = 1 } = {}) {
-  const n = send.length;
-  [L, R].forEach((out, s) => { for (const [t, g] of WALLS[s]) { const d = Math.round(t * sr), k = g * gain * 0.7; for (let i = d; i < n; i++) out[i] += send[i - d] * k; } });
+  [L, R].forEach((out, s) => walls(send, out, WALLS[s].map(([t]) => Math.round(t * sr)), WALLS[s].map(([, g]) => g * gain * 0.7)));
   plate(send, L, R, sr, { secs, damp, pre: 0.018, gain: gain * 0.7, lowCut: 160 });
 }
 
@@ -222,6 +277,7 @@ export function echo(send, L, R, sr, { left = 0.36, right = 0.24, back = 0.35, g
     const x = a[p], y = b[q];
     l1 += c * (send[i] + y * back - l1); h1 += h * (l1 - h1);
     l2 += c * (x - l2); h2 += h * (l2 - h2);
+    if (!(i & 63)) { if (faint(l1) && faint(h1)) l1 = h1 = 0; if (faint(l2) && faint(h2)) l2 = h2 = 0; }
     a[p] = l1 - h1; b[q] = l2 - h2;
     if (++p === dl) p = 0;
     if (++q === dr) q = 0;

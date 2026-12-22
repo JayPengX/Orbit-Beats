@@ -1,7 +1,7 @@
 // Pop-punk: eighths, a tune you could shout, three chords and one that hurts.
 
 import { loop, chordsOver, under } from './book.mjs';
-import { page, pair, bandOf, bound, laid, marks, hits, HARD, deep, stepUnder, below, LETTERS } from './page.mjs';
+import { page, pair, bandOf, bound, laid, marks, hits, HARD, deep, stepUnder, below, LETTERS, told } from './page.mjs';
 import * as V from '../tones.mjs';
 import { FX, pickBass, hp, pk, hi, rec, made } from './rack.mjs';
 import { GROOVES, FILLS, hitsOf } from '../grooves.mjs';
@@ -88,6 +88,7 @@ export function write(R, ask) {
   const picked = (S, chords, from, n, v, id = 'pick') => marks(riff, n, (s, c) => { const q = under(chords, from * 16 + s), r = shape(q.bass)[0], third = q.tone.has((q.bass + 4) % 12) ? 16 : 15; P.note(id, (S.at + from) * 16 + s, 2, [r, r + 7, r + 12, r + third, r + 19][+c], v * (s % 4 === 0 ? 1 : 0.88)); });
   const sing = (id, bar, notes, v, up = 0) => { for (const q of notes) P.note(id, bar * 16 + q.s, q.n, q.m + up, v * (q.s % 8 === 0 ? 1 : 0.94), { gap: 0.02, ...(q.n >= 4 && q.s % 32 === 0 ? { from: -2 } : {}) }); };
   const crash = (bar, v = 0.9) => P.hit('cymbal', bar * 16, 'c', v);
+  if (ask.facts) return told(bpm, key, form, band, hook, loop);
 
   form.forEach((S, i) => {
     const next = form[i + 1], c = chordsOver(S.kind === 'verse' ? verse : S.kind === 'pre' ? pre.chords ? pre : pre : loop, S.bars);

@@ -112,8 +112,16 @@ export function strays(notes, chords) {
     return q.s % 4 === 0 || q.n >= 4 || (q.n >= 3 && c.tone.has((pc + 11) % 12));
   });
 }
-// A hook as it goes over a loop, the first of its endings that sits: its notes, or null.
+// A hook as it goes over a loop, the first of its endings that sits: its notes, or null. (Each pair worked out once:
+// the radio looks at dozens of songs before it picks one.)
+const sat = new WeakMap();
 export function fits(hook, loop) {
+  let known = sat.get(hook);
+  if (!known) sat.set(hook, (known = new WeakMap()));
+  if (!known.has(loop)) known.set(loop, sits(hook, loop));
+  return known.get(loop);
+}
+function sits(hook, loop) {
   const chords = chordsOver(loop, 8), all = x => (Array.isArray(x) ? x : [x]);
   for (const a of all(hook.a)) for (const t of all(hook.turn)) for (const b of all(hook.b)) { const notes = hookNotes(a, t, b); if (!strays(notes, chords).length) return notes; }
   return null;

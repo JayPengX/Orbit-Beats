@@ -60,7 +60,16 @@ export function clear(P, chords, tunes) {
   for (const id of chords) if (P.parts.has(id)) P.parts.set(id, P.parts.get(id).filter(q => !rubs(q)));
 }
 
-export const bandOf = (bands, ask, pick) => { const own = pick(bands); return bands.find(b => b.id === ask.band) || own; };
+// The band that plays it, and the one it was written for: a remix may give a song to another, its tempo stays its own.
+export const bandsOf = (bands, ask, pick) => { const own = pick(bands); return { own, band: bands.find(b => b.id === ask.band) || own }; };
+export const bandOf = (bands, ask, pick) => bandsOf(bands, ask, pick).band;
+// What a song is, known once its choices are drawn and before a note of it is laid.
+export const told = (bpm, key, form, band, hook, loop) => ({ bpm, key, minor: minorOf(loop), sections: form, beats: 4 * (form.at(-1).at + form.at(-1).bars), band: band.id, hook: hook.id, loop: loop.id });
+// Whether a loop is at home on A minor or on C major: the one it spends longer on, where it starts and ends counted more.
+export function minorOf(loop) {
+  const on = root => loop.chords.reduce((a, c, i) => a + (c.bass === root ? c.bars + (i === 0 ? 1.5 : 0) + (i === loop.chords.length - 1 ? 0.5 : 0) : 0), 0);
+  return on(9) >= on(0);
+}
 // A hook and a loop it sits on: the seed's own, or the ones asked for.
 export function pair(B, ask, pick) {
   const own = pick(B.hooks), hook = B.hooks.find(h => h.id === ask.hook) || own, on = B.loops.filter(l => fits(hook, l)), first = pick(on), loop = on.find(l => l.id === ask.loop) || first;
@@ -80,15 +89,15 @@ const TOP = 84;
 export function bound(P, band, kits, key, sections, bars, more) {
   const parts = [], hand = id => P.rides[id] && { vol: sections.flatMap(S => { const d = P.rides[id][S.i] || 0; return [[S.at * 4, d], [(S.at + S.bars) * 4 - 0.05, d]]; }) };
   for (const [id, notes] of P.parts) {
-    const base = id.replace(/\d+$/, ''), spec = band.parts[id] || band.parts[base];
+    const who = band.parts[id] ? id : id.replace(/\d+$/, ''), spec = band.parts[who];
     if (!spec) throw new Error(`${band.id} has nobody for ${id}`);
     let high = -Infinity;
     for (const q of notes) high = Math.max(high, q.m ?? (Array.isArray(q.ms) ? Math.max(...q.ms) : -Infinity));
-    for (const one of Array.isArray(spec) ? spec : [spec]) {
+    (Array.isArray(spec) ? spec : [spec]).forEach((one, i) => {
       let move = one.play === 'drums' || one.play === 'sound' ? null : key + (one.up || 0);
       if (move !== null && !one.shine) while (high + move > TOP) move -= 12;
-      parts.push({ id, ...one, ...hand(id), notes: move === null ? notes : notes.map(q => ({ ...q, ...(q.m != null ? { m: q.m + move } : { ms: q.ms.map(m => m + move) }) })) });
-    }
+      parts.push({ id, key: `${who}.${i}`, ...one, ...hand(id), notes: move === null ? notes : notes.map(q => ({ ...q, ...(q.m != null ? { m: q.m + move } : { ms: q.ms.map(m => m + move) }) })) });
+    });
   }
   const groups = Object.keys(P.sweeps).length ? { ...band.groups, ...Object.fromEntries(Object.entries(P.sweeps).map(([g, lp]) => [g, { ...band.groups?.[g], lp }])) } : band.groups;
   return { bpm: P.bpm, beats: bars * 4, key, sections, parts, kicks: P.kicks, kit: { ...kits[band.kit], ...(band.sounds || {}) }, groups, rooms: band.rooms, master: band.master, band: band.id, ...more };
@@ -115,6 +124,9 @@ export function sized(form, bpm, seconds) {
 }
 // A drummer's letters (lib/grooves.mjs): the part each is on, and its sound in the kit.
 export const LETTERS = { k: ['kick', 'k'], s: ['snare', 's'], x: ['snare', 'x'], h: ['hats', 'h'], o: ['hats', 'o'], p: ['hats', 'p'], r: ['cymbal', 'r'], b: ['cymbal', 'b'], c: ['cymbal', 'c'], d: ['cymbal', 'd'], t: ['toms', 't'], m: ['toms', 'm'], f: ['toms', 'f'] };
+
+// How long each sweep into the next section is, in sixteenths: it starts that much before the bar it leads to.
+export const LEAD = { suck: 12, rise: 64, rise2: 32 };
 
 // ---- The hands ----
 
@@ -185,7 +197,7 @@ export function hands(P, { R, LO }) {
     build(S, n = 4, { s = 's', v = 1, stop = 4 } = {}) { const all = n * 16, a = (S.at + S.bars) * 16 - all; for (let q = 0; q < all - stop; q += q < all / 2 ? 4 : q < all * 0.75 ? 2 : 1) P.hit(ON[s], a + q, s, v * (0.35 + 0.5 * (q / all))); },
     // One written bar of drums before the next section.
     fill(S, bars, { v = 0.9 } = {}) { const lines = R.choice(bars); for (const [d, line] of Object.entries(lines)) marks(line, 1, hits((s, c) => H.strike(d, (S.at + S.bars - 1) * 16 + s, c, v))); },
-    fx(bar, s, v = 0.8) { P.hit('fx', bar * 16, s, v); },
+    fx(bar, s, v = 0.8) { P.hit('fx', bar * 16 - (LEAD[s] || 0), s, v); },
     // A record's dust, four bars at a time: before the band is in, never over it.
     dust(S) { for (let b = 0; b < S.bars; b += 4) P.hit('dust', (S.at + b) * 16, 'dust', 1, { d: Math.min(4, S.bars - b) * 4 }); }
   };

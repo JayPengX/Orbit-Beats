@@ -1,7 +1,7 @@
 // D&B: a fast broken beat, long low notes, chords that breathe, a few bells.
 
 import { C, loop, chordsOver, under } from './book.mjs';
-import { page, pair, bandOf, bound, laid, marks, hits, HARD, deep, stepUnder, clear } from './page.mjs';
+import { page, pair, bandOf, bound, laid, marks, hits, HARD, deep, stepUnder, clear, LEAD, told } from './page.mjs';
 import * as V from '../tones.mjs';
 import { FX, hp, pk, hi, rec, made, pluck, air, rhodes, sub, body, picked } from './rack.mjs';
 import { GROOVES, FILLS, hitsOf } from '../grooves.mjs';
@@ -73,17 +73,18 @@ export function write(R, ask) {
   const bass = (S, chords, pattern, from, n, ids, v = 0.9) => marks(pattern, n, (s, c, len) => { const k = from * 16 + s, q = under(chords, k), next = under(chords, (k + 16 - (k % 16)) % (S.bars * 16)) || q, r = deep(q.bass, LO), m = c === 'O' ? r + 12 : c === '5' ? r + 7 : c === 'n' && next.bass !== q.bass ? stepUnder(deep(next.bass, LO), 0) : r; for (const id of ids) P.note(id, S.at * 16 + k, len, m, v, { gap: 0.02, ...(c === 'O' ? { from: -12 } : {}) }); });
   const bells = (id, bar, v, up = 0) => { for (const q of lead) P.note(id, bar * 16 + q.s, q.n, q.m + up, v * (q.s % 16 === 0 ? 1 : 0.93)); };
   const fill = at => bar(at, pick(FILLS.broken), true);
+  if (ask.facts) return told(bpm, key, form, band, hook, loop);
 
   form.forEach((S, i) => {
     const c = chordsOver(loop, S.bars), next = form[i + 1], end = (S.at + S.bars) * 16;
     if (S.kind === 'intro') {
       pad(S, c, 0, S.bars, 0.6); riff(S, c, 0, S.bars, 0.7); if (S.bars > 8) rhodes(S, c, 8, 8, 0.7);
       if (S.bars > 8) { bells('bell', S.at + 8, 0.7); hats(S, 8, 7, 0.7); live(S, brk[0], 12, 3, { v: 0.7 }); }
-      P.hit('fx', end - 64, 'rise', 0.8); if (next?.kind === 'drop') fill(S.at + S.bars - 1); P.hit('fx', end, 'suck', 0.8);
+      P.hit('fx', end - LEAD.rise, 'rise', 0.8); if (next?.kind === 'drop') fill(S.at + S.bars - 1); P.hit('fx', end - LEAD.suck, 'suck', 0.8);
     } else if (S.kind === 'build') {
       pad(S, c, 0, S.bars, 0.62); rhodes(S, c, 0, S.bars, 0.72); riff(S, c, 0, S.bars, 0.72); hats(S, 0, S.bars - 1, 0.8);
       for (let s = 0; s < 124; s += s < 64 ? 8 : s < 96 ? 4 : s < 112 ? 2 : 1) P.hit('snare', S.at * 16 + s, 's', 0.3 + 0.5 * (s / 124));
-      P.hit('fx', end - 64, 'rise', 0.95);
+      P.hit('fx', end - LEAD.rise, 'rise', 0.95);
     } else if (S.kind === 'drop') {
       step(S, 0, S.bars - 1); live(S, S.more ? brk[1] : brk[0], 0, S.bars - 1); fill(S.at + S.bars - 1); P.hit('kick', end - 16, 'k', 0.95);
       hats(S, S.more ? 0 : 8, S.bars - (S.more ? 1 : 9), 0.75);
@@ -98,7 +99,7 @@ export function write(R, ask) {
       for (let b = S.bars > 8 && S.at ? 8 : 0; b < S.bars; b += 8) bells('soft', S.at + b, 0.8);
       for (const q of c) if (q.s >= S.bars * 8) P.note('sub', S.at * 16 + q.s, q.n, deep(q.bass, LO), 0.6, { gap: 0.05 });
       if (S.bars > 8) live(S, brk[1], 8, 7, { v: 0.6 });
-      P.hit('cymbal', S.at * 16, 'c', 0.6); P.hit('fx', end - 64, 'rise', 0.8); if (next?.kind === 'drop') fill(S.at + S.bars - 1);
+      P.hit('cymbal', S.at * 16, 'c', 0.6); P.hit('fx', end - LEAD.rise, 'rise', 0.8); if (next?.kind === 'drop') fill(S.at + S.bars - 1);
     } else {
       pad(S, c, 0, S.bars, 0.6); riff(S, c, 0, S.bars, 0.7); rhodes(S, c, 0, S.bars - 2, 0.7); live(S, brk[0], 0, 4, { v: 0.7 }); P.hit('cymbal', S.at * 16, 'c', 0.7); P.note('sub', S.at * 16, 32, deep(c[0].bass, LO), 0.7);
     }

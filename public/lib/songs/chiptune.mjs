@@ -1,7 +1,7 @@
 // Chiptune: a game's sound chip, all grown up: two pulses and a triangle, chords broken into runs, drums made of noise, a tune to whistle.
 
 import { chain, tune, chordsOver } from './book.mjs';
-import { page, pair, second, bandOf, bound, formOf, laid, hands, clear } from './page.mjs';
+import { page, pair, second, bandOf, bound, formOf, laid, hands, clear, told } from './page.mjs';
 import * as V from '../tones.mjs';
 import { FX, hp, lp, pk, hi, lo, made, air, sub, body, machine, mix, marimba } from './rack.mjs';
 
@@ -72,6 +72,7 @@ export function write(R, ask) {
   const form = laid(formOf(FORMS, pace, pick), bpm, ask), bars = form.at(-1).at + form.at(-1).bars, top = Math.max(...lead.map(q => q.m)), key = R.int(75 - top, 82 - top) + (ask.shift || 0);
   const P = page(R, { bpm }), H = hands(P, { R, LO: 31 - key }), arps = [pick(B.arps), pick(B.arps)], comp = pick(B.comps), low = [pick(B.basses), pick(B.basses)];
   let turn = 0;
+  if (ask.facts) return told(bpm, key, form, band, hook, loop);
 
   form.forEach((S, i) => {
     const next = form[i + 1], end = (S.at + S.bars) * 16, c = chordsOver(loop, S.bars);

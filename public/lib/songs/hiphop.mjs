@@ -1,7 +1,7 @@
 // Hip-hop: a real drummer's bars, a few warm chords going round, a short tune with plenty of room.
 
 import { chain, tune, chordsOver } from './book.mjs';
-import { page, pair, bandOf, bound, laid, hands, clear } from './page.mjs';
+import { page, pair, bandOf, bound, laid, hands, clear, told } from './page.mjs';
 import * as V from '../tones.mjs';
 import { FX, hp, lp, pk, hi, lo, rec, made, air, rhodes, sub, body, sung, picked, drummer, mix, grand, nylon, wurli, vibes, strings, silk, flute, upright, bassGuitar, organ, chops, needle, dusty } from './rack.mjs';
 import { GROOVES, FILLS } from '../grooves.mjs';
@@ -62,6 +62,7 @@ export function write(R, ask) {
   const P = page(R, { bpm, swing }), H = hands(P, { R, LO: 33 - key }), comp = pick(B.comps), riffs = [pick(B.riffs), pick(B.riffs)], low = [pick(B.bass), pick(B.bass)], fill = S => H.bar(S.at + S.bars - 1, pick(FILLS.hiphop));
   // (The needle down: the band comes out of its own record, and goes back in.)
   P.sweep('music', [0, 1100], [form[0].bars - 1, 2600], [form[0].bars, 15000]);
+  if (ask.facts) return told(bpm, key, form, band, hook, loop);
 
   form.forEach((S, i) => {
     const next = form[i + 1], end = (S.at + S.bars) * 16, c = chordsOver(loop, S.bars);

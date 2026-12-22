@@ -2,7 +2,7 @@
 
 import { chain, tune, chordsOver } from './book.mjs';
 import * as V from '../tones.mjs';
-import { page, pair, bandOf, bound, deep, formOf, laid, hands, clear } from './page.mjs';
+import { page, pair, bandsOf, bound, deep, formOf, laid, hands, clear, told } from './page.mjs';
 import { FX, hp, lp, pk, hi, lo, made, needle, rhodes, picked, mix, grand, vibes, nylon, felt, flute, strings, fm } from './rack.mjs';
 
 // ---- What it is made of ----
@@ -54,9 +54,10 @@ const FORMS = [
   [['intro', 8], ['hook', 8], ['break', 8], ['hook', 8, { more: true }], ['verse', 8, { more: true }], ['hook', 8, { more: true, last: true }], ['outro', 4]]
 ];
 export function write(R, ask) {
-  const pick = R.choice, B = BOOK, { hook, loop, lead } = pair(B, ask, pick), band = bandOf(BANDS, ask, pick), pace = R.int(...band.bpm), bpm = ask.bpm ?? pace, mid = pick(B.breaks);
+  const pick = R.choice, B = BOOK, { hook, loop, lead } = pair(B, ask, pick), { own, band } = bandsOf(BANDS, ask, pick), pace = R.int(...own.bpm), bpm = ask.bpm ?? pace, mid = pick(B.breaks);
   const form = laid(formOf(FORMS, pace, pick), bpm, ask), bars = form.at(-1).at + form.at(-1).bars, top = Math.max(...lead.map(q => q.m)), key = R.int(73 - top, 79 - top) + (ask.shift || 0);
   const P = page(R, { bpm }), H = hands(P, { R, LO: 33 - key }), turns = [pick(B.turns), pick(B.turns)], glint = pick(B.glints);
+  if (ask.facts) return told(bpm, key, form, band, hook, loop);
 
   form.forEach((S, i) => {
     const next = form[i + 1], end = (S.at + S.bars) * 16, c = chordsOver(loop, S.bars);

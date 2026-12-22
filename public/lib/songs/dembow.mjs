@@ -1,7 +1,7 @@
 // Dembow: a kick on every beat, the snare always leaning ahead of it, a guitar and a short tune in minor.
 
 import { chain, tune, chordsOver } from './book.mjs';
-import { page, pair, second, bandOf, bound, laid, hands, clear } from './page.mjs';
+import { page, pair, second, bandOf, bound, laid, hands, clear, told } from './page.mjs';
 import * as V from '../tones.mjs';
 import { FX, hp, pk, rec, made, pluck, air, rhodes, sub, body, sung, picked, machine, mix, grand, nylon, marimba, boom808, strings, silk } from './rack.mjs';
 
@@ -94,6 +94,7 @@ export function write(R, ask) {
   const pick = R.choice, B = BOOK, beat = pick(B.beats), pace = R.int(...beat.bpm), bpm = ask.bpm ?? pace, { hook, loop, lead } = pair(B, ask, pick), band = bandOf(BANDS, ask, pick), mid = pick(B.breaks), pre = pick(B.pres), talk = second(B.verses, loop, ask.verse, pick);
   const form = laid(pick(FORMS), bpm, ask), bars = form.at(-1).at + form.at(-1).bars, top = Math.max(...lead.map(q => q.m)), key = R.int(75 - top, 81 - top) + (ask.shift || 0);
   const P = page(R, { bpm }), H = hands(P, { R, LO: 33 - key }), riffs = [pick(B.riffs), pick(B.riffs)], low = [pick(B.bass), pick(B.bass)], comp = pick(B.comps);
+  if (ask.facts) return told(bpm, key, form, band, hook, loop);
 
   form.forEach((S, i) => {
     const next = form[i + 1], end = (S.at + S.bars) * 16, c = chordsOver(loop, S.bars);

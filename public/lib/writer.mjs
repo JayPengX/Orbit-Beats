@@ -24,10 +24,25 @@ import * as chinese from './songs/chinese.mjs';
 
 export const SONGS = { kpop, punk, dnb, dembow, house, hiphop, trap, lofi, citypop, synthwave, chiptune, jazz, bossa, ballad, ambient, chinese };
 
-// (`bpm`, `key`, `band`, `hook`, `loop`: asked for, in place of the song's own: a remix, or a check.)
+// (`bpm`, `shift`, `seconds`, `band`, `hook`, `loop`, `verse`: asked for, in place of the song's own: a remix, or a check.)
 export function writeSong({ seed, style, ...ask }) {
-  if (!SONGS[style]) throw new Error(`no songs written for ${style}`);
-  const score = SONGS[style].write(makeRng(seed ^ 0x2f6e2b1), ask);
+  const score = write(seed, style, ask);
   score.style = style; score.seed = seed;
   return score;
+}
+// What a song is without writing it, in a fraction of a millisecond: { style, seed, bpm, key (half steps from C major or
+// A minor), minor, sections, beats, band, hook, loop }
+export const factsOf = ({ seed, style, ...ask }) => ({ style, seed, ...write(seed, style, { ...ask, facts: true }) });
+function write(seed, style, ask) {
+  if (!SONGS[style]) throw new Error(`no songs written for ${style}`);
+  return SONGS[style].write(makeRng(seed ^ 0x2f6e2b1), ask);
+}
+// How slow and how fast a genre's songs go: [lo, hi] BPM.
+const paces = new Map();
+export function tempoOf(style) {
+  if (!paces.has(style)) {
+    const { BOOK: { bpm, beats = {} }, BANDS } = SONGS[style], all = [bpm, ...Object.values(beats).map(b => b.bpm), ...BANDS.map(b => b.bpm)].filter(Array.isArray);
+    paces.set(style, [Math.min(...all.map(x => x[0])), Math.max(...all.map(x => x[1]))]);
+  }
+  return paces.get(style);
 }
