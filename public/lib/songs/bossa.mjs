@@ -2,7 +2,7 @@
 
 import { chain, tune, chordsOver } from './book.mjs';
 import { page, pair, second, bandOf, bound, formOf, laid, hands, clear } from './page.mjs';
-import { FX, hp, lp, pk, hi, lo, rec, rhodes, picked, drummer, mix, grand, vibes, nylon, flute, upright, strings } from './rack.mjs';
+import { FX, hp, lp, pk, hi, lo, rec, rhodes, picked, drummer, mix, grand, vibes, nylon, flute, upright, silk } from './rack.mjs';
 
 // ---- What it is made of ----
 
@@ -67,7 +67,7 @@ const FORMS = [
 export function write(R, ask) {
   const pick = R.choice, B = BOOK, { hook, loop, lead } = pair(B, ask, pick), band = bandOf(BANDS, ask, pick), bpm = ask.bpm ?? R.int(...band.bpm), mid = pick(B.breaks), talk = second(B.verses, loop, ask.verse, pick), beat = pick(B.beats);
   const form = laid(formOf(FORMS, bpm, pick)), bars = form.at(-1).at + form.at(-1).bars, top = Math.max(...lead.map(q => q.m)), key = ask.key ?? R.int(74 - top, 80 - top);
-  const P = page(R, { bpm }), H = hands(P, { R, LO: 28 - key }), hand = [pick(B.hand), pick(B.hand)], comp = pick(B.comps), low = [pick(B.basses), pick(B.basses)];
+  const P = page(R, { bpm }), H = hands(P, { R, LO: 35 - key }), hand = [pick(B.hand), pick(B.hand)], comp = pick(B.comps), low = [pick(B.basses), pick(B.basses)];
 
   form.forEach((S, i) => {
     const next = form[i + 1], c = chordsOver(loop, S.bars), play = (more = {}) => { H.beat(S, beat, { n: S.bars - 1, ...more }); H.beat(S, beat, { from: S.bars - 1, skip: 'xk' }); H.fill(S, B.fills, { v: 0.85 }); };
@@ -117,22 +117,22 @@ const bass = upright({ lv: -17 }, { lv: -20 }), guitar = more => nylon({ lv: -18
 export const BANDS = [
   {
     id: 'flute', bpm: [122, 138], kit: 'rim', ...MIX, parts: {
-      ...DRUMS, bass, chords: guitar(), keys: rhodes({ lv: -23.5, plate: -14, pan: 0.2 }), pad: strings({ lv: -26.5, plate: -11 }), talk: rhodes({ group: 'lead', lv: -19, plate: -14, sway: null }), soft: flute({ group: 'lead', lv: -19.5, plate: -12, room: -18 }), lead: flute({ group: 'lead', lv: -19, plate: -12, room: -18 }), harm: rhodes({ group: 'lead', lv: -23.5, plate: -13, sway: null }), solo: vibes({ group: 'lead', lv: -19, plate: -13, room: -18 })
+      ...DRUMS, bass, chords: guitar(), keys: rhodes({ lv: -23.5, plate: -14, pan: 0.2 }), pad: silk({ lv: -26.5, plate: -11 }), talk: rhodes({ group: 'lead', lv: -19, plate: -14, sway: null }), soft: flute({ group: 'lead', lv: -19.5, plate: -12, room: -18 }), lead: flute({ group: 'lead', lv: -19, plate: -12, room: -18 }), harm: rhodes({ group: 'lead', lv: -23.5, plate: -13, sway: null }), solo: vibes({ group: 'lead', lv: -19, plate: -13, room: -18 })
     }
   },
   {
     id: 'cafe', bpm: [118, 134], kit: 'rim', ...MIX, parts: {
-      ...DRUMS, bass, chords: guitar(), keys: grand({ lv: -24.5, plate: -15, pan: 0.2 }), pad: strings({ lv: -27, plate: -11 }), talk: vibes({ group: 'lead', lv: -19.5, plate: -13, room: -18 }), soft: grand({ group: 'lead', lv: -18.5, plate: -15, room: -17 }), lead: grand({ group: 'lead', lv: -18.5, plate: -15, room: -17 }), harm: vibes({ group: 'lead', lv: -23.5, plate: -13 }), solo: flute({ group: 'lead', lv: -19.5, plate: -12, room: -18 })
+      ...DRUMS, bass, chords: guitar(), keys: grand({ lv: -24.5, plate: -15, pan: 0.2 }), pad: silk({ lv: -27, plate: -11 }), talk: vibes({ group: 'lead', lv: -19.5, plate: -13, room: -18 }), soft: grand({ group: 'lead', lv: -18.5, plate: -15, room: -17 }), lead: grand({ group: 'lead', lv: -18.5, plate: -15, room: -17 }), harm: vibes({ group: 'lead', lv: -23.5, plate: -13 }), solo: flute({ group: 'lead', lv: -19.5, plate: -12, room: -18 })
     }
   },
   {
     id: 'vibes', bpm: [124, 140], kit: 'rim', ...MIX, parts: {
-      ...DRUMS, bass, chords: guitar({ pan: 0.14 }), keys: rhodes({ lv: -24, plate: -14, pan: -0.2 }), pad: strings({ lv: -27, plate: -11 }), talk: grand({ group: 'lead', lv: -19.5, plate: -15, room: -17 }), soft: vibes({ group: 'lead', lv: -19, plate: -13, room: -18 }), lead: vibes({ group: 'lead', lv: -18.5, plate: -13, room: -18 }), harm: grand({ group: 'lead', lv: -23.5, plate: -15, room: -17 }), solo: grand({ group: 'lead', lv: -18.5, plate: -15, room: -17 })
+      ...DRUMS, bass, chords: guitar({ pan: 0.14 }), keys: rhodes({ lv: -24, plate: -14, pan: -0.2 }), pad: silk({ lv: -27, plate: -11 }), talk: grand({ group: 'lead', lv: -19.5, plate: -15, room: -17 }), soft: vibes({ group: 'lead', lv: -19, plate: -13, room: -18 }), lead: vibes({ group: 'lead', lv: -18.5, plate: -13, room: -18 }), harm: grand({ group: 'lead', lv: -23.5, plate: -15, room: -17 }), solo: grand({ group: 'lead', lv: -18.5, plate: -15, room: -17 })
     }
   },
   {
     id: 'guitars', bpm: [116, 132], kit: 'rim', ...MIX, parts: {
-      ...DRUMS, bass, chords: guitar({ pan: -0.22 }), keys: rhodes({ lv: -24, plate: -14, pan: 0.2 }), pad: strings({ lv: -26.5, plate: -11 }), talk: flute({ group: 'lead', lv: -19.5, plate: -12, room: -18 }), soft: nylon({ group: 'lead', rel: 0.18, lv: -18.5, plate: -14, room: -17, pan: 0.12 }), lead: nylon({ group: 'lead', rel: 0.18, lv: -18, plate: -14, room: -17, pan: 0.12, vib: { hz: 5, cents: 6, after: 0.25 } }), harm: nylon({ group: 'lead', rel: 0.18, lv: -22.5, plate: -14, room: -17, pan: 0.2 }),
+      ...DRUMS, bass, chords: guitar({ pan: -0.22 }), keys: rhodes({ lv: -24, plate: -14, pan: 0.2 }), pad: silk({ lv: -26.5, plate: -11 }), talk: flute({ group: 'lead', lv: -19.5, plate: -12, room: -18 }), soft: nylon({ group: 'lead', rel: 0.18, lv: -18.5, plate: -14, room: -17, pan: 0.12 }), lead: nylon({ group: 'lead', rel: 0.18, lv: -18, plate: -14, room: -17, pan: 0.12, vib: { hz: 5, cents: 6, after: 0.25 } }), harm: nylon({ group: 'lead', rel: 0.18, lv: -22.5, plate: -14, room: -17, pan: 0.2 }),
       solo: picked('clean', { group: 'lead', rel: 0.12, eq: [hp(150), pk(450, 1, 0.8), lp(4200)], chorus: null, lv: -19, plate: -14, room: -17 })
     }
   }

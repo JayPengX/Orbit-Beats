@@ -3,7 +3,7 @@
 import { chain, tune, chordsOver } from './book.mjs';
 import { page, pair, second, bandOf, bound, laid, hands, clear } from './page.mjs';
 import * as V from '../tones.mjs';
-import { FX, hp, lp, pk, hi, lo, rec, made, air, rhodes, sung, picked, bassGuitar, chops, drummer, mix, grand, vibes, nylon, flute, strings, cp80, fm } from './rack.mjs';
+import { FX, hp, lp, pk, hi, lo, rec, made, air, rhodes, sung, picked, bassGuitar, chops, drummer, mix, grand, vibes, nylon, flute, strings, silk, cp80, fm } from './rack.mjs';
 import { GROOVES, FILLS } from '../grooves.mjs';
 
 // ---- What it is made of ----
@@ -16,7 +16,7 @@ export const BOOK = {
   hooks: [
     { id: 'neon', a: 'E5:3 G5:3 A5:4 G5:2 E5:4 | D5:3 E5:3 G5:6 -:4', turn: 'D5:3 E5:3 A4:6 -:4', b: ['E5:3 G5:3 A5:4 C6:2 A5:4 | G5:3 E5:3 D5:2 E5:4 -:4', 'E5:3 G5:3 A5:4 C6:2 A5:4 | G5:3 E5:3 D5:2 A4:4 -:4'] },
     { id: 'taxi', a: '-:2 A5:2 G5:2 E5:4 D5:2 E5:4 | -:2 G5:2 E5:2 D5:4 C5:2 A4:4', turn: '-:2 G5:2 E5:2 D5:4 E5:2 G5:4', b: ['-:2 A5:2 G5:2 E5:4 G5:2 A5:4 | -:2 C6:2 A5:2 G5:6 -:4', '-:2 A5:2 G5:2 E5:4 G5:2 A5:4 | -:2 G5:2 E5:2 D5:6 -:4'] },
-    { id: 'harbor', a: 'G5:6 E5:2 D5:4 E5:4 | A4:6 D5:2 E5:4 -:4', turn: ['B4:6 D5:2 G4:4 -:4', 'A4:6 C5:2 G4:4 -:4'], b: 'G5:6 A5:2 G5:4 E5:4 | D5:6 E5:2 D5:2 A4:2 -:4' },
+    { id: 'harbor', a: 'G5:6 A5:2 E5:4 D5:4 | A4:6 D5:2 E5:4 -:4', turn: ['B4:6 D5:2 G4:4 -:4', 'A4:6 C5:2 G4:4 -:4'], b: 'G5:6 A5:2 G5:4 E5:4 | D5:6 E5:2 D5:2 A4:2 -:4' },
     { id: 'skyline', a: 'A5:2 A5:2 -:2 G5:2 A5:2 G5:2 E5:4 | G5:2 G5:2 -:2 E5:2 D5:4 -:4', turn: 'G5:2 G5:2 -:2 E5:2 A4:4 -:4', b: ['A5:2 A5:2 -:2 G5:2 A5:2 C6:2 A5:4 | G5:2 E5:2 -:2 D5:2 E5:4 -:4', 'A5:2 A5:2 -:2 G5:2 A5:2 C6:2 A5:4 | G5:2 E5:2 -:2 D5:2 A4:4 -:4'] },
     { id: 'glass', a: 'E5:4 -:2 E5:2 G5:2 E5:2 D5:4 | -:2 A4:2 D5:2 E5:6 -:4', turn: '-:2 A4:2 D5:2 G5:6 -:4', b: 'E5:4 -:2 E5:2 G5:2 A5:2 G5:4 | -:2 E5:2 D5:2 E5:2 A5:4 -:4' },
     { id: 'cassette', a: 'D5:2 E5:2 G5:4 -:2 A5:2 G5:4 | E5:2 D5:2 E5:4 -:8', turn: 'E5:2 D5:2 A4:4 -:8', b: ['D5:2 E5:2 G5:4 -:2 A5:2 C6:4 | A5:2 G5:2 E5:4 -:8', 'D5:2 E5:2 G5:4 -:2 A5:2 B5:4 | A5:2 G5:2 E5:4 -:8', 'D5:2 E5:2 G5:4 -:2 A5:2 A5:4 | G5:2 E5:2 D5:4 -:8'] },
@@ -62,7 +62,7 @@ const FORMS = [
 export function write(R, ask) {
   const pick = R.choice, B = BOOK, { hook, loop, lead } = pair(B, ask, pick), band = bandOf(BANDS, ask, pick), bpm = ask.bpm ?? R.int(...band.bpm), pre = pick(B.pres), mid = pick(B.breaks), talk = second(B.verses, loop, ask.verse, pick), beats = [GROOVES[pick(band.verse)], GROOVES[pick(band.hook)]];
   const form = laid(pick(FORMS)), bars = form.at(-1).at + form.at(-1).bars, top = Math.max(...lead.map(q => q.m)), key = ask.key ?? R.int(75 - top, 81 - top);
-  const P = page(R, { bpm }), H = hands(P, { R, LO: 28 - key }), comps = [pick(B.comps), pick(B.comps)], riff = pick(B.riffs), strum = pick(B.strum), low = [pick(B.basses), pick(B.basses)], fill = S => H.bar(S.at + S.bars - 1, pick(FILLS.pop), { v: 0.9 });
+  const P = page(R, { bpm }), H = hands(P, { R, LO: 36 - key }), comps = [pick(B.comps), pick(B.comps)], riff = pick(B.riffs), strum = pick(B.strum), low = [pick(B.basses), pick(B.basses)], fill = S => H.bar(S.at + S.bars - 1, pick(FILLS.pop), { v: 0.9 });
 
   form.forEach((S, i) => {
     const next = form[i + 1], end = (S.at + S.bars) * 16, c = chordsOver(loop, S.bars);
@@ -124,7 +124,7 @@ const brass = more => ({ play: 'synth', p: { osc: [{ w: 'saw', uni: 3, det: 10, 
 export const BANDS = [
   {
     id: 'night', bpm: [104, 114], kit: 'studio', verse: ['stroll', 'glide'], hook: ['strut', 'stroll'], ...MIX, parts: {
-      ...DRUMS, bass: bassGuitar({ lv: -20 }), chords: rhodes({ lv: -18.5, plate: -16, eq: [hp(140), pk(320, -3, 0.8), pk(2000, 3, 0.8), hi(6000, 1.5)] }), chops: chops({ lv: -23 }), pad: strings({ lv: -25.5, plate: -11 }), riff: vibes({ lv: -25, plate: -13, echo: -14, pan: -0.3 }), hits: brass({ lv: -23.5, plate: -13, pan: -0.15 }),
+      ...DRUMS, bass: bassGuitar({ lv: -20 }), chords: rhodes({ lv: -18.5, plate: -16, eq: [hp(140), pk(320, -3, 0.8), pk(2000, 3, 0.8), hi(6000, 1.5)] }), chops: chops({ lv: -23 }), pad: silk({ lv: -25.5, plate: -11 }), riff: vibes({ lv: -25, plate: -13, echo: -14, pan: -0.3 }), hits: brass({ lv: -23.5, plate: -13, pan: -0.15 }),
       talk: picked('clean', { group: 'lead', rel: 0.14, lv: -20.5, plate: -14, echo: -15 }), soft: rhodes({ group: 'lead', lv: -19.5, plate: -13, echo: -14, sway: null }), solo: picked('clean', { group: 'lead', rel: 0.16, lv: -19, plate: -12, echo: -13, vib: { hz: 5, cents: 9, after: 0.22 } }),
       lead: [sung({ lv: -18.5 }), picked('clean', { group: 'lead', rel: 0.14, lv: -21.5, plate: -14, echo: -14 })], harm: sung({ lv: -23.5, plate: -13 })
     }
@@ -138,14 +138,14 @@ export const BANDS = [
   },
   {
     id: 'grand', bpm: [108, 118], kit: 'studio', verse: ['stroll', 'disco'], hook: ['disco', 'strut'], ...MIX, parts: {
-      ...DRUMS, bass: bassGuitar({ lv: -20 }), chords: cp80({ lv: -18.5, plate: -16 }), chops: chops({ lv: -23.5 }), pad: strings({ lv: -24.5, plate: -11 }), riff: picked('clean', { rel: 0.06, lv: -25, plate: -14, echo: -14, pan: -0.32 }), hits: strings({ rel: 0.12, soft: 0.01, lv: -23, plate: -12, pan: -0.1 }),
+      ...DRUMS, bass: bassGuitar({ lv: -20 }), chords: cp80({ lv: -18.5, plate: -16 }), chops: chops({ lv: -23.5 }), pad: silk({ lv: -24.5, plate: -11 }), riff: picked('clean', { rel: 0.06, lv: -25, plate: -14, echo: -14, pan: -0.32 }), hits: strings({ rel: 0.12, soft: 0.01, lv: -23, plate: -12, pan: -0.1 }),
       talk: nylon({ group: 'lead', lv: -20, plate: -14, echo: -15 }), soft: cp80({ group: 'lead', lv: -20, plate: -13, echo: -14 }), solo: vibes({ group: 'lead', lv: -19.5, plate: -12, echo: -13 }),
       lead: [flute({ group: 'lead', lv: -20, plate: -13, echo: -14 }), sung({ lv: -21.5 })], harm: strings({ group: 'lead', lv: -24.5, plate: -12 })
     }
   },
   {
     id: 'coastline', bpm: [104, 112], kit: 'studio', verse: ['glide', 'stroll'], hook: ['stroll', 'strut'], ...MIX, parts: {
-      ...DRUMS, bass: bassGuitar({ lv: -20 }), chords: [grand({ lv: -20, plate: -16 }), fm({ lv: -25, plate: -14 })], chops: chops({ lv: -23, pan: -0.3 }), pad: strings({ lv: -25.5, plate: -11 }), riff: rhodes({ lv: -24.5, plate: -13, echo: -14, pan: 0.28 }), hits: brass({ lv: -24, plate: -13, pan: 0.15 }),
+      ...DRUMS, bass: bassGuitar({ lv: -20 }), chords: [grand({ lv: -20, plate: -16 }), fm({ lv: -25, plate: -14 })], chops: chops({ lv: -23, pan: -0.3 }), pad: silk({ lv: -25.5, plate: -11 }), riff: rhodes({ lv: -24.5, plate: -13, echo: -14, pan: 0.28 }), hits: brass({ lv: -24, plate: -13, pan: 0.15 }),
       talk: rhodes({ group: 'lead', lv: -20, plate: -14, echo: -15, sway: null }), soft: grand({ group: 'lead', lv: -19.5, plate: -13, echo: -14 }), solo: grand({ group: 'lead', lv: -19, plate: -13, echo: -15 }),
       lead: [picked('clean', { group: 'lead', rel: 0.16, lv: -19.5, plate: -13, echo: -13, vib: { hz: 5, cents: 9, after: 0.22 } }), vibes({ group: 'lead', lv: -24, plate: -12, echo: -14 })], harm: rhodes({ group: 'lead', lv: -23.5, plate: -13, sway: null })
     }

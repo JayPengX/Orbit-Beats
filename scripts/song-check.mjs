@@ -8,7 +8,8 @@
 import { writeSong, SONGS } from '../public/lib/writer.mjs';
 import { fits } from '../public/lib/songs/book.mjs';
 
-const TUNES = new Set(['lead', 'soft', 'talk', 'harm', 'bell', 'high', 'solo']), LOW = new Set(['bass', 'sub', 'reese']), BEAT = new Set(['kick', 'snare', 'hats', 'shake', 'perc', 'break', 'cymbal', 'toms', 'fx', 'dust']), SUNG = new Set(['verse', 'hook', 'drop']);
+// (`run`: a hand drawn across a zither's strings, on no beat but the one it lands on.)
+const TUNES = new Set(['lead', 'soft', 'talk', 'harm', 'bell', 'high', 'solo']), LOW = new Set(['bass', 'sub', 'reese']), BEAT = new Set(['kick', 'snare', 'hats', 'shake', 'perc', 'break', 'cymbal', 'toms', 'fx', 'dust', 'run']), SUNG = new Set(['verse', 'hook', 'drop']);
 const n = +process.argv[2] || 40, styles = process.argv.slice(3).length ? process.argv.slice(3) : Object.keys(SONGS);
 const mean = a => a.reduce((x, y) => x + y, 0) / (a.length || 1), pct = v => `${Math.round(100 * v)}%`;
 let bad = 0;
@@ -38,7 +39,7 @@ for (const style of styles) {
     for (let b = 0; b < long; b += 2) { let last = b * 4, gap = 0; for (const q of plays[0].filter(q => q.t >= b * 4 - 0.01 && q.t < b * 4 + 7.99)) (gap = Math.max(gap, q.t - last)), (last = Math.max(last, q.t + q.d)); rest.push(Math.max(gap, b * 4 + 8 - last)); }
     // How many things besides the drums and the bass play at once in a verse or a hook.
     for (const q of S) for (let b = q.at; b < q.at + q.bars; b++) parts.push(new Set(s.parts.filter(p => !LOW.has(p.id) && !BEAT.has(p.id) && p.notes.some(x => x.t < b * 4 + 4 && x.t + (x.d || 0) > b * 4)).map(p => p.id.replace(/[LR\d]$/, ''))).size);
-    for (const p of s.parts) for (const q of p.notes) { late.push([off(q.t, p.id) * beat, p.id, seed]); if (!(q.t >= -0.01) || q.t > s.beats + 0.01) wrong(style, seed, `${p.id} plays at beat ${q.t}`); }
+    for (const p of s.parts) for (const q of p.notes) { if (p.id !== 'run') late.push([off(q.t, p.id) * beat, p.id, seed]); if (!(q.t >= -0.01) || q.t > s.beats + 0.01) wrong(style, seed, `${p.id} plays at beat ${q.t}`); }
     if (top > 84) wrong(style, seed, 'something over C6');
     if (Math.abs(bars - s.sections.at(-1).at - s.sections.at(-1).bars) > 1e-9) wrong(style, seed, 'sections and bars disagree');
   }

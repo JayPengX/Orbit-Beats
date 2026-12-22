@@ -19,8 +19,9 @@ import * as chiptune from './songs/chiptune.mjs';
 import * as jazz from './songs/jazz.mjs';
 import * as bossa from './songs/bossa.mjs';
 import * as ballad from './songs/ballad.mjs';
+import * as chinese from './songs/chinese.mjs';
 
-export const SONGS = { kpop, punk, dnb, dembow, house, hiphop, trap, lofi, citypop, synthwave, chiptune, jazz, bossa, ballad };
+export const SONGS = { kpop, punk, dnb, dembow, house, hiphop, trap, lofi, citypop, synthwave, chiptune, jazz, bossa, ballad, chinese };
 
 // (`bpm`, `key`, `band`, `hook`, `loop`: asked for, in place of the song's own: a remix, or a check.)
 export function writeSong({ seed, style, ...ask }) {

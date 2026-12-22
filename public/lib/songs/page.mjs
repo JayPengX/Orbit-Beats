@@ -101,7 +101,8 @@ export const LETTERS = { k: ['kick', 'k'], s: ['snare', 's'], x: ['snare', 'x'],
 // A figure is a roll: over how many sixteenths, how many hits.
 const ROLL = { 3: [2, 3], 4: [2, 4], 6: [4, 6], 8: [4, 8] };
 const ON = { k: 'kick', s: 'snare', x: 'snare', h: 'hats', o: 'hats', p: 'perc', q: 'perc', z: 'shake', r: 'cymbal', c: 'cymbal', t: 'toms', m: 'toms', f: 'toms' };
-// Each puts one part on the page, from bar `from` of a section for `n` bars. (LO: the bass's lowest note, in the key it is written in.)
+// Each puts one part on the page, from bar `from` of a section for `n` bars. (LO: the bass's lowest note, in the key it is written in.
+// C2, 36, for a band: lower, a recorded string growls and a phone plays nothing; a club's sub goes down to E1, 28.)
 export function hands(P, { R, LO }) {
   const upTo = (S, from, n) => n ?? S.bars - from;
   const H = {

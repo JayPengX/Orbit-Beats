@@ -3,7 +3,7 @@
 import { chain, tune, chordsOver } from './book.mjs';
 import { page, pair, second, bandOf, bound, laid, hands, clear } from './page.mjs';
 import * as V from '../tones.mjs';
-import { FX, hp, pk, rec, made, pluck, air, rhodes, sub, body, sung, picked, machine, mix, grand, nylon, marimba, boom808, strings } from './rack.mjs';
+import { FX, hp, pk, rec, made, pluck, air, rhodes, sub, body, sung, picked, machine, mix, grand, nylon, marimba, boom808, strings, silk } from './rack.mjs';
 
 // ---- What it is made of ----
 
@@ -83,7 +83,7 @@ const FORMS = [
 export function write(R, ask) {
   const pick = R.choice, B = BOOK, beat = pick(B.beats), bpm = ask.bpm ?? R.int(...beat.bpm), { hook, loop, lead } = pair(B, ask, pick), band = bandOf(BANDS, ask, pick), mid = pick(B.breaks), pre = pick(B.pres), talk = second(B.verses, loop, ask.verse, pick);
   const form = laid(pick(FORMS)), bars = form.at(-1).at + form.at(-1).bars, top = Math.max(...lead.map(q => q.m)), key = ask.key ?? R.int(75 - top, 81 - top);
-  const P = page(R, { bpm }), H = hands(P, { R, LO: 28 - key }), riffs = [pick(B.riffs), pick(B.riffs)], low = [pick(B.bass), pick(B.bass)], comp = pick(B.comps);
+  const P = page(R, { bpm }), H = hands(P, { R, LO: 33 - key }), riffs = [pick(B.riffs), pick(B.riffs)], low = [pick(B.bass), pick(B.bass)], comp = pick(B.comps);
 
   form.forEach((S, i) => {
     const next = form[i + 1], end = (S.at + S.bars) * 16, c = chordsOver(loop, S.bars);
@@ -121,7 +121,7 @@ export function write(R, ask) {
     } else {
       H.beat(S, beat.verse, { n: S.bars - 2 }); H.riff(S, c, riffs[0], { v: 0.7, n: S.bars - 1 }); H.pad(S, c, { v: 0.5, n: S.bars - 1 }); H.bass(S, c, low[0], { v: 0.75, n: S.bars - 2 }); H.fx(S.at, 'crash', 0.7);
       for (const m of c[0].notes) P.note('riff', end - 16, 24, m, 0.75), P.note('pad', end - 16, 22, m, 0.5);
-      P.note('bass', end - 16, 20, c[0].bass + 12 * Math.ceil((28 - key - c[0].bass) / 12), 0.75); P.hit('kick', end - 16, 'k', 0.9);
+      P.note('bass', end - 16, 20, c[0].bass + 12 * Math.ceil((33 - key - c[0].bass) / 12), 0.75); P.hit('kick', end - 16, 'k', 0.9);
     }
   });
   clear(P, ['pad', 'chords'], ['lead', 'soft', 'harm', 'talk']);
@@ -180,7 +180,7 @@ export const BANDS = [
   {
     id: 'piano', kit: 'casa', ...MIX, parts: {
       ...DRUMS, bass: lowEnd(), chords: grand({ rel: 0.08, eq: [hp(200), pk(380, -3, 0.8), pk(2600, 2.5, 0.9)], lv: -21, plate: -17, duck: 0.2 }), riff: nylon({ lv: -21, pan: 0.25, plate: -15, echo: -18, duck: 0.12 }),
-      pad: strings({ lv: -25, plate: -11, duck: 0.3, duckFor: 0.6 }), talk: grand({ group: 'lead', lv: -19, plate: -13, echo: -16 }), soft: grand({ group: 'lead', lv: -18.5, plate: -11, echo: -13 }),
+      pad: silk({ lv: -25, plate: -11, duck: 0.3, duckFor: 0.6 }), talk: grand({ group: 'lead', lv: -19, plate: -13, echo: -16 }), soft: grand({ group: 'lead', lv: -18.5, plate: -11, echo: -13 }),
       lead: [sung({ lv: -18 }), grand({ group: 'lead', lv: -22, plate: -12, echo: -14 })], harm: strings({ group: 'lead', lv: -24, plate: -11 })
     }
   }

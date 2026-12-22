@@ -80,8 +80,12 @@ export const felt = (more = {}) => ({ play: 'tape', inst: 'felt', rel: 0.22, eq:
 // (A Vietnamese zither, the guzheng's cousin.)
 export const zither = (more = {}) => ({ play: 'tape', inst: 'tranh', rel: 0.25, eq: [hp(180), pk(420, -1.5, 0.9), hi(7000, -1)], comp: { thr: -24, ratio: 2.5, atk: 0.006, rel: 0.12 }, ...more });
 export const flute = (more = {}) => ({ play: 'tape', inst: 'flute2', rel: 0.12, soft: 0.02, slur: 7, skip: 0.12, eq: [hp(240), pk(900, -1, 0.8), hi(6000, -1.5)], vib: { hz: 5, cents: 8, after: 0.3 }, comp: { thr: -22, ratio: 2.5, atk: 0.01, rel: 0.12 }, ...more });
+// Two strings and a bow: it slides from note to note, and is kinder a little darker than it was recorded.
+export const erhu = (more = {}) => ({ group: 'lead', play: 'tape', inst: 'erhu2', rel: 0.16, soft: 0.03, slur: 7, skip: 0.08, eq: [hp(230), pk(1100, -2, 0.8), pk(3200, -3, 0.8), hi(6500, -3)], comp: { thr: -22, ratio: 2.5, atk: 0.01, rel: 0.12 }, plate: -10, echo: -14, ...more });
 // A double bass: its own low end, a sine under it so a small speaker and a big one agree on the note.
 export const upright = (more = {}, deep = {}) => [{ group: 'bass', play: 'tape', inst: 'upright', rel: 0.07, eq: [hp(60), pk(180, -1.5, 0.9), pk(900, 2.5, 0.9), lp(4200)], comp: { thr: -24, ratio: 3.5, atk: 0.01, rel: 0.12 }, lv: -17.5, room: -22, ...more }, sub({ p: { warm: 0.25, decay: 0.7 }, eq: [lp(500)], lv: -20.5, ...deep })];
 // An 808: the kick's own long note, bent enough to be heard on a phone.
 export const boom808 = (more = {}, high = {}) => [{ group: 'bass', play: 'low', p: { warm: 0.55, drop: [7, 0.02], decay: 1.5, rel: 0.09, over: 0.12 }, eq: [lp(2600)], drive: 0.4, lv: -14.5, duck: 0.35, duckFor: 0.12, ...more }, body({ p: { warm: 0.7, decay: 1.2, rel: 0.08, over: 0.12 }, lv: -20, ...high })];
-export const strings = (more = {}) => ({ play: 'tape', inst: 'strings', rel: 0.35, soft: 0.05, eq: [hp(170), pk(420, -2, 0.8), pk(3000, -2, 0.8)], spread: 0.35, ...more });
+// A string orchestra: a line of them, or (`silk`) a bed of chords, dark and soft with a synth's breath round it.
+export const strings = (more = {}) => ({ play: 'tape', inst: 'ens', rel: 0.4, soft: 0.06, slur: 7, skip: 0.25, eq: [hp(180), pk(420, -1.5, 0.8), lp(4200)], spread: 0.35, ...more });
+export const silk = ({ lv = -26, ...more } = {}) => [air(1500, { lv: lv - 2, ...more }), strings({ soft: 0.15, slur: 0, eq: [hp(180), pk(420, -1.5, 0.8), lp(3000)], lv: lv - 3, ...more })];

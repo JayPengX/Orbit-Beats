@@ -25,7 +25,7 @@ export const BOOK = {
     { id: 'pillow', a: 'A5:4 G5:4 E5:4 -:4 | D5:4 E5:6 -:6', turn: ['D5:4 A4:6 -:6', 'D5:4 B4:6 -:6'], b: 'A5:4 G5:4 E5:4 D5:4 | E5:10 -:6' },
     { id: 'note', a: '-:6 E5:2 G5:4 E5:4 | -:6 D5:2 E5:4 A4:4', turn: ['-:6 D5:2 E5:4 D5:4', '-:6 D5:2 E5:4 B4:4'], b: ['-:6 E5:2 G5:4 A5:4 | -:2 G5:2 E5:4 D5:4 -:4', '-:6 E5:2 G5:4 A5:4 | -:2 G5:2 D5:4 B4:4 -:4'] },
     { id: 'kettle', a: 'E5:4 -:2 E5:2 D5:4 A4:4 | -:2 D5:2 E5:4 -:8', turn: ['-:2 D5:2 A4:4 -:8', '-:2 D5:2 B4:4 -:8'], b: ['E5:4 -:2 E5:2 G5:4 A5:4 | -:2 G5:2 E5:4 D5:2 -:6', 'E5:4 -:2 E5:2 G5:4 A5:4 | -:2 G5:2 D5:4 B4:2 -:6'] },
-    { id: 'amber', a: ['E5:4 G5:2 A5:4 G5:2 E5:4 | D5:4 E5:2 G#4:6 -:4', 'E5:4 G5:2 A5:4 G5:2 E5:4 | D5:4 C5:2 G#4:6 -:4', 'E5:4 G5:2 A5:4 G5:2 E5:4 | D5:4 E5:2 A4:6 -:4'], turn: 'D5:6 -:2 E5:4 -:4', b: 'E5:4 G5:2 A5:4 C6:2 A5:4 | G5:6 -:2 E5:4 -:4' },
+    { id: 'amber', a: ['E5:4 G5:2 A5:4 G5:2 E5:4 | D5:4 E5:2 G#4:6 -:4', 'E5:4 G5:2 A5:4 G5:2 E5:4 | D5:4 C5:2 G#4:6 -:4', 'E5:4 G5:2 A5:4 G5:2 E5:4 | D5:6 A4:6 -:4'], turn: 'D5:6 -:2 E5:4 -:4', b: 'E5:4 G5:2 A5:4 C6:2 A5:4 | G5:6 -:2 E5:4 -:4' },
     { id: 'violet', a: ['C5:4 E5:2 G5:6 -:4 | G#4:4 C5:2 D5:6 -:4', 'B4:4 E5:2 G5:6 -:4 | A4:4 C5:2 D5:6 -:4', 'B4:4 E5:2 G5:6 -:4 | G4:4 B4:2 D5:6 -:4'], turn: ['A4:4 C5:2 -:2 E5:4 -:4', 'G4:4 B4:2 -:2 E5:4 -:4'], b: ['C5:4 E5:2 G5:4 A5:2 G5:4 | D5:4 C5:2 -:2 E5:4 -:4', 'B4:4 E5:2 G5:4 A5:2 G5:4 | D5:4 B4:2 -:2 E5:4 -:4'] },
     { id: 'moth', a: 'C5:2 E5:2 G5:4 A5:2 G5:4 -:2 | E5:6 D5:4 -:6', turn: ['A4:6 D5:4 -:6', 'B4:6 D5:4 -:6'], b: ['C5:2 E5:2 G5:4 A5:2 C6:4 -:2 | A5:4 G5:2 E5:4 -:6', 'C5:2 E5:2 G5:4 A5:2 G5:4 -:2 | D5:4 E5:2 B4:4 -:6'] }
   ],
@@ -51,7 +51,7 @@ const FORMS = [
 export function write(R, ask) {
   const pick = R.choice, B = BOOK, bpm = ask.bpm ?? R.int(...B.bpm), { hook, loop, lead } = pair(B, ask, pick), band = bandOf(BANDS, ask, pick), mid = pick(B.breaks), groove = GROOVES[pick(band.beats)], swing = 0.2 + 0.06 * R.random();
   const form = laid(pick(FORMS)), bars = form.at(-1).at + form.at(-1).bars, top = Math.max(...lead.map(q => q.m)), key = ask.key ?? R.int(73 - top, 79 - top);
-  const P = page(R, { bpm, swing }), H = hands(P, { R, LO: 28 - key }), comps = [pick(B.comps), pick(B.comps)], riff = pick(B.riffs), low = [pick(B.bass), pick(B.bass)], fill = S => H.bar(S.at + S.bars - 1, pick(FILLS.hiphop), { v: 0.8 });
+  const P = page(R, { bpm, swing }), H = hands(P, { R, LO: 36 - key }), comps = [pick(B.comps), pick(B.comps)], riff = pick(B.riffs), low = [pick(B.bass), pick(B.bass)], fill = S => H.bar(S.at + S.bars - 1, pick(FILLS.hiphop), { v: 0.8 });
 
   form.forEach((S, i) => {
     const next = form[i + 1], end = (S.at + S.bars) * 16, c = chordsOver(loop, S.bars);

@@ -3,7 +3,7 @@
 import { chain, tune, chordsOver } from './book.mjs';
 import { page, pair, bandOf, bound, laid, hands, clear } from './page.mjs';
 import * as V from '../tones.mjs';
-import { FX, hp, lp, pk, hi, lo, rec, made, saws, pluck, air, rhodes, sub, body, sung, picked, chops, bassGuitar, machine, organ, grand, vibes, strings } from './rack.mjs';
+import { FX, hp, lp, pk, hi, lo, rec, made, saws, pluck, air, rhodes, sub, body, sung, picked, chops, bassGuitar, machine, organ, grand, vibes, silk } from './rack.mjs';
 
 // ---- What it is made of ----
 
@@ -26,7 +26,7 @@ export const BOOK = {
     { id: 'stairs', a: 'D5:2 E5:2 -:2 E5:2 D5:2 E5:2 -:2 G5:2 | -:2 E5:2 D5:2 B4:2 A4:4 -:4', turn: ['-:2 E5:2 D5:2 C5:2 D5:4 -:4', '-:2 E5:2 D5:2 B4:2 D5:4 -:4'], b: 'D5:2 E5:2 -:2 E5:2 G5:2 A5:2 -:2 C6:2 | -:2 A5:2 G5:2 E5:2 G5:4 -:4' },
     { id: 'pulse', a: 'A5:1 -:1 A5:1 -:1 G5:2 E5:2 -:2 G5:2 -:2 A5:2 | E5:4 -:4 D5:2 E5:2 -:4', turn: 'D5:4 -:4 A4:2 D5:2 -:4', b: 'A5:1 -:1 A5:1 -:1 G5:2 E5:2 -:2 G5:2 -:2 C6:2 | A5:4 -:2 G5:2 E5:4 -:4' },
     { id: 'wave', a: 'E5:4 D5:2 E5:2 A5:4 G5:2 E5:2 | G5:4 D5:4 -:8', turn: 'E5:4 D5:4 -:8', b: 'E5:4 D5:2 E5:2 A5:4 C6:2 A5:2 | G5:4 A5:4 E5:4 -:4' },
-    { id: 'swing', a: 'G5:3 A5:3 G5:2 E5:2 D5:2 E5:4 | -:4 A4:2 D5:2 E5:4 -:4', turn: '-:4 A4:2 C5:2 D5:4 -:4', b: 'G5:3 A5:3 G5:2 E5:2 G5:2 A5:4 | -:4 C6:2 A5:2 G5:4 -:4' }
+    { id: 'swing', a: 'G5:3 A5:3 G5:2 E5:2 D5:2 E5:4 | -:4 G4:2 A4:2 D5:4 -:4', turn: '-:4 D5:2 C5:2 A4:4 -:4', b: 'G5:3 A5:3 G5:2 E5:2 G5:2 A5:4 | -:4 C6:2 A5:2 G5:4 -:4' }
   ],
   // The middle, the drums gone: its own chords, and a slower line over them.
   breaks: [
@@ -152,7 +152,7 @@ export const BANDS = [
     id: 'piano', kit: 'floor', ...MIX, parts: {
       ...machine({ hats: -12.5 }), bass: roundBass(),
       chords: [grand({ rel: 0.07, eq: [hp(190), pk(380, -3, 0.8), pk(2600, 3, 0.9), hi(6500, 2)], comp: { thr: -24, ratio: 4, atk: 0.005, rel: 0.1 }, drive: 0.2, lv: -18.5, plate: -18, duck: 0.35, duckFor: 0.5 }), grand({ up: 12, rel: 0.07, eq: [hp(400), pk(2600, 2, 0.9)], lv: -27, plate: -14, duck: 0.35, duckFor: 0.5 })],
-      pad: [strings({ lv: -26, plate: -12, duck: 0.5, duckFor: 0.8 }), air(2600, { lv: -29, duck: 0.6, duckFor: 0.9, plate: -11 })],
+      pad: [...silk({ lv: -26, plate: -12, duck: 0.5, duckFor: 0.8 }), air(2600, { lv: -29, duck: 0.6, duckFor: 0.9, plate: -11 })],
       riff: picked('clean', { rel: 0.09, eq: [hp(220), pk(450, -3, 0.9), pk(2600, 2.5, 0.9)], chorus: { mix: 0.4 }, lv: -23, plate: -16, echo: -15, duck: 0.2, pan: 0.2 }),
       soft: rhodes({ group: 'lead', lv: -20, plate: -12, echo: -13, sway: null }),
       lead: [sung({ lv: -18 }), { group: 'lead', play: 'chime', up: 12, shine: true, p: { tail: 0.4, pairs: [{ c: 1, m: 2, i: 0.35, d: 0.12, g: 1, a: 0.28 }] }, eq: [hp(500)], lv: -30, plate: -12, echo: -14 }],

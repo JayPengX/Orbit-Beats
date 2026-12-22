@@ -2,7 +2,7 @@
 
 import { chain, tune, chordsOver } from './book.mjs';
 import { page, pair, second, bandOf, bound, deep, formOf, laid, hands, clear } from './page.mjs';
-import { FX, hp, lp, pk, hi, lo, rec, air, rhodes, sung, picked, bassGuitar, drummer, mix, grand, vibes, nylon, felt, flute, strings, cp80 } from './rack.mjs';
+import { FX, hp, lp, pk, hi, lo, rec, air, rhodes, sung, picked, bassGuitar, drummer, mix, grand, vibes, nylon, felt, flute, strings, silk, cp80 } from './rack.mjs';
 import { GROOVES, FILLS } from '../grooves.mjs';
 
 // ---- What it is made of ----
@@ -16,7 +16,7 @@ export const BOOK = {
   // (Slow: a bar here is as long as two of anyone else's, so a tune says more in one.)
   hooks: [
     { id: 'letter', a: 'E5:4 D5:2 E5:2 G5:6 E5:2 | D5:2 E5:2 D5:8 -:4', turn: 'D5:2 E5:2 A4:8 -:4', b: 'E5:4 D5:2 E5:2 A5:6 G5:2 | E5:2 D5:2 E5:8 -:4' },
-    { id: 'porch', a: 'G5:3 E5:1 D5:4 E5:4 A4:4 | G4:2 A4:2 D5:8 -:4', turn: 'G4:2 A4:2 A4:8 -:4', b: 'G5:3 E5:1 D5:4 E5:4 G5:4 | A5:4 G5:2 E5:2 D5:4 -:4' },
+    { id: 'porch', a: 'G5:3 A5:1 E5:4 D5:4 A4:4 | G4:2 A4:2 D5:8 -:4', turn: 'G4:2 A4:2 A4:8 -:4', b: 'G5:3 A5:1 E5:4 D5:4 G5:4 | A5:4 G5:2 E5:2 D5:4 -:4' },
     { id: 'halfway', a: '-:4 E5:2 E5:2 E5:2 D5:2 E5:4 | G5:6 E5:2 D5:4 -:4', turn: 'D5:6 E5:2 A4:4 -:4', b: '-:4 E5:2 E5:2 E5:2 G5:2 A5:4 | G5:6 E5:2 E5:4 -:4' },
     { id: 'rainlight', a: 'A4:2 D5:2 E5:6 D5:2 E5:4 | G5:4 E5:4 D5:4 -:4', turn: 'E5:4 D5:4 A4:4 -:4', b: 'A4:2 D5:2 E5:6 G5:2 A5:4 | G5:4 E5:2 D5:2 E5:4 -:4' },
     { id: 'coatpocket', a: 'E5:6 D5:1 E5:1 G5:4 A5:4 | G5:4 E5:8 -:4', turn: 'D5:4 E5:4 D5:4 -:4', b: ['E5:6 D5:1 E5:1 G5:4 C6:4 | A5:4 G5:8 -:4', 'E5:6 D5:1 E5:1 G5:4 B5:4 | A5:4 G5:8 -:4', 'E5:6 D5:1 E5:1 G5:4 A5:4 | G5:2 A5:2 G5:4 E5:4 -:4'] },
@@ -25,9 +25,9 @@ export const BOOK = {
     { id: 'window', a: '-:2 G4:2 A4:2 D5:2 E5:8 | -:2 D5:2 E5:2 G5:2 D5:4 -:4', turn: '-:2 D5:2 E5:2 D5:2 A4:4 -:4', b: '-:2 G4:2 A4:2 D5:2 E5:4 G5:4 | A5:6 G5:2 E5:4 -:4' },
     { id: 'suitcase', a: 'A5:4 G5:2 E5:2 G5:4 D5:4 | E5:2 D5:2 A4:4 -:8', turn: 'E5:2 D5:2 G4:4 -:8', b: 'A5:4 G5:2 E5:2 G5:4 A5:4 | G5:2 E5:2 D5:4 -:8' },
     { id: 'tidewater', a: 'E5:2 D5:2 E5:2 G5:2 E5:4 D5:4 | A4:2 D5:2 E5:4 D5:4 -:4', turn: 'A4:2 D5:2 E5:4 A4:4 -:4', b: 'E5:2 D5:2 E5:2 G5:2 A5:4 G5:4 | E5:2 G5:2 D5:4 E5:4 -:4' },
-    { id: 'snowfall', a: 'G5:12 E5:4 | D5:4 E5:4 A4:4 -:4', turn: 'D5:4 E5:4 D5:4 -:4', b: 'G5:12 A5:4 | G5:4 E5:4 D5:4 -:4' },
+    { id: 'snowfall', a: 'G5:12 E5:4 | D5:4 G5:4 E5:4 -:4', turn: 'D5:4 E5:4 D5:4 -:4', b: 'G5:12 A5:4 | G5:4 E5:4 D5:4 -:4' },
     { id: 'thread', a: 'D5:2 E5:4 D5:2 E5:4 G5:4 | E5:2 D5:4 A4:2 D5:4 -:4', turn: 'E5:2 D5:4 A4:2 G4:4 -:4', b: 'D5:2 E5:4 D5:2 G5:4 A5:4 | G5:2 E5:4 D5:2 E5:4 -:4' },
-    { id: 'orchard', a: 'E5:4 A4:4 D5:4 E5:4 | G5:2 E5:2 D5:4 -:8', turn: 'E5:2 D5:2 A4:4 -:8', b: ['E5:4 A4:4 D5:4 G5:4 | A5:2 B5:2 G5:4 E5:4 -:4', 'E5:4 A4:4 D5:4 G5:4 | A5:2 G5:2 E5:4 D5:4 -:4'] }
+    { id: 'orchard', a: 'E5:4 A4:4 D5:4 G5:4 | E5:4 D5:4 -:8', turn: 'E5:2 D5:2 A4:4 -:8', b: ['E5:4 A4:4 D5:4 G5:4 | A5:2 B5:2 G5:4 E5:4 -:4', 'E5:4 A4:4 D5:4 G5:4 | A5:2 G5:2 E5:4 D5:4 -:4'] }
   ],
   verses: [
     { id: 'kitchen', a: 'E4:2 G4:2 A4:4 G4:4 -:4 | E4:2 G4:2 A4:2 D5:2 A4:4 -:4', turn: 'E4:2 G4:2 A4:2 G4:2 D4:4 -:4', b: 'E4:2 G4:2 A4:4 D5:4 -:4 | E5:2 D5:2 A4:2 G4:2 A4:4 -:4' },
@@ -61,7 +61,7 @@ const FORMS = [
 export function write(R, ask) {
   const pick = R.choice, B = BOOK, { hook, loop, lead } = pair(B, ask, pick), band = bandOf(BANDS, ask, pick), bpm = ask.bpm ?? R.int(...band.bpm), pre = pick(B.pres), mid = pick(B.breaks), talk = second(B.verses, loop, ask.verse, pick), beats = [GROOVES[pick(band.verse)], GROOVES[pick(band.hook)]];
   const form = laid(formOf(FORMS, bpm, pick)), bars = form.at(-1).at + form.at(-1).bars, top = Math.max(...lead.map(q => q.m)), key = ask.key ?? R.int(74 - top, 80 - top);
-  const P = page(R, { bpm }), H = hands(P, { R, LO: 28 - key }), arps = [pick(B.arps), pick(B.arps)], comp = pick(B.comps), low = [pick(B.basses.slice(0, 2)), pick(B.basses.slice(1))];
+  const P = page(R, { bpm }), H = hands(P, { R, LO: 36 - key }), arps = [pick(B.arps), pick(B.arps)], comp = pick(B.comps), low = [pick(B.basses.slice(0, 2)), pick(B.basses.slice(1))];
 
   form.forEach((S, i) => {
     const next = form[i + 1], end = (S.at + S.bars) * 16, c = chordsOver(loop, S.bars), into = () => H.bar(S.at + S.bars - 1, pick(FILLS.soft), { v: 0.9 });
@@ -90,7 +90,7 @@ export function write(R, ask) {
       H.riff(S, m, arps[0], { v: 0.62, least: 3 }); H.roots(S, m, { n: 4, id: 'left', v: 0.62 }); H.pad(S, m, { v: 0.6 }); H.sing('solo', S.at, tune(mid.line), 0.9); H.bass(S, m, low[1], { from: 4, v: 0.82 }); H.live(S, beats[0], { from: 4, n: 3, v: 0.92 }); into(); H.fx(S.at + S.bars, 'suck', 0.5);
     } else {
       H.riff(S, c, arps[0], { v: 0.6, n: S.bars - 1, least: 3 }); H.roots(S, c, { id: 'left', v: 0.6, n: S.bars - 1 }); H.pad(S, c, { v: 0.42, n: S.bars - 1 }); H.sing('soft', S.at, lead.filter(q => q.s < 48), 0.76);
-      H.close(S, c, ['riff', 'pad'], { v: 0.6, long: 16, kick: false }); P.note('left', end - 16, 16, deep(c[0].bass, 28 - key), 0.62);
+      H.close(S, c, ['riff', 'pad'], { v: 0.6, long: 16, kick: false }); P.note('left', end - 16, 16, deep(c[0].bass, 36 - key), 0.62);
     }
   });
   clear(P, ['pad', 'chords', 'riff'], ['lead', 'soft', 'harm', 'talk', 'solo']);
@@ -118,13 +118,13 @@ const left = f => f({ up: 12, lv: -23.5, plate: -16, eq: [hp(60), pk(250, -2, 0.
 export const BANDS = [
   {
     id: 'grand', bpm: [66, 78], kit: 'hall', verse: ['soft', 'slow'], hook: ['wide', 'slow'], ...MIX, parts: {
-      ...DRUMS, bass: bassGuitar({ lv: -22 }), left: left(grand), riff: grand({ lv: -23, plate: -14, room: -20 }), chords: grand({ lv: -23.5, plate: -14 }), pad: strings({ lv: -26, plate: -10 }),
+      ...DRUMS, bass: bassGuitar({ lv: -22 }), left: left(grand), riff: grand({ lv: -23, plate: -14, room: -20 }), chords: grand({ lv: -23.5, plate: -14 }), pad: silk({ lv: -26, plate: -10 }),
       talk: grand({ group: 'lead', lv: -18.5, plate: -13 }), soft: grand({ group: 'lead', lv: -18.5, plate: -12 }), lead: [picked('clean', { group: 'lead', rel: 0.18, lv: -18.5, plate: -11, echo: -14, vib: VIB }), grand({ group: 'lead', lv: -21.5, plate: -13 })], harm: strings({ group: 'lead', lv: -23.5, plate: -10 }), solo: picked('clean', { group: 'lead', rel: 0.18, lv: -19, plate: -11, echo: -13, vib: VIB })
     }
   },
   {
     id: 'letters', bpm: [64, 76], kit: 'hall', verse: ['soft', 'wide'], hook: ['slow', 'wide'], ...MIX, parts: {
-      ...DRUMS, bass: bassGuitar({ lv: -22 }), left: left(felt), riff: felt({ lv: -21, plate: -13 }), chords: grand({ lv: -23, plate: -14 }), pad: strings({ lv: -23.5, plate: -10 }),
+      ...DRUMS, bass: bassGuitar({ lv: -22 }), left: left(felt), riff: felt({ lv: -21, plate: -13 }), chords: grand({ lv: -23, plate: -14 }), pad: silk({ lv: -23.5, plate: -10 }),
       talk: felt({ group: 'lead', lv: -18, plate: -12 }), soft: felt({ group: 'lead', lv: -18, plate: -11 }), lead: [flute({ group: 'lead', lv: -19.5, plate: -11, echo: -16 }), felt({ group: 'lead', lv: -22, plate: -12 })], harm: strings({ group: 'lead', lv: -23, plate: -10 }), solo: strings({ group: 'lead', lv: -19, plate: -9, slur: 7, rel: 0.25, vib: { hz: 5.2, cents: 7, after: 0.3 } })
     }
   },
@@ -136,7 +136,7 @@ export const BANDS = [
   },
   {
     id: 'lamplight', bpm: [68, 80], kit: 'hall', verse: ['soft', 'wide'], hook: ['slow', 'soft'], ...MIX, parts: {
-      ...DRUMS, bass: bassGuitar({ lv: -21.5 }), left: left(rhodes), riff: rhodes({ lv: -22.5, plate: -13 }), chords: cp80({ lv: -24, plate: -14 }), pad: strings({ lv: -26.5, plate: -10 }),
+      ...DRUMS, bass: bassGuitar({ lv: -21.5 }), left: left(rhodes), riff: rhodes({ lv: -22.5, plate: -13 }), chords: cp80({ lv: -24, plate: -14 }), pad: silk({ lv: -26.5, plate: -10 }),
       talk: rhodes({ group: 'lead', lv: -18.5, plate: -13, echo: -16, sway: null }), soft: rhodes({ group: 'lead', lv: -18.5, plate: -12, sway: null }), lead: [sung({ lv: -17.5, plate: -11, echo: -13 }), vibes({ group: 'lead', lv: -21.5, plate: -11 })], harm: vibes({ group: 'lead', lv: -23, plate: -12 }), solo: picked('clean', { group: 'lead', rel: 0.18, lv: -19, plate: -11, echo: -12, vib: VIB })
     }
   }

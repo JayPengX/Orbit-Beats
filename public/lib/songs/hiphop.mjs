@@ -3,7 +3,7 @@
 import { chain, tune, chordsOver } from './book.mjs';
 import { page, pair, bandOf, bound, laid, hands, clear } from './page.mjs';
 import * as V from '../tones.mjs';
-import { FX, hp, lp, pk, hi, lo, rec, made, air, rhodes, sub, body, sung, picked, drummer, mix, grand, nylon, wurli, vibes, strings, flute, upright, bassGuitar, organ, chops, needle, dusty } from './rack.mjs';
+import { FX, hp, lp, pk, hi, lo, rec, made, air, rhodes, sub, body, sung, picked, drummer, mix, grand, nylon, wurli, vibes, strings, silk, flute, upright, bassGuitar, organ, chops, needle, dusty } from './rack.mjs';
 import { GROOVES, FILLS } from '../grooves.mjs';
 
 // ---- What it is made of ----
@@ -52,7 +52,7 @@ const FORMS = [
 export function write(R, ask) {
   const pick = R.choice, B = BOOK, bpm = ask.bpm ?? R.int(...B.bpm), { hook, loop, lead } = pair(B, ask, pick), band = bandOf(BANDS, ask, pick), mid = pick(B.breaks), groove = GROOVES[pick(band.beats)], swing = band.swing + 0.04 * R.random();
   const form = laid(pick(FORMS)), bars = form.at(-1).at + form.at(-1).bars, top = Math.max(...lead.map(q => q.m)), key = ask.key ?? R.int(74 - top, 80 - top);
-  const P = page(R, { bpm, swing }), H = hands(P, { R, LO: 28 - key }), comp = pick(B.comps), riffs = [pick(B.riffs), pick(B.riffs)], low = [pick(B.bass), pick(B.bass)], fill = S => H.bar(S.at + S.bars - 1, pick(FILLS.hiphop));
+  const P = page(R, { bpm, swing }), H = hands(P, { R, LO: 33 - key }), comp = pick(B.comps), riffs = [pick(B.riffs), pick(B.riffs)], low = [pick(B.bass), pick(B.bass)], fill = S => H.bar(S.at + S.bars - 1, pick(FILLS.hiphop));
   // (The needle down: the band comes out of its own record, and goes back in.)
   P.sweep('music', [0, 1100], [form[0].bars - 1, 2600], [form[0].bars, 15000]);
 
@@ -122,7 +122,7 @@ export const BANDS = [
   {
     id: 'piano', kit: 'heavy', beats: ['crisp', 'nod'], swing: 0.15, ...MIX, parts: {
       ...DUSTY, dust: needle(), bass: bassGuitar({ lv: -21.5 }), chords: grand({ rel: 0.16, eq: [hp(170), pk(380, -2.5, 0.8), pk(1800, 2, 0.8), lp(6500)], wow: [0.6, 5], lv: -20, plate: -17, duck: 0.2, duckFor: 0.4 }), riff: chops({ up: 0, lv: -23.5, echo: -18, pan: 0.32 }),
-      pad: strings({ lv: -26, plate: -12 }), soft: flute({ group: 'lead', lv: -20.5, plate: -12, echo: -15 }), lead: flute({ group: 'lead', lv: -19, plate: -13, echo: -15 }), harm: strings({ group: 'lead', lv: -23.5, plate: -12 })
+      pad: silk({ lv: -26, plate: -12 }), soft: flute({ group: 'lead', lv: -20.5, plate: -12, echo: -15 }), lead: flute({ group: 'lead', lv: -19, plate: -13, echo: -15 }), harm: strings({ group: 'lead', lv: -23.5, plate: -12 })
     }
   },
   {
@@ -135,7 +135,7 @@ export const BANDS = [
     // The west coast: an organ, a synth bass, a round line over them.
     id: 'coast', kit: 'heavy', beats: ['rolling', 'crisp'], swing: 0.13, ...MIX, parts: {
       ...DUSTY, dust: needle(), bass: [{ group: 'bass', play: 'synth', p: { osc: [{ w: 'saw', sync: true }, { w: 'square', semi: -12, g: 0.6, sync: true }], amp: [0.004, 0.4, 0.65, 0.04], lp: { f: 260, env: 1.6, a: 0.002, d: 0.16, s: 0.3, q: 1, poles: 4, vel: 0.6, key: 0.5 }, drive: 0.4 }, eq: [hp(70), pk(800, 2)], lv: -20.5, duck: 0.25, duckFor: 0.25 }, sub({ lv: -17, duck: 0.35, duckFor: 0.25 }), body({ duck: 0.3, duckFor: 0.25 })],
-      chords: rhodes({ lv: -18, plate: -17, duck: 0.2, duckFor: 0.4, eq: [hp(140), pk(320, -3.5, 0.8), pk(1900, 3, 0.8), hi(6000, 1)] }), riff: organ([[-12, 0.4], [0, 1], [7, 0.35], [12, 0.5]], { lv: -25, chorus: { mix: 0.45, ms: 1.6, hz: 1.1 }, pan: -0.2, plate: -15, echo: -16, eq: [hp(220)] }), pad: strings({ lv: -26.5, plate: -12 }),
+      chords: rhodes({ lv: -18, plate: -17, duck: 0.2, duckFor: 0.4, eq: [hp(140), pk(320, -3.5, 0.8), pk(1900, 3, 0.8), hi(6000, 1)] }), riff: organ([[-12, 0.4], [0, 1], [7, 0.35], [12, 0.5]], { lv: -25, chorus: { mix: 0.45, ms: 1.6, hz: 1.1 }, pan: -0.2, plate: -15, echo: -16, eq: [hp(220)] }), pad: silk({ lv: -26.5, plate: -12 }),
       soft: rhodes({ group: 'lead', lv: -20, plate: -13, echo: -15, sway: null }), lead: [picked('clean', { group: 'lead', rel: 0.16, lv: -23, plate: -14, echo: -15 }), sung({ lv: -20.5, plate: -14, echo: -14 }, { osc: [{ w: 'soft', uni: 3, det: 7, wide: 0.5 }, { w: 'tri', semi: 12, g: 0.3 }], amp: [0.012, 0.5, 0.8, 0.09], lp: { f: 2600, env: 0.4, a: 0.01, d: 0.3, s: 0.7, q: 0.7 }, vib: { hz: 5.2, cents: 8, after: 0.25 } })], harm: air(2600, { group: 'lead', lv: -24, plate: -10 })
     }
   }
