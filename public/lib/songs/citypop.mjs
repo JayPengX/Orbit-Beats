@@ -121,31 +121,33 @@ const DRUMS = drummer({ kick: -0.5, snare: -2.5, hats: -14, cymbal: -14, toms: -
   drums: { comp: { thr: -13, ratio: 2.6, atk: 0.016, rel: 0.1, mix: 0.6 }, drive: 0.2 }, plate: { secs: 1.7, damp: 6000 }, echo: { back: 0.32, dark: 4200 }, duck: 0.2, eq: [lo(90, 0.5), pk(320, -1.2, 0.8), hi(8000, 2.2)]
 });
 const brass = more => ({ play: 'synth', p: { osc: [{ w: 'saw', uni: 3, det: 10, wide: 0.7 }, { w: 'saw', semi: -12, g: 0.5 }], amp: [0.018, 0.25, 0.6, 0.07], lp: { f: 900, env: 2.1, a: 0.03, d: 0.18, s: 0.45, q: 0.8, vel: 0.8 }, hp: 200 }, ...more });
+// (Its middle taken down: a high chord cut short, with all its middle, sounds like a car behind you.)
+const twang = more => chops({ eq: [hp(240), pk(900, -4, 0.8), pk(3500, 3, 0.8)], rake: 0.013, ...more });
 export const BANDS = [
   {
     id: 'night', bpm: [104, 114], kit: 'studio', verse: ['stroll', 'glide'], hook: ['strut', 'stroll'], ...MIX, parts: {
-      ...DRUMS, bass: bassGuitar({ lv: -20 }), chords: rhodes({ lv: -18.5, plate: -16, eq: [hp(140), pk(320, -3, 0.8), pk(2000, 3, 0.8), hi(6000, 1.5)] }), chops: chops({ lv: -23 }), pad: silk({ lv: -25.5, plate: -11 }), riff: vibes({ lv: -25, plate: -13, echo: -14, pan: -0.3 }), hits: brass({ lv: -23.5, plate: -13, pan: -0.15 }),
+      ...DRUMS, bass: bassGuitar({ lv: -20 }), chords: rhodes({ lv: -18.5, plate: -16, eq: [hp(140), pk(320, -3, 0.8), pk(2000, 3, 0.8), hi(6000, 1.5)] }), chops: twang({ lv: -23 }), pad: silk({ lv: -25.5, plate: -11 }), riff: vibes({ lv: -25, plate: -13, echo: -14, pan: -0.3 }), hits: brass({ lv: -23.5, plate: -13, pan: -0.15 }),
       talk: picked('clean', { group: 'lead', rel: 0.14, lv: -20.5, plate: -14, echo: -15 }), soft: rhodes({ group: 'lead', lv: -19.5, plate: -13, echo: -14, sway: null }), solo: picked('clean', { group: 'lead', rel: 0.16, lv: -19, plate: -12, echo: -13, vib: { hz: 5, cents: 9, after: 0.22 } }),
       lead: [sung({ lv: -18.5 }), picked('clean', { group: 'lead', rel: 0.14, lv: -21.5, plate: -14, echo: -14 })], harm: sung({ lv: -23.5, plate: -13 })
     }
   },
   {
     id: 'glass', bpm: [106, 116], kit: 'studio', verse: ['glide', 'stroll'], hook: ['disco', 'glide'], ...MIX, parts: {
-      ...DRUMS, bass: bassGuitar({ lv: -20, drive: 0.7, eq: [hp(180), pk(1500, 3, 0.9), lp(5000)] }), chords: fm({ lv: -19, plate: -15 }), chops: chops({ lv: -23.5, pan: 0.34 }), pad: air(2600, { lv: -27, plate: -10 }), riff: fm({ lv: -25.5, plate: -13, echo: -13, pan: -0.3 }), hits: brass({ lv: -23, plate: -13, pan: -0.15 }),
+      ...DRUMS, bass: bassGuitar({ lv: -20, drive: 0.7, eq: [hp(180), pk(1500, 3, 0.9), lp(5000)] }), chords: fm({ lv: -19, plate: -15 }), chops: twang({ lv: -23.5, pan: 0.34 }), pad: air(2600, { lv: -27, plate: -10 }), riff: fm({ lv: -25.5, plate: -13, echo: -13, pan: -0.3 }), hits: brass({ lv: -23, plate: -13, pan: -0.15 }),
       talk: fm({ group: 'lead', lv: -20.5, plate: -13, echo: -14 }), soft: fm({ group: 'lead', lv: -20, plate: -13, echo: -14 }), solo: flute({ group: 'lead', lv: -19.5, plate: -12, echo: -13 }),
       lead: [sung({ lv: -18.5 }, { osc: [{ w: 'soft', uni: 3, det: 9, wide: 0.8 }, { w: 'tri', semi: 12, g: 0.25 }] }), fm({ group: 'lead', lv: -23, plate: -13, echo: -14 })], harm: brass({ group: 'lead', lv: -25, plate: -13 })
     }
   },
   {
     id: 'grand', bpm: [108, 118], kit: 'studio', verse: ['stroll', 'disco'], hook: ['disco', 'strut'], ...MIX, parts: {
-      ...DRUMS, bass: bassGuitar({ lv: -20 }), chords: cp80({ lv: -18.5, plate: -16 }), chops: chops({ lv: -23.5 }), pad: silk({ lv: -24.5, plate: -11 }), riff: picked('clean', { rel: 0.06, lv: -25, plate: -14, echo: -14, pan: -0.32 }), hits: strings({ rel: 0.12, soft: 0.01, lv: -23, plate: -12, pan: -0.1 }),
+      ...DRUMS, bass: bassGuitar({ lv: -20 }), chords: cp80({ lv: -18.5, plate: -16 }), chops: twang({ lv: -23.5 }), pad: silk({ lv: -24.5, plate: -11 }), riff: picked('clean', { rel: 0.06, lv: -25, plate: -14, echo: -14, pan: -0.32 }), hits: brass({ lv: -23.5, plate: -13, pan: -0.1 }),
       talk: nylon({ group: 'lead', lv: -20, plate: -14, echo: -15 }), soft: cp80({ group: 'lead', lv: -20, plate: -13, echo: -14 }), solo: vibes({ group: 'lead', lv: -19.5, plate: -12, echo: -13 }),
       lead: [flute({ group: 'lead', lv: -20, plate: -13, echo: -14 }), sung({ lv: -21.5 })], harm: strings({ group: 'lead', lv: -24.5, plate: -12 })
     }
   },
   {
     id: 'coastline', bpm: [104, 112], kit: 'studio', verse: ['glide', 'stroll'], hook: ['stroll', 'strut'], ...MIX, parts: {
-      ...DRUMS, bass: bassGuitar({ lv: -20 }), chords: [grand({ lv: -20, plate: -16 }), fm({ lv: -25, plate: -14 })], chops: chops({ lv: -23, pan: -0.3 }), pad: silk({ lv: -25.5, plate: -11 }), riff: rhodes({ lv: -24.5, plate: -13, echo: -14, pan: 0.28 }), hits: brass({ lv: -24, plate: -13, pan: 0.15 }),
+      ...DRUMS, bass: bassGuitar({ lv: -20 }), chords: [grand({ lv: -20, plate: -16 }), fm({ lv: -25, plate: -14 })], chops: twang({ lv: -23, pan: -0.3 }), pad: silk({ lv: -25.5, plate: -11 }), riff: rhodes({ lv: -24.5, plate: -13, echo: -14, pan: 0.28 }), hits: brass({ lv: -24, plate: -13, pan: 0.15 }),
       talk: rhodes({ group: 'lead', lv: -20, plate: -14, echo: -15, sway: null }), soft: grand({ group: 'lead', lv: -19.5, plate: -13, echo: -14 }), solo: grand({ group: 'lead', lv: -19, plate: -13, echo: -15 }),
       lead: [picked('clean', { group: 'lead', rel: 0.16, lv: -19.5, plate: -13, echo: -13, vib: { hz: 5, cents: 9, after: 0.22 } }), vibes({ group: 'lead', lv: -24, plate: -12, echo: -14 })], harm: rhodes({ group: 'lead', lv: -23.5, plate: -13, sway: null })
     }

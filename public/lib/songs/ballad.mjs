@@ -105,7 +105,7 @@ const KITS = {
     ...FX,
     k: { layers: [rec('punk.kick', { eq: [pk(70, 2, 1), pk(3600, -5, 0.8)] })], db: 0 }, s: { layers: [rec('punk.snare', { semi: -2, eq: [hp(120), pk(200, 2, 1), pk(4500, 1.5, 0.8)] })], db: 0 }, x: { layers: [rec('club.side')], db: -1 },
     h: { layers: [rec('punk.hat', { eq: [hi(9000, -1)] })], db: 0, pan: 0.22 }, o: { layers: [rec('punk.open', { len: 0.5 })], db: -2, pan: 0.22, choke: ['h', 'p', 'o'] }, p: { layers: [rec('punk.pedal')], db: -4, pan: 0.22 },
-    r: { layers: [rec('club.ride')], db: -2, pan: -0.25 }, b: { layers: [rec('club.ride')], db: -2, pan: -0.25 }, c: { layers: [rec('punk.crash')], db: -2, pan: -0.2 }, d: { layers: [rec('punk.crash', { semi: 1 })], db: -2, pan: 0.2 },
+    r: { layers: [rec('club.ride', { len: 0.4 })], db: -4, pan: -0.25 }, b: { layers: [rec('club.ride', { len: 0.4 })], db: -4, pan: -0.25 }, c: { layers: [rec('punk.crash')], db: -2, pan: -0.2 }, d: { layers: [rec('punk.crash', { semi: 1 })], db: -2, pan: 0.2 },
     t: { layers: [rec('punk.tomH')], db: 0, pan: 0.28 }, m: { layers: [rec('punk.tomM')], db: 0, pan: 0 }, f: { layers: [rec('punk.tomL')], db: 0, pan: -0.28 }
   }
 };
@@ -131,7 +131,7 @@ export const BANDS = [
   {
     id: 'porch', bpm: [66, 78], kit: 'hall', verse: ['soft', 'slow'], hook: ['wide', 'slow'], ...MIX, parts: {
       ...DRUMS, bass: bassGuitar({ lv: -22 }), left: left(nylon), riff: nylon({ lv: -20.5, plate: -14, pan: -0.12 }), chords: nylon({ lv: -23.5, plate: -14, rake: 0.012, pan: 0.25 }), pad: air(1700, { lv: -25, plate: -9 }),
-      talk: nylon({ group: 'lead', rel: 0.18, lv: -18.5, plate: -13 }), soft: nylon({ group: 'lead', rel: 0.18, lv: -18.5, plate: -12 }), lead: [grand({ group: 'lead', lv: -19, plate: -12, echo: -16 }), flute({ group: 'lead', lv: -23, plate: -10 })], harm: grand({ group: 'lead', lv: -22.5, plate: -12 }), solo: flute({ group: 'lead', lv: -19, plate: -11, echo: -14 })
+      talk: nylon({ group: 'lead', rel: 0.18, lv: -18.5, plate: -13 }), soft: nylon({ group: 'lead', rel: 0.18, lv: -18.5, plate: -12 }), lead: [grand({ group: 'lead', lv: -21, plate: -12, echo: -16 }), flute({ group: 'lead', lv: -25, plate: -10 })], harm: grand({ group: 'lead', lv: -22.5, plate: -12 }), solo: flute({ group: 'lead', lv: -19, plate: -11, echo: -14 })
     }
   },
   {

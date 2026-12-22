@@ -102,7 +102,7 @@ const KITS = {
   rim: {
     ...FX,
     k: { layers: [rec('club.kick', { eq: [lp(1800)] })], db: 0 }, s: { layers: [rec('club.snare')], db: -2 }, x: { layers: [rec('club.side')], db: 0, pan: -0.08 }, h: { layers: [rec('club.pedal')], db: -4, pan: 0.25 }, o: { layers: [rec('club.open', { len: 0.4 })], db: -4, pan: 0.25, choke: ['h'] },
-    z: { layers: [rec('perc.shaker1', { eq: [hp(2500), hi(8000, -2)] })], db: 0, pan: 0.32 }, r: { layers: [rec('club.ride')], db: 0, pan: -0.22 }, c: { layers: [rec('club.crash')], db: -4, pan: 0.2 },
+    z: { layers: [rec('perc.shaker1', { eq: [hp(2500), hi(8000, -2)] })], db: 0, pan: 0.32 }, r: { layers: [rec('club.ride', { len: 0.25 })], db: -3, pan: -0.22 }, c: { layers: [rec('club.crash')], db: -4, pan: 0.2 },
     t: { layers: [rec('perc.conga1', { eq: [hp(120)] })], db: 0, pan: 0.25 }, m: { layers: [rec('perc.conga2', { eq: [hp(120)] })], db: 0, pan: 0.2 }, f: { layers: [rec('perc.conga2', { semi: -3, eq: [hp(100)] })], db: 0, pan: 0.15 }
   }
 };

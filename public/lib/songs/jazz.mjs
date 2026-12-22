@@ -105,18 +105,18 @@ export function write(R, ask) {
 // ---- Its kits ----
 
 const KITS = {
-  // A small kit in a small club: the ride in front, everything else a comment.
+  // A small kit in a small club: the ride keeps time, everything else a comment. (The ride dry and low: stroke over ringing stroke turns into one long metal hum.)
   club: {
     ...FX,
     k: { layers: [rec('club.kick')], db: 0 }, s: { layers: [rec('club.snare')], db: 0 }, x: { layers: [rec('club.side')], db: 0 }, h: { layers: [rec('club.pedal')], db: 0, pan: 0.25 }, o: { layers: [rec('club.open', { len: 0.4 })], db: -2, pan: 0.25, choke: ['h'] },
-    r: { layers: [rec('club.ride')], db: 0, pan: -0.22 }, c: { layers: [rec('club.crash')], db: -2, pan: 0.2 },
+    r: { layers: [rec('club.ride', { len: 0.2 })], db: 0, pan: -0.22 }, c: { layers: [rec('club.crash')], db: -2, pan: 0.2 },
     t: { layers: [rec('club.tomH')], db: 0, pan: 0.25 }, m: { layers: [rec('club.tomH', { semi: -4 })], db: 0, pan: 0 }, f: { layers: [rec('club.tomL')], db: 0, pan: -0.25 }
   }
 };
 
 // ---- Its bands ----
 
-const DRUMS = drummer({ kick: -7, snare: -5, hats: -14, cymbal: -9, toms: -5 }, -13), MIX = mix({
+const DRUMS = drummer({ kick: -7, snare: -5, hats: -14, cymbal: -14, toms: -5 }, -13), MIX = mix({
   drums: { comp: { thr: -14, ratio: 1.8, atk: 0.02, rel: 0.12, mix: 0.5 }, drive: 0 }, bass: { comp: { thr: -20, ratio: 2.5, atk: 0.014, rel: 0.14 } }, music: { eq: [hp(120), pk(380, -1.5, 0.8)] },
   plate: { secs: 1.5, damp: 5200, pre: 0.016 }, room: { secs: 0.5, gain: 0.9 }, echo: { back: 0.2, dark: 3000 }, duck: 0, eq: [lo(90, 0.8), pk(300, -1, 0.8), hi(8000, 1.5)]
 });
@@ -131,7 +131,7 @@ export const BANDS = [
   {
     id: 'guitar', bpm: [122, 164], kit: 'club', ...MIX, parts: {
       ...DRUMS, bass, chords: organ([[-12, 0.6], [0, 1], [7, 0.4], [12, 0.45], [24, 0.12]], { lv: -22.5, chorus: { mix: 0.45, ms: 1.6, hz: 1.1 }, sway: [1, 0.14], plate: -18, room: -17, pan: -0.15, eq: [hp(170), pk(700, -1.5, 0.8), lp(4500)] }), pad: silk({ lv: -30, plate: -12 }),
-      lead: warm({ lv: -20, plate: -15 }), harm: vibes({ group: 'lead', lv: -25, plate: -13 }), solo: warm({ lv: -20, plate: -15 }), talk: vibes({ group: 'lead', lv: -21, plate: -14, room: -18 })
+      lead: warm({ lv: -20, plate: -15 }), harm: vibes({ group: 'lead', lv: -25, plate: -13 }), solo: warm({ lv: -20, plate: -15 }), talk: grand({ group: 'lead', lv: -20, plate: -16, room: -17, pan: 0.1 })
     }
   },
   {
@@ -141,7 +141,7 @@ export const BANDS = [
   },
   {
     id: 'flute', bpm: [124, 160], kit: 'club', ...MIX, parts: {
-      ...DRUMS, bass, chords: rhodes({ lv: -20, plate: -17, room: -18, pan: -0.15, eq: [hp(140), pk(320, -3, 0.8), pk(2000, 2.5, 0.8)] }), pad: silk({ lv: -29.5, plate: -12 }), lead: flute({ group: 'lead', lv: -20.5, plate: -13, room: -18 }), harm: vibes({ group: 'lead', lv: -25, plate: -13 }), solo: flute({ group: 'lead', lv: -20.5, plate: -13, room: -18 }), talk: rhodes({ group: 'lead', lv: -20.5, plate: -15, room: -18, sway: null })
+      ...DRUMS, bass, chords: rhodes({ lv: -20, plate: -17, room: -18, pan: -0.15, eq: [hp(140), pk(320, -3, 0.8), pk(2000, 2.5, 0.8)] }), pad: silk({ lv: -29.5, plate: -12 }), lead: flute({ group: 'lead', lv: -20.5, plate: -13, room: -18 }), harm: vibes({ group: 'lead', lv: -25, plate: -13 }), solo: flute({ group: 'lead', lv: -20.5, plate: -13, room: -18 }), talk: grand({ group: 'lead', lv: -20, plate: -16, room: -17, pan: 0.1 })
     }
   }
 ];

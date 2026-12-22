@@ -271,6 +271,21 @@ export function dust(secs, sr, { pops = 8, hiss = 0.03, seed = 41 } = {}) {
   }
   return { L: eq(L, sr, [['hp', 500, 0, 0.7], ['lp', 7000, 0, 0.7]]), R: eq(R, sr, [['hp', 500, 0, 0.7], ['lp', 7000, 0, 0.7]]) };
 }
+// A far shore: two slow waves of soft noise, each side its own, ending as quiet as it began so the next can follow on.
+export function surf(secs, sr, { hz = 620, seed = 23, floor = 0.22, waves = 2 } = {}) {
+  const n = Math.round(secs * sr), one = s => {
+    const x = new Float32Array(n), z = noiseOf(s), off = s % 5 ? 0.06 : -0.06;
+    let a = 0, b = 0, c = 0;
+    for (let i = 0; i < n; i++) {
+      // (In quicker than it goes out.)
+      const u = ((i / n) * waves) % 1, w = u < 0.4 + off ? u / (0.4 + off) : (1 - u) / (0.6 - off), e = w * w * (3 - 2 * w), k = 1 - Math.exp((-2 * Math.PI * hz * (0.55 + 0.9 * e)) / sr);
+      a += k * (z() - a); b += k * (a - b); c += 0.004 * (b - c);
+      x[i] = (b - c) * (floor + (1 - floor) * e);
+    }
+    return x;
+  };
+  return { L: one(seed), R: one(seed + 7) };
+}
 // Any sound backwards, ending on the beat (a crash sucked in before a downbeat).
 export function backwards({ L, R }, secs, sr) {
   const n = Math.min(L.length, Math.round(secs * sr)), take = x => { const y = x.slice(0, n).reverse(); for (let i = 0; i < n; i++) y[i] *= Math.min(1, (i / n) * 1.2) ** 1.5; const f = Math.round(0.006 * sr); for (let i = 0; i < f; i++) y[n - 1 - i] *= i / f; return y; };

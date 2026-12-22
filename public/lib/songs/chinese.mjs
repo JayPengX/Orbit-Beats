@@ -3,7 +3,7 @@
 import { chain, tune, chordsOver } from './book.mjs';
 import * as V from '../tones.mjs';
 import { page, pair, second, bandOf, bound, formOf, laid, hands, clear } from './page.mjs';
-import { FX, hp, lp, pk, hi, lo, rec, made, rhodes, bassGuitar, machine, mix, grand, nylon, felt, zither, flute, erhu, strings, silk } from './rack.mjs';
+import { FX, hp, lp, pk, hi, rec, made, rhodes, bassGuitar, machine, mix, grand, nylon, felt, zither, flute, erhu, strings, silk } from './rack.mjs';
 
 // ---- What it is made of ----
 
@@ -151,7 +151,7 @@ export const BANDS = [
   {
     id: 'courtyard', bpm: [80, 92], kit: 'hall', beats: ['drum', 'slate'], ...MIX, parts: {
       ...DRUMS, run: RUN, bass: bassGuitar({ lv: -21 }), riff: nylon({ lv: -22.5, plate: -14, pan: 0.2 }), chords: rhodes({ lv: -20.5, plate: -15 }), pad: silk({ lv: -26.5, plate: -11 }),
-      talk: flute({ group: 'lead', lv: -19.5, plate: -12, echo: -15 }), soft: zither({ group: 'lead', lv: -19.5, plate: -12, echo: -15 }), lead: [zither({ group: 'lead', lv: -18.5, plate: -12, echo: -14 }), felt({ group: 'lead', lv: -21.5, plate: -13 })], harm: rhodes({ group: 'lead', lv: -22.5, plate: -13, sway: null }), solo: erhu({ lv: -19.5 })
+      talk: flute({ group: 'lead', lv: -19.5, plate: -12, echo: -15 }), soft: zither({ group: 'lead', lv: -19.5, plate: -12, echo: -15 }), lead: [zither({ group: 'lead', lv: -20, plate: -12, echo: -14 }), felt({ group: 'lead', lv: -23, plate: -13 })], harm: rhodes({ group: 'lead', lv: -22.5, plate: -13, sway: null }), solo: erhu({ lv: -19.5 })
     }
   },
   {
