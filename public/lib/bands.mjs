@@ -176,19 +176,20 @@ export const BANDS = {
     {
       id: 'loud', kit: 'punk', ...punkMix, sounds: { s: { layers: [rec('punk.snare', { semi: 1, len: 0.45 })], db: 0 } }, parts: {
         ...punkDrums, gtrL: gtr('L'), gtrR: gtr('R', { amp: { drive: 10, bite: 1 } }),
-        bass: bassGuitar({ drive: 1.1, lv: -20 }, { duck: 0.2, duckFor: 0.2 }),
+        bass: pickBass({ p: { osc: [{ w: 'saw', sync: true }, { w: 'square', semi: -12, g: 0.4, sync: true }], amp: [0.002, 0.45, 0.6, 0.03], lp: { f: 360, env: 2.4, a: 0.001, d: 0.12, s: 0.3, q: 1, poles: 4, vel: 0.8, key: 0.5 }, drive: 1 } }),
         pick: { play: 'guitar', side: 'R', amp: { drive: 4, bite: 1 }, pan: 0.3, lv: -22, room: -16, echo: -20 },
-        lead: { group: 'lead', play: 'guitar', side: 'L', add: [-12], amp: { drive: 27, sing: 9, mid: 2.5, dark: 0.15 }, vib: { hz: 5.6, cents: 14, after: 0.2 }, pan: 0, lv: -18, plate: -15, echo: -16 },
-        harm: { group: 'lead', play: 'guitar', side: 'R', amp: { drive: 25, sing: 8, mid: 2, dark: 0.2 }, vib: { hz: 5.2, cents: 12, after: 0.25 }, pan: 0.35, lv: -21, plate: -14, echo: -18 }
+        // (High lines are the right guitar's, gently driven: the left one up there, or either with more, sounds like a car's horn.)
+        lead: { group: 'lead', play: 'guitar', side: 'R', amp: { drive: 16, mid: 3, bite: 1 }, vib: { hz: 5.6, cents: 14, after: 0.2 }, pan: 0, lv: -18, plate: -15, echo: -16 },
+        harm: { group: 'lead', play: 'guitar', side: 'R', amp: { drive: 14, mid: 2 }, vib: { hz: 5.2, cents: 12, after: 0.25 }, pan: 0.35, lv: -21, plate: -14, echo: -18 }
       }
     },
     {
       id: 'tight', kit: 'punk', ...punkMix, sounds: { s: { layers: [rec('punk.snare', { semi: 2, len: 0.4 })], db: 0 } }, parts: {
         ...punkDrums, gtrL: gtr('L', { amp: { drive: 9, bite: 1.5 } }), gtrR: gtr('R', { amp: { drive: 10, mid: 1 } }),
         bass: pickBass(),
-        pick: { play: 'guitar', side: 'L', amp: { drive: 3, bite: 1.5 }, pan: -0.3, lv: -22, room: -16, echo: -18 },
+        pick: { play: 'guitar', side: 'R', amp: { drive: 3, bite: 1.5 }, pan: -0.3, lv: -22, room: -16, echo: -18 },
         lead: { group: 'lead', play: 'guitar', side: 'R', amp: { drive: 28, sing: 9, mid: 3, dark: 0.1 }, vib: { hz: 5.5, cents: 15, after: 0.18 }, pan: 0, lv: -18, plate: -14, echo: -14 },
-        harm: { group: 'lead', play: 'guitar', side: 'L', amp: { drive: 25, sing: 8, mid: 2, dark: 0.2 }, vib: { hz: 5.2, cents: 12, after: 0.25 }, pan: -0.35, lv: -21, plate: -14, echo: -18 }
+        harm: { group: 'lead', play: 'guitar', side: 'R', amp: { drive: 14, mid: 2 }, vib: { hz: 5.2, cents: 12, after: 0.25 }, pan: -0.35, lv: -21, plate: -14, echo: -18 }
       }
     },
     {
@@ -196,9 +197,9 @@ export const BANDS = {
         ...punkDrums, gtrL: gtr('L', { amp: { drive: 6, bite: 1, low: -1 } }), gtrR: gtr('R', { amp: { drive: 8 } }),
         bass: pickBass({ p: { osc: [{ w: 'saw', sync: true }, { w: 'square', g: 0.4, sync: true }], amp: [0.002, 0.5, 0.5, 0.03], lp: { f: 480, env: 1.8, a: 0.001, d: 0.1, s: 0.3, q: 0.9, poles: 4, vel: 0.8, key: 0.4 }, drive: 0.3 } }),
         pick: { play: 'guitar', side: 'R', amp: { drive: 2, bite: 2 }, chorus: { mix: 0.3 }, pan: 0.25, lv: -21.5, room: -14, echo: -17 },
-        // (A synthesizer sings it: the old punk bands' organ-like one.)
-        lead: [{ group: 'lead', play: 'synth', p: { osc: [{ w: 'saw', uni: 2, det: 7, wide: 0.4 }, { w: 'square', semi: -12, g: 0.6 }], amp: [0.006, 0.6, 0.75, 0.06], lp: { f: 1700, env: 1.3, a: 0.004, d: 0.2, s: 0.55, q: 1.2, key: 0.3 }, hp: 200, vib: { hz: 5.6, cents: 13, after: 0.2 }, drive: 0.6 }, eq: [pk(1500, 2, 0.9)], lv: -19.5, plate: -15, echo: -16 }, { group: 'lead', play: 'guitar', side: 'L', amp: { drive: 25, sing: 8, mid: 2, dark: 0.2 }, vib: { hz: 5.6, cents: 12, after: 0.2 }, pan: -0.15, lv: -21.5, plate: -16 }],
-        harm: { group: 'lead', play: 'guitar', side: 'R', amp: { drive: 25, sing: 8, mid: 2, dark: 0.2 }, vib: { hz: 5.2, cents: 12, after: 0.25 }, pan: 0.35, lv: -21, plate: -14, echo: -18 }
+        // (Two strings an octave apart, the way these bands play a tune.)
+        lead: { group: 'lead', play: 'guitar', side: 'R', add: [-12], amp: { drive: 12, mid: 2 }, vib: { hz: 5.6, cents: 12, after: 0.2 }, pan: 0, lv: -18, plate: -15, echo: -16 },
+        harm: { group: 'lead', play: 'guitar', side: 'R', amp: { drive: 14, mid: 2 }, vib: { hz: 5.2, cents: 12, after: 0.25 }, pan: 0.35, lv: -21, plate: -14, echo: -18 }
       }
     }
   ],

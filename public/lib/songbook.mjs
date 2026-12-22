@@ -38,7 +38,7 @@ const C = {
   Fmaj9: ['Fmaj9', 'F', V('A3 C4 E4 G4')], Fmaj9lo: ['Fmaj9', 'F', V('G3 A3 C4 E4')], Fmaj7: ['Fmaj7', 'F', V('F3 A3 C4 E4')],
   G: ['Gadd9', 'G', V('A3 B3 D4 G4')], Glo: ['Gadd9', 'G', V('G3 A3 B3 D4')], G13: ['G13', 'G', V('F3 A3 B3 E4')], G6: ['G6', 'G', V('G3 B3 D4 E4')], Gsus: ['Gsus4', 'G', V('G3 C4 D4 G4')],
   Em7: ['Em7', 'E', V('G3 B3 D4 G4')], Em7lo: ['Em7', 'E', V('G3 B3 D4 E4')], Em11: ['Em11', 'E', V('G3 A3 B3 D4')],
-  Am9: ['Am9', 'A', V('G3 B3 C4 E4')], Am7: ['Am7', 'A', V('A3 C4 E4 G4')], Am: ['Am', 'A', V('A3 C4 E4 A4')],
+  Am9: ['Am9', 'A', V('G3 B3 C4 E4')], Am7: ['Am7', 'A', V('A3 C4 E4 G4')], Am7lo: ['Am7', 'A', V('G3 A3 C4 E4')], Am: ['Am', 'A', V('A3 C4 E4 A4')],
   Dm9: ['Dm9', 'D', V('F3 A3 C4 E4')], Cmaj9: ['Cmaj9', 'C', V('E3 G3 B3 D4')], Cadd9: ['Cadd9', 'C', V('G3 C4 D4 E4')], CE: ['C/E', 'E', V('G3 C4 D4 G4')],
   E7: ['E7#9', 'E', V('G#3 B3 D4 G4')], Gm9: ['Gm9', 'G', V('Bb3 D4 F4 A4')], C13: ['C13', 'C', V('Bb3 D4 E4 A4')], D9: ['D9', 'D', V('F#3 A3 C4 E4')], Bbmaj7: ['Bbmaj7', 'Bb', V('A3 Bb3 D4 F4')]
 };
@@ -53,15 +53,16 @@ const loop = (id, each, ...chords) => ({ id, chords: chords.map(c => (Array.isAr
 // ---- K-pop: bright, syncopated in sixteenths, a hook of a few notes with air round it ----
 
 export const KPOP = {
+  // (No half step inside a chord here: a saw holds it, and it rubs. The Rhodes of the D&B below may have one.)
   loops: [
-    loop('4536', 1, C.Fmaj9, C.G, C.Em7, C.Am9),
-    loop('6415', 1, C.Am9, C.Fmaj9lo, C.Cadd9, C.Glo),
+    loop('4536', 1, C.Fmaj9, C.G, C.Em7, C.Am7lo),
+    loop('6415', 1, C.Am7, C.Fmaj9lo, C.Cadd9, C.Glo),
     loop('4321', 1, C.Fmaj9, C.Em7, C.Dm9, C.Cmaj9),
-    loop('4361', 1, C.Fmaj9, C.E7, C.Am9, [C.Gm9, 0.5], [C.C13, 0.5]),
-    loop('2516', 1, C.Dm9, C.G13, C.Cmaj9, C.Am9),
+    loop('4361', 1, C.Fmaj9, C.E7, C.Am7, [C.Gm9, 0.5], [C.C13, 0.5]),
+    loop('2516', 1, C.Dm9, C.G13, C.Cmaj9, C.Am7lo),
     loop('4561', 1, C.Fmaj9, C.G, C.Am7, C.CE),
-    loop('6345', 1, C.Am9, C.Em7lo, C.Fmaj9lo, C.Glo),
-    loop('1625', 1, C.Cmaj9, C.Am9, C.Dm9, C.G13)
+    loop('6345', 1, C.Am7, C.Em7lo, C.Fmaj9lo, C.Glo),
+    loop('1625', 1, C.Cmaj9, C.Am7lo, C.Dm9, C.G13)
   ],
   hooks: [
     { id: 'skip', a: 'G5:3 G5:3 A5:2 G5:2 E5:2 -:2 D5:2 | E5:6 -:4 C5:2 D5:2 E5:2', turn: 'D5:6 -:4 C5:2 D5:2 E5:2', b: 'G5:3 G5:3 A5:2 B5:3 A5:3 G5:2 | E5:3 G5:3 A5:6 -:4' },
@@ -78,13 +79,13 @@ export const KPOP = {
   // The climb into the hook: its own chords, and a line over them that rises.
   pres: [
     { id: 'stairs', loop: loop('2345', 1, C.Dm9, C.Em7lo, C.Fmaj9lo, C.Gsus), line: 'A4:4 C5:4 D5:2 E5:4 -:2 | G5:4 E5:4 D5:4 -:4 | C5:4 D5:2 E5:4 G5:4 -:2 | G5:4 A5:4 D5:4 -:4' },
-    { id: 'knock', loop: loop('4563', 1, C.Fmaj9lo, C.Glo, C.Am9, C.Em7lo), line: 'E5:2 E5:2 E5:2 D5:2 E5:4 -:4 | D5:2 D5:2 D5:2 B4:2 D5:4 -:4 | C5:2 C5:2 C5:2 B4:2 C5:4 E5:4 | D5:4 E5:4 G5:4 -:4' },
-    { id: 'lean', loop: loop('2425', 1, C.Dm9, C.Fmaj9lo, C.Am9, C.Gsus), line: '-:4 F5:4 E5:4 D5:4 | E5:8 C5:4 -:4 | -:4 E5:4 D5:4 C5:4 | D5:8 G5:4 -:4' }
+    { id: 'knock', loop: loop('4563', 1, C.Fmaj9lo, C.Glo, C.Am7, C.Em7lo), line: 'E5:2 E5:2 E5:2 D5:2 E5:4 -:4 | D5:2 D5:2 D5:2 B4:2 D5:4 -:4 | C5:2 C5:2 C5:2 B4:2 C5:4 E5:4 | D5:4 E5:4 G5:4 -:4' },
+    { id: 'lean', loop: loop('2425', 1, C.Dm9, C.Fmaj9lo, C.Am7, C.Gsus), line: '-:4 F5:4 E5:4 D5:4 | E5:8 C5:4 -:4 | -:4 E5:4 D5:4 C5:4 | D5:8 G5:4 -:4' }
   ],
   // The bridge: slower, the band gone.
   bridges: [
     { id: 'dusk', loop: loop('4321b', 1, C.Fmaj9, C.Em7, C.Dm9, C.Cmaj9), line: '-:4 E5:4 D5:4 C5:4 | B4:10 -:6 | -:4 C5:4 A4:4 C5:4 | D5:10 -:6' },
-    { id: 'window', loop: loop('6425', 1, C.Am9, C.Fmaj9lo, C.Dm9, C.Gsus), line: 'E5:6 D5:6 B4:4 | C5:10 -:6 | A4:6 C5:6 E5:4 | D5:10 -:6' }
+    { id: 'window', loop: loop('6425', 1, C.Am7, C.Fmaj9lo, C.Dm9, C.Gsus), line: 'E5:6 D5:6 B4:4 | C5:10 -:6 | A4:6 C5:6 E5:4 | D5:10 -:6' }
   ],
   // A verse's figure on the chord's own notes: 0 to 3 the voicing from below, 4 and 5 its lowest two an octave up.
   riffs: [

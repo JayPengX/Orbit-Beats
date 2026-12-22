@@ -288,5 +288,10 @@ export function playScore(score, bank, sr = 32000, opts = {}) {
   for (let i = 0; i < L.length; i++) (L[i] *= g), (R[i] *= g);
   T.squeeze(L, R, sr, { thr: -13, ratio: 1.8, atk: 0.03, rel: 0.16, knee: 8, ...m.comp });
   master({ L, R }, sr);
-  return { sr, L, R };
+  // (It ends once it has died away, under -45 dBFS, not some silent seconds later.)
+  const w = Math.round(0.05 * sr), faint = 2 * w * 10 ** -4.5;
+  let end = L.length;
+  for (let e = 0; end > w && e < faint; ) { e = 0; for (let i = end - w; i < end; i++) e += L[i] * L[i] + R[i] * R[i]; if (e < faint) end -= w; }
+  for (let i = 0, f = Math.min(end, 2 * w); i < f; i++) { const k = i / f; L[end - 1 - i] *= k; R[end - 1 - i] *= k; }
+  return { sr, L: L.slice(0, end), R: R.slice(0, end) };
 }
