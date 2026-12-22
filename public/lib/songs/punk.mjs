@@ -73,10 +73,10 @@ const FORMS = [
   [['riff', 8], ['verse', 16], ['hook', 8], ['verse', 8, { more: true }], ['pre', 8], ['hook', 16], ['bridge', 16], ['pre', 4], ['hook', 16, { last: true }], ['riff', 4], ['end', 2]]
 ];
 export function write(R, ask) {
-  const pick = R.choice, B = BOOK, beat = pick(B.beats), bpm = ask.bpm ?? R.int(...beat.bpm), { hook, loop, lead } = pair(B, ask, pick);
-  const verse = pick(B.verses), pre = pick(B.pres), band = bandOf(BANDS, ask, pick), form = laid(pick(FORMS)), bars = form.at(-1).at + form.at(-1).bars;
+  const pick = R.choice, B = BOOK, beat = pick(B.beats), pace = R.int(...beat.bpm), bpm = ask.bpm ?? pace, { hook, loop, lead } = pair(B, ask, pick);
+  const verse = pick(B.verses), pre = pick(B.pres), band = bandOf(BANDS, ask, pick), form = laid(pick(FORMS), bpm, ask), bars = form.at(-1).at + form.at(-1).bars;
   // (The guitars' lowest string is E: the key puts the hook's roots on the low strings and its tune where a guitar sings.)
-  const top = Math.max(...lead.map(q => q.m)), keys = [-5, -4, -3, -2, 0, 2].filter(k => top + k <= 81 && top + k >= 74), key = ask.key ?? pick(keys.length ? keys : [-3]);
+  const top = Math.max(...lead.map(q => q.m)), keys = [-5, -4, -3, -2, 0, 2].filter(k => top + k <= 81 && top + k >= 74), key = pick(keys.length ? keys : [-3]) + (ask.shift || 0);
   const P = page(R, { bpm }), strumV = pick(B.strums.verse), strumH = pick(B.strums.hook), strumP = pick(B.strums.pre), wide = pick(B.strums.wide), riff = pick(B.riffs), low = [pick(B.bass), pick(B.bass)];
   const E = 40 - key;   // the low string, in the key it is written in
   const shape = pc => { const r = deep(pc, E); return [r, r + 7, r + 12]; };

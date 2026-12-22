@@ -78,9 +78,9 @@ const FORMS = [
   [['intro', 8], ['hook', 8], ['hook', 8, { more: true }], ['break', 8], ['hook', 8, { more: true }], ['verse', 8], ['verse', 8, { more: true }], ['break', 8], ['verse', 8, { more: true }], ['verse', 8], ['verse', 8, { more: true }], ['hook', 8, { more: true }], ['hook', 8, { more: true }], ['break', 8], ['hook', 8, { more: true, last: true }], ['outro', 4]]
 ];
 export function write(R, ask) {
-  const pick = R.choice, B = BOOK, { hook, loop, lead } = pair(B, ask, pick), band = bandOf(BANDS, ask, pick), bpm = ask.bpm ?? R.int(...band.bpm), mid = pick(B.breaks), beat = pick(B.beats), walk = pick(B.walks), two = pick(B.twos);
+  const pick = R.choice, B = BOOK, { hook, loop, lead } = pair(B, ask, pick), band = bandOf(BANDS, ask, pick), pace = R.int(...band.bpm), bpm = ask.bpm ?? pace, mid = pick(B.breaks), beat = pick(B.beats), walk = pick(B.walks), two = pick(B.twos);
   // (The faster it goes, the straighter the eighths.)
-  const shuffle = Math.max(0.58, Math.min(0.67, 0.67 - ((bpm - 125) * 0.08) / 75)), solos = B.solos.map(h => second([h], loop, null, pick)).filter(Boolean), form = laid(formOf(FORMS, bpm, pick)), bars = form.at(-1).at + form.at(-1).bars, top = Math.max(...lead.map(q => q.m)), key = ask.key ?? R.int(74 - top, 80 - top);
+  const shuffle = Math.max(0.58, Math.min(0.67, 0.67 - ((bpm - 125) * 0.08) / 75)), solos = B.solos.map(h => second([h], loop, null, pick)).filter(Boolean), form = laid(formOf(FORMS, pace, pick), bpm, ask), bars = form.at(-1).at + form.at(-1).bars, top = Math.max(...lead.map(q => q.m)), key = R.int(74 - top, 80 - top) + (ask.shift || 0);
   const P = page(R, { bpm, shuffle }), H = hands(P, { R, LO: 34 - key }), comps = [pick(B.comps), pick(B.comps)], from = R.int(0, 5);
   let turn = 0;
   const { id: _, ...ride } = beat;

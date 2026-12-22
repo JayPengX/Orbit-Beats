@@ -57,8 +57,8 @@ const FORMS = [
   [['tease', 8], ['hook', 8], ['verse', 8], ['hook', 8, { more: true }], ['verse', 8, { more: true }], ['break', 8], ['hook', 8, { more: true }], ['hook', 8, { more: true, last: true }], ['outro', 4]]
 ];
 export function write(R, ask) {
-  const pick = R.choice, B = BOOK, bpm = ask.bpm ?? R.int(...B.bpm), { hook, loop, lead } = pair(B, ask, pick), band = bandOf(BANDS, ask, pick), mid = pick(B.breaks), groove = GROOVES[pick(band.beats)], swing = band.swing + 0.04 * R.random();
-  const form = laid(pick(FORMS)), bars = form.at(-1).at + form.at(-1).bars, top = Math.max(...lead.map(q => q.m)), key = ask.key ?? R.int(74 - top, 80 - top);
+  const pick = R.choice, B = BOOK, pace = R.int(...B.bpm), bpm = ask.bpm ?? pace, { hook, loop, lead } = pair(B, ask, pick), band = bandOf(BANDS, ask, pick), mid = pick(B.breaks), groove = GROOVES[pick(band.beats)], swing = band.swing + 0.04 * R.random();
+  const form = laid(pick(FORMS), bpm, ask), bars = form.at(-1).at + form.at(-1).bars, top = Math.max(...lead.map(q => q.m)), key = R.int(74 - top, 80 - top) + (ask.shift || 0);
   const P = page(R, { bpm, swing }), H = hands(P, { R, LO: 33 - key }), comp = pick(B.comps), riffs = [pick(B.riffs), pick(B.riffs)], low = [pick(B.bass), pick(B.bass)], fill = S => H.bar(S.at + S.bars - 1, pick(FILLS.hiphop));
   // (The needle down: the band comes out of its own record, and goes back in.)
   P.sweep('music', [0, 1100], [form[0].bars - 1, 2600], [form[0].bars, 15000]);

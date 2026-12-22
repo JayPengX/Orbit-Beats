@@ -76,8 +76,8 @@ const FORMS = [
   [['intro', 8], ['groove', 8, { more: true }], ['hook', 8], ['groove', 8, { more: true }], ['hook', 8, { more: true }], ['break', 16], ['build', 4], ['hook', 8, { more: true, last: true }], ['hook', 8, { more: true, last: true }], ['groove', 8, { more: true }], ['outro', 8]]
 ];
 export function write(R, ask) {
-  const pick = R.choice, B = BOOK, beat = pick(B.beats), bpm = ask.bpm ?? R.int(...beat.bpm), { hook, loop, lead } = pair(B, ask, pick), band = bandOf(BANDS, ask, pick), mid = pick(B.breaks);
-  const form = laid(pick(FORMS)), bars = form.at(-1).at + form.at(-1).bars, top = Math.max(...lead.map(q => q.m)), key = ask.key ?? R.int(76 - top, 82 - top);
+  const pick = R.choice, B = BOOK, beat = pick(B.beats), pace = R.int(...beat.bpm), bpm = ask.bpm ?? pace, { hook, loop, lead } = pair(B, ask, pick), band = bandOf(BANDS, ask, pick), mid = pick(B.breaks);
+  const form = laid(pick(FORMS), bpm, ask), bars = form.at(-1).at + form.at(-1).bars, top = Math.max(...lead.map(q => q.m)), key = R.int(76 - top, 82 - top) + (ask.shift || 0);
   const P = page(R, { bpm, swing: beat.swing }), H = hands(P, { R, LO: 28 - key }), comp = [pick(B.comps), pick(B.comps)], riffs = [pick(B.riffs), pick(B.riffs)], low = [pick(B.bass), pick(B.bass)];
   // (The filter over the band: shut at the start, open by the first groove, shut again as it leaves.)
   P.sweep('music', [0, 900], [form[0].bars - 1, 5200], [form[0].bars, 15000]);

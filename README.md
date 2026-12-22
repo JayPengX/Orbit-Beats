@@ -152,7 +152,22 @@ Push to `main`. GitHub Actions runs the tests, stamps every file with its conten
 
 ## Credits
 
-Recorded instruments from the MusyngKite soundfont (CC BY-SA 3.0), strings from VSCO 2 Community Edition (CC0) and piano from the Salamander Grand Piano (CC BY 3.0); drum kits from Virtuosity Drums, a TR-808 sampled by Michael Fischer, and Sonic Pi (CC0). Full credits are in the app's ? sheet.
+The songs' bands play recordings by people who share them:
+
+- Electric bass and guitars: Growlybass, Black And Green Guitars and Emilyguitar, [Karoryfer Samples](https://github.com/sfzinstruments/karoryfer.growlybass) (CC0)
+- Rhodes: [jRhodes3d](https://github.com/sfzinstruments/jlearman.jRhodes3d), Jeff Learman (CC BY 4.0)
+- Piano: [Salamander Grand Piano](https://github.com/sfzinstruments/SalamanderGrandPiano), Alexander Holm (CC BY 3.0)
+- Wurlitzer and CP80: [E-Pianos](https://github.com/sfzinstruments/GregSullivan.E-Pianos), Greg Sullivan (CC BY 3.0)
+- Strings: [Sonatina Symphonic Orchestra](https://github.com/peastman/sso), Mattias Westlund (CC Sampling Plus 1.0)
+- Drums: [Naked Drums](https://github.com/sfzinstruments/WilkinsonAudio.NakedDrums), Wilkinson Audio (CC BY 4.0); the TR-808 by Michael Fischer and Sonic Pi's electronic kit (CC0); hand drums from Virtuosity Drums, Versilian Studios and Karoryfer Samples (CC0)
+- The drummers' beats: the [Groove MIDI Dataset](https://magenta.tensorflow.org/datasets/groove), Google LLC (CC BY 4.0)
+- Double bass: [© 2013 D. Smolken](https://github.com/sfzinstruments/dsmolken.double-bass) (royalty-free)
+- Classical guitar: [FreePats](https://github.com/freepats/spanish-classical-guitar) (CC0)
+- Zither, vibraphone, upright piano, FM piano: [VCSL](https://github.com/sgossner/VCSL), Versilian Studios (CC0); flute: [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) (CC0)
+- Erhu: [aliexpress-erhu](https://github.com/sfzinstruments/aliexpress-erhu), sfzinstruments (CC0)
+- The Studio's and older songs' instruments: the MusyngKite soundfont (CC BY-SA 3.0)
+
+All were cut to length, tuned, evened and made smaller. The same list is in the app's ? sheet.
 
 ## Part of Orbit
 

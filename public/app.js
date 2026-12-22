@@ -41,6 +41,7 @@ import { mountRadio } from './lib/radioview.mjs';
 import { mountGame } from './lib/gameview.mjs';
 import { recordsOf } from './lib/game.mjs';
 import { TERM_ORDER, TOUR, EXAMPLES, term, info } from './lib/help.mjs';
+import { CREDITS } from './lib/credits.mjs';
 import * as kitQ from '#kit/orbit.mjs';
 import { icon, inner } from './lib/icons.mjs';
 import { createPlayer, coverOfTrack } from './lib/player.mjs';
@@ -2610,6 +2611,19 @@ function wordsSheet() {
     ])
   });
 }
+// Whose recordings Beats plays (lib/credits.mjs), each a link to its maker's page.
+function creditsSheet() {
+  sheet({
+    title: W('聲音來源', 'Sound credits'),
+    closeLabel: W('關閉', 'Close'),
+    body: [
+      h('div', { class: 'card sheet-card' }, [
+        h('ul', { class: 'terms credits' }, CREDITS.map(([what, whose, licence, href]) => h('li', {}, [h('a', { href, target: '_blank', rel: 'noopener' }, [h('div', {}, [h('b', { text: W(...what) }), h('small', {}, [h('span', { lang: 'en', text: `${whose} · ${licence}` })])]), h('span', { class: 'chev', 'aria-hidden': 'true', html: icon('chevron') })])])))
+      ]),
+      h('p', { class: 'sheet-credit', text: W('錄音都經過剪裁、調音和壓縮。', 'Every recording was cut, tuned and made smaller for the app.') })
+    ]
+  });
+}
 function helpSheet() {
   const row = (label, onclick) => h('button', { class: 'more-row row', type: 'button', onclick }, [h('span', { class: 'label', text: label }), h('span', { class: 'chev', 'aria-hidden': 'true', html: icon('chevron') })]);
   const cards = TOUR.map(x => {
@@ -2625,8 +2639,7 @@ function helpSheet() {
     closeLabel: W('關閉', 'Close'),
     body: [
       h('div', { class: 'card sheet-card tours' }, cards),
-      h('div', { class: 'card sheet-card' }, [row(W('名詞小辭典', 'Music words'), () => wordsSheet()), row(W('完整說明', 'The full guide'), () => (s.close(), kitQ.openHelp(q)))]),
-      h('p', { class: 'sheet-credit' }, en ? ['Recorded instruments: the MusyngKite soundfont (CC BY-SA 3.0), via gleitz/midi-js-soundfonts; strings: VSCO 2 Community Edition (Versilian Studios, CC0); piano: the Salamander Grand Piano (Alexander Holm, CC BY 3.0). Drums: Virtuosity Drums (Versilian Studios, Karoryfer Samples), the TR-808 by Michael Fischer, Sonic Pi (CC0).'] : ['樂器錄音：MusyngKite 音色庫（CC BY-SA 3.0），經 ', h('span', { lang: 'en', text: 'gleitz/midi-js-soundfonts' }), '；弦樂：VSCO 2 Community Edition（Versilian Studios，CC0）；鋼琴：Salamander Grand Piano（Alexander Holm，CC BY 3.0）。鼓組：Virtuosity Drums（Versilian Studios、Karoryfer Samples）、Michael Fischer 的 TR-808、Sonic Pi（CC0）。'])
+      h('div', { class: 'card sheet-card' }, [row(W('名詞小辭典', 'Music words'), () => wordsSheet()), row(W('完整說明', 'The full guide'), () => (s.close(), kitQ.openHelp(q)))])
     ]
   });
 }

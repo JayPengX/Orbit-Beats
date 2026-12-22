@@ -70,8 +70,8 @@ const FORMS = [
   [['tease', 8], ['verse', 8], ['pre', 4], ['hook', 8], ['hook', 8, { more: true }], ['verse', 8, { more: true }], ['pre', 4], ['hook', 8, { more: true }], ['break', 8], ['pre', 4], ['hook', 8, { more: true }], ['hook', 8, { more: true, last: true }], ['outro', 8]]
 ];
 export function write(R, ask) {
-  const pick = R.choice, B = BOOK, { hook, loop, lead } = pair(B, ask, pick), band = bandOf(BANDS, ask, pick), bpm = ask.bpm ?? R.int(...band.bpm), pre = pick(B.pres), mid = pick(B.breaks), talk = second(B.verses, loop, ask.verse, pick), beats = [GROOVES[pick(band.verse)], GROOVES[pick(band.hook)]];
-  const form = laid(pick(FORMS)), bars = form.at(-1).at + form.at(-1).bars, top = Math.max(...lead.map(q => q.m)), key = ask.key ?? R.int(75 - top, 81 - top);
+  const pick = R.choice, B = BOOK, { hook, loop, lead } = pair(B, ask, pick), band = bandOf(BANDS, ask, pick), pace = R.int(...band.bpm), bpm = ask.bpm ?? pace, pre = pick(B.pres), mid = pick(B.breaks), talk = second(B.verses, loop, ask.verse, pick), beats = [GROOVES[pick(band.verse)], GROOVES[pick(band.hook)]];
+  const form = laid(pick(FORMS), bpm, ask), bars = form.at(-1).at + form.at(-1).bars, top = Math.max(...lead.map(q => q.m)), key = R.int(75 - top, 81 - top) + (ask.shift || 0);
   const P = page(R, { bpm }), H = hands(P, { R, LO: 36 - key }), comps = [pick(B.comps), pick(B.comps)], riff = pick(B.riffs), strum = pick(B.strum), low = [pick(B.basses), pick(B.basses)], fill = S => H.bar(S.at + S.bars - 1, pick(FILLS.pop), { v: 0.9 });
 
   form.forEach((S, i) => {

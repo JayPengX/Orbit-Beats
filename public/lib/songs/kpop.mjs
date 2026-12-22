@@ -110,11 +110,11 @@ const FORMS = [
   [['intro', 8], ['verse', 8], ['pre', 8], ['hook', 8], ['hook', 8, { more: true }], ['verse', 8, { half: true }], ['verse', 8, { more: true }], ['pre', 8], ['hook', 8], ['hook', 8, { more: true }], ['bridge', 8], ['hook', 8, { more: true, last: true }], ['outro', 8]]
 ];
 export function write(R, ask) {
-  const pick = R.choice, B = BOOK, kind = pick(['four', 'four', 'step', 'club']), beat = B.beats[kind], bpm = ask.bpm ?? R.int(...beat.bpm);
+  const pick = R.choice, B = BOOK, kind = pick(['four', 'four', 'step', 'club']), beat = B.beats[kind], pace = R.int(...beat.bpm), bpm = ask.bpm ?? pace;
   const { hook, loop, lead } = pair(B, ask, pick), pre = pick(B.pres), bridge = pick(B.bridges);
   // (The verse on the hook's chords, or on others that share its feel.)
-  const verseLoop = R.random() < 0.45 ? loop : pick(B.loops), band = bandOf(BANDS, ask, pick), top = Math.max(...lead.map(q => q.m)), key = ask.key ?? R.int(77 - top, 83 - top);
-  const P = page(R, { bpm, swing: beat.swing }), form = laid(pick(FORMS)), riffs = [pick(B.riffs), pick(B.riffs)], comp = pick(B.comps), low = [pick(B.bass[kind]), pick(B.bass[kind])], lift = R.random() < 0.35 ? pick([1, 2]) : 0;
+  const verseLoop = R.random() < 0.45 ? loop : pick(B.loops), band = bandOf(BANDS, ask, pick), top = Math.max(...lead.map(q => q.m)), key = R.int(77 - top, 83 - top) + (ask.shift || 0);
+  const P = page(R, { bpm, swing: beat.swing }), form = laid(pick(FORMS), bpm, ask), riffs = [pick(B.riffs), pick(B.riffs)], comp = pick(B.comps), low = [pick(B.bass[kind]), pick(B.bass[kind])], lift = R.random() < 0.35 ? pick([1, 2]) : 0;
   const bars = form.at(-1).at + form.at(-1).bars, LO = 28 - key;   // (the bass's lowest E, in the key it is written in)
 
   const drums = (S, pat, from, n, skip = []) => { for (const [d, line] of Object.entries(pat)) if (!skip.includes(d)) marks(line, n, hits((s, c) => P.hit({ k: 'kick', s: 'snare', h: 'hats', o: 'hats', z: 'shake', p: 'perc' }[d], (S.at + from) * 16 + s, d, HARD[c] * (0.93 + 0.07 * R.random())))); };

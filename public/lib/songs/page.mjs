@@ -53,7 +53,10 @@ export function below(m, c) { for (let d = 3; d <= 9; d++) if (c.tone.has((((m -
 
 // A chord leaves out what rubs with the tune over it: a note a half step, or that and some octaves, under one the tune holds.
 export function clear(P, chords, tunes) {
-  const over = tunes.flatMap(id => P.parts.get(id) || []).filter(q => q.d > 0.4), rubs = q => over.some(t => Math.min(t.t + t.d, q.t + q.d) - Math.max(t.t, q.t) > 0.2 && (((t.m - q.m) % 12) + 12) % 12 === 1);
+  // (By note name, so a chord's note is held only against the ones that can rub with it.)
+  const over = Array.from({ length: 12 }, () => []);
+  for (const id of tunes) for (const q of P.parts.get(id) || []) if (q.d > 0.4) over[(((q.m - 1) % 12) + 12) % 12].push(q);
+  const rubs = q => { const end = q.t + q.d; for (const t of over[((q.m % 12) + 12) % 12]) if (Math.min(t.t + t.d, end) - Math.max(t.t, q.t) > 0.2) return true; return false; };
   for (const id of chords) if (P.parts.has(id)) P.parts.set(id, P.parts.get(id).filter(q => !rubs(q)));
 }
 
@@ -79,9 +82,11 @@ export function bound(P, band, kits, key, sections, bars, more) {
   for (const [id, notes] of P.parts) {
     const base = id.replace(/\d+$/, ''), spec = band.parts[id] || band.parts[base];
     if (!spec) throw new Error(`${band.id} has nobody for ${id}`);
+    let high = -Infinity;
+    for (const q of notes) high = Math.max(high, q.m ?? (Array.isArray(q.ms) ? Math.max(...q.ms) : -Infinity));
     for (const one of Array.isArray(spec) ? spec : [spec]) {
       let move = one.play === 'drums' || one.play === 'sound' ? null : key + (one.up || 0);
-      if (move !== null && !one.shine) while (Math.max(...notes.flatMap(q => (q.m != null ? q.m : q.ms))) + move > TOP) move -= 12;
+      if (move !== null && !one.shine) while (high + move > TOP) move -= 12;
       parts.push({ id, ...one, ...hand(id), notes: move === null ? notes : notes.map(q => ({ ...q, ...(q.m != null ? { m: q.m + move } : { ms: q.ms.map(m => m + move) }) })) });
     }
   }
@@ -91,7 +96,23 @@ export function bound(P, band, kits, key, sections, bars, more) {
 // One of a genre's forms, among those that come out near three minutes at this tempo.
 export const formOf = (forms, bpm, pick) => { const secs = f => (f.reduce((a, q) => a + q[1], 0) * 240) / bpm, on = forms.filter(f => secs(f) > 160 && secs(f) < 232), near = [...forms].sort((a, b) => Math.abs(secs(a) - 195) - Math.abs(secs(b) - 195)); return pick(on.length ? on : near.slice(0, 1)); };
 // The song's form as sections with where they start.
-export const laid = form => { let at = 0; return form.map(([kind, bars, how = {}], i) => { const s = { kind, bars, at, i, ...how }; at += bars; return s; }); };
+export const laid = (form, bpm, ask = {}) => { let at = 0; return (ask.seconds ? sized(form, bpm, ask.seconds) : form).map(([kind, bars, how = {}], i) => { const s = { kind, bars, at, i, ...how }; at += bars; return s; }); };
+// A form near another length: made longer by going round its middle again, shorter by leaving sections of it out;
+// the opening, the last hook and the ending stay. (At the least: that hook and the ending.)
+export function sized(form, bpm, seconds) {
+  const want = (seconds * bpm) / 240, sum = f => f.reduce((a, q) => a + q[1], 0), tune = new Set(['hook', 'drop', 'theme', 'head']), last = form.length - 2 - [...form].slice(0, -1).reverse().findIndex(q => tune.has(q[0]));
+  let from = last;
+  while (from > 1 && tune.has(form[from - 1][0])) from--;
+  const open = form.slice(0, 1), end = form.slice(last), middle = form.slice(1, last), out = [...middle];
+  // (Once round is everything between the opening and the last run of hooks.)
+  const once = form.slice(1, from);
+  while (sum(open) + sum(out) + sum(end) < want && once.length) out.splice(from - 1, 0, ...once);
+  const near = f => Math.abs(sum(f) - want);
+  let best = [...open, ...out, ...end];
+  // (Section by section out of the middle, the later ones first, while that brings it nearer; then the opening.)
+  for (let k = out.length - 1; k >= 0; k--) { const less = [...open, ...out.slice(0, k), ...out.slice(k + 1), ...end]; if (sum(best) > want && near(less) < near(best)) out.splice(k, 1), (best = less); }
+  return near(best.slice(1)) < near(best) && !out.length ? best.slice(1) : best;
+}
 // A drummer's letters (lib/grooves.mjs): the part each is on, and its sound in the kit.
 export const LETTERS = { k: ['kick', 'k'], s: ['snare', 's'], x: ['snare', 'x'], h: ['hats', 'h'], o: ['hats', 'o'], p: ['hats', 'p'], r: ['cymbal', 'r'], b: ['cymbal', 'b'], c: ['cymbal', 'c'], d: ['cymbal', 'd'], t: ['toms', 't'], m: ['toms', 'm'], f: ['toms', 'f'] };
 

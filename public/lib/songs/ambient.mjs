@@ -54,8 +54,8 @@ const FORMS = [
   [['intro', 8], ['hook', 8], ['break', 8], ['hook', 8, { more: true }], ['verse', 8, { more: true }], ['hook', 8, { more: true, last: true }], ['outro', 4]]
 ];
 export function write(R, ask) {
-  const pick = R.choice, B = BOOK, { hook, loop, lead } = pair(B, ask, pick), band = bandOf(BANDS, ask, pick), bpm = ask.bpm ?? R.int(...band.bpm), mid = pick(B.breaks);
-  const form = laid(formOf(FORMS, bpm, pick)), bars = form.at(-1).at + form.at(-1).bars, top = Math.max(...lead.map(q => q.m)), key = ask.key ?? R.int(73 - top, 79 - top);
+  const pick = R.choice, B = BOOK, { hook, loop, lead } = pair(B, ask, pick), band = bandOf(BANDS, ask, pick), pace = R.int(...band.bpm), bpm = ask.bpm ?? pace, mid = pick(B.breaks);
+  const form = laid(formOf(FORMS, pace, pick), bpm, ask), bars = form.at(-1).at + form.at(-1).bars, top = Math.max(...lead.map(q => q.m)), key = R.int(73 - top, 79 - top) + (ask.shift || 0);
   const P = page(R, { bpm }), H = hands(P, { R, LO: 33 - key }), turns = [pick(B.turns), pick(B.turns)], glint = pick(B.glints);
 
   form.forEach((S, i) => {

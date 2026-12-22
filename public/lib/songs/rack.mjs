@@ -11,12 +11,13 @@
 import * as V from '../tones.mjs';
 
 export const hp = f => ['hp', f, 0, 0.7], lp = f => ['lp', f, 0, 0.7], pk = (f, d, q = 1) => ['peak', f, d, q], hi = (f, d) => ['high', f, d], lo = (f, d) => ['low', f, d];
+// (A made one may start from a recorded one, `of`.)
 export const rec = (name, more = {}) => ({ rec: name, ...more }), made = (f, more = {}) => ({ made: f, ...more });
 
 // What the sweeps and hits between sections are made of, whatever the kit.
 export const FX = {
   crash: { layers: [rec('punk.crash')], eq: [hp(420), hi(7000, -1.5)], db: -3 },
-  suck: { layers: [made((sr, beat, bank) => V.backwards(bank.drums.punk.crash[0], (beat * 3) / sr, sr))], eq: [hp(500)], db: -5, ends: true },
+  suck: { layers: [made((sr, beat, crash) => V.backwards(crash, (beat * 3) / sr, sr), { of: 'punk.crash' })], eq: [hp(500)], db: -5, ends: true },
   rise: { layers: [made((sr, beat) => V.rise((beat * 16) / sr, sr, { from: 350, to: 7500 }))], eq: [hp(300)], db: -7 },
   rise2: { layers: [made((sr, beat) => V.rise((beat * 8) / sr, sr, { from: 500, to: 7000 }))], eq: [hp(300)], db: -8 },
   boom: { layers: [made(sr => V.boom(sr))], db: -4 }

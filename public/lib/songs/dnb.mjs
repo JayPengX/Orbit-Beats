@@ -60,8 +60,8 @@ const FORMS = [
   [['break', 16], ['drop', 16], ['drop', 16, { more: true }], ['break', 8], ['build', 8], ['drop', 16, { last: true, more: true }], ['drop', 16, { more: true }], ['outro', 8]]
 ];
 export function write(R, ask) {
-  const pick = R.choice, B = BOOK, bpm = ask.bpm ?? R.int(...B.bpm), { hook, loop, lead } = pair(B, ask, pick), band = bandOf(BANDS, ask, pick), form = laid(pick(FORMS)), bars = form.at(-1).at + form.at(-1).bars;
-  const top = Math.max(...lead.map(q => q.m)), key = ask.key ?? R.int(Math.max(-4, 76 - top), Math.min(5, 83 - top)), P = page(R, { bpm }), comp = [pick(B.comps), pick(B.comps)], low = [pick(B.bass), pick(B.bass)], riffs = [pick(B.riffs), pick(B.riffs)], brk = pick(B.breaks), kickLine = pick(B.step.k), LO = 28 - key;
+  const pick = R.choice, B = BOOK, pace = R.int(...B.bpm), bpm = ask.bpm ?? pace, { hook, loop, lead } = pair(B, ask, pick), band = bandOf(BANDS, ask, pick), form = laid(pick(FORMS), bpm, ask), bars = form.at(-1).at + form.at(-1).bars;
+  const top = Math.max(...lead.map(q => q.m)), key = R.int(Math.max(-4, 76 - top), Math.min(5, 83 - top)) + (ask.shift || 0), P = page(R, { bpm }), comp = [pick(B.comps), pick(B.comps)], low = [pick(B.bass), pick(B.bass)], riffs = [pick(B.riffs), pick(B.riffs)], brk = pick(B.breaks), kickLine = pick(B.step.k), LO = 28 - key;
   const step = (S, from, n, v = 1) => { marks(kickLine, n, hits((s, c) => P.hit('kick', (S.at + from) * 16 + s, 'k', HARD[c] * v))); marks(B.step.s, n, hits((s, c) => P.hit('snare', (S.at + from) * 16 + s, 's', HARD[c] * v))); };
   // The drummer over the machine: his hats, ride and ghost notes; his kick and snare too when he plays alone.
   const live = (S, name, from, n, { alone = false, v = 1 } = {}) => { for (let b = 0; b < n; b++) bar(S.at + from + b, GROOVES[name][b % 4], alone, v); };

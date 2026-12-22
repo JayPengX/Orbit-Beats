@@ -8,7 +8,7 @@
 //   part:  { id, group, play, notes, db, pan, …its tools (see `treat`) }
 //     play 'drums'  notes { t, s, v, d }          s: a sound of score.kit
 //          'synth' | 'chime' | 'low'  { t, d, m, v, … }   p: the instrument
-//          'tape'   { t, d, m, v }                a recorded instrument, `inst`
+//          'tape'   { t, d, m, v }                a recorded instrument, `inst` (lib/tapes.mjs)
 //          'guitar' { t, d, ms, v, mute, up }     strings through one amp, `side`
 //          'sound'  { t, s, v }                   a sweep or hit of score.kit
 //   t and d in beats, m a MIDI note, v 0 to 1.
@@ -16,6 +16,7 @@
 import * as T from './strip.mjs';
 import * as V from './tones.mjs';
 import { master } from './mix.mjs';
+import { hitFor, hitsAt, stringsOf, tapeFor, tierOf } from './tapes.mjs';
 
 const dB = T.dbOf;
 export const RING = 3.2;   // seconds a song rings on after its last beat
@@ -57,34 +58,61 @@ function reel(x, ratio, secs, rel, sr, { vib = null, from = 0, over = 0.05, skip
   }
   return y;
 }
-// The recording to play a note from: the nearest one, at the layer its loudness asks for, the takes in turn.
-// (The layer is only the colour: how loud it sounds is `v`, one curve for the whole instrument.)
-function recorded(bank, midi, v, k) {
-  let near = null;
-  for (const q of bank.at) if (near === null || Math.abs(q - midi) < Math.abs(near - midi)) near = q;
-  const has = Object.keys(bank.notes[near]).map(Number).sort((a, b) => a - b), want = Math.min(has.length - 1, Math.floor(v * 0.999 * has.length)), layer = has[want], takes = bank.notes[near][layer], top = Math.max(...Object.values(bank.layers));
-  return { x: takes[k % takes.length], ratio: 2 ** ((midi - near) / 12), loop: bank.loop?.[near], g: bank.gain * dB(top - bank.layers[layer]) * v ** 1.2 };
+// A recorded instrument's note: { x, ratio, loop, g } (lib/tapes.mjs), or one made here in its place while its recordings aren't in hand.
+const recorded = (inst, m, v, k, sr) => tapeFor(inst, m, v, k) || standIn(inst, m, v, sr);
+
+// ---- In place of a recording that isn't here ----
+
+// (Plain and short of the real thing, but in tune, on time and as loud: a song is never left with a hole in it.)
+const struck = (bright, ring) => ({ pairs: [{ c: 1, m: 1, i: bright, d: 0.25, g: 1, a: ring }, { c: 2, m: 1, i: bright * 0.6, d: 0.12, g: 0.3, a: ring * 0.5 }], tail: 0.1 });
+const plucked = (f, ring) => ({ osc: [{ w: 'saw' }, { w: 'soft', semi: 12, g: 0.3 }], amp: [0.002, ring, 0, 0.1], lp: { f, env: 2, a: 0.001, d: 0.12, s: 0.05, q: 0.8, key: 0.5 } });
+const held = (w, f) => ({ osc: [{ w, uni: 3, det: 7 }], amp: [0.06, 0.6, 0.85, 0.1], lp: { f, q: 0.7, key: 0.4 } });
+const PLAIN = {
+  bass: plucked(300, 0.9), upright: plucked(220, 0.7), gtr: plucked(900, 1.4), mute: plucked(500, 0.12), clean: plucked(900, 0.9), nylon2: plucked(700, 0.8), tranh: plucked(1400, 0.7),
+  piano: struck(1, 1.2), rhodes: struck(0.6, 1.4), wurli: struck(0.9, 1), cp80: struck(1.2, 1.1), fm: struck(0.8, 1.3), felt: struck(0.4, 1), vibes2: struck(0.2, 1.6),
+  erhu2: held('saw', 1800), flute2: held('tri', 2600), ens: held('soft', 1500)
+};
+const made = new Map();
+function standIn(inst, m, v, sr) {
+  const key = `${inst}:${m}:${sr}`;
+  let x = made.get(key);
+  if (!x) {
+    const p = PLAIN[inst] || PLAIN[inst.slice(0, -1)], y = (p.pairs ? V.chime(m, 2.4, 0.8, sr, p) : V.synth(m, 2.4, 0.8, sr, p)).L, n = Math.round(0.35 * sr);
+    let e = 0;
+    for (let i = 0; i < n; i++) e += y[i] * y[i];
+    const g = 0.126 / Math.sqrt(e / n + 1e-12);
+    made.set(key, (x = y.map(s => s * g)));
+  }
+  return { x, ratio: 1, loop: null, g: v ** 1.2 };
 }
+// A drum's stand-in by its name, whatever kit it's in.
+const DRUM = [
+  [/kick|^bd/, sr => V.thump(sr)], [/^snare|^sd/, sr => V.crack(sr)], [/^cp/, sr => V.clap(sr)], [/side|^rim|clave/, sr => V.snap(sr)], [/^hat|^pedal|^hh|shaker|tamb|guiro/, sr => V.tick(sr)], [/slosh|^open|^oh/, sr => V.tick(sr, { d: 0.12 })],
+  [/ride|bell|^cb|cowbell|agogo/, sr => V.tick(sr, { d: 0.2, tone: 0.8, hz: 5000 })], [/crash|^cr/, sr => V.tick(sr, { d: 0.5, tone: 0.2, hz: 4500 })], [/^tomH|^ht|bongo/, sr => V.thump(sr, { top: 260, end: 150, click: 0.1, len: 0.12 })], [/^tomM|^mt|conga/, sr => V.thump(sr, { top: 200, end: 110, click: 0.1, len: 0.14 })], [/./, sr => V.thump(sr, { top: 150, end: 78, click: 0.1, len: 0.18 })]
+];
+const drum = (id, sr) => {
+  const name = id.split('/')[1];
+  return hitFor(id) || (({ L, R }) => ({ L: L.slice(), R: R.slice() }))(DRUM.find(([re]) => re.test(name))[1](sr));
+};
 
 // ---- The kit: each sound mixed once from its layers ----
 
-function kitOf(kit, bank, sr, beat) {
+function kitOf(kit, sr, beat) {
   const done = new Map();
   return (name, v, k) => {
     const spec = kit[name];
     if (!spec) throw new Error(`no sound ${name}`);
-    const tier = v >= 0.72 ? 2 : v >= 0.4 ? 1 : 0;
-    const recs = spec.layers.filter(l => l.rec), alts = recs.length ? Math.max(...recs.map(l => tierOf(bank, l.rec, tier).length)) : 1, key = `${name}:${recs.length ? tier : 0}:${k % alts}`;
+    const recs = spec.layers.filter(l => l.rec), alts = recs.length ? Math.max(...recs.map(l => hitsAt(l.rec, v).length)) : 1, key = `${name}:${recs.length ? tierOf(v) : 0}:${k % alts}`;
     let hit = done.get(key);
     if (hit) return hit;
     const parts = spec.layers.map(l => {
       let s;
       if (l.rec) {
-        const takes = tierOf(bank, l.rec, tier), q = takes[k % takes.length];
-        s = { L: q.L.slice(), R: q.R.slice() };
+        const takes = hitsAt(l.rec, v);
+        s = drum(takes[k % takes.length], sr);
         if (l.semi) { const r = 2 ** (l.semi / 12); s = { L: reel(s.L, r, 60, 0.01, sr), R: reel(s.R, r, 60, 0.01, sr) }; }
       } else {
-        const q = l.made(sr, beat, bank);
+        const q = l.made(sr, beat, l.of && drum(hitsAt(l.of, 1)[0], sr));
         s = { L: q.L.slice(), R: q.R === q.L ? q.L.slice() : q.R.slice() };
       }
       if (l.eq) T.eq(s.L, sr, l.eq), T.eq(s.R, sr, l.eq);
@@ -108,17 +136,9 @@ function kitOf(kit, bank, sr, beat) {
     return hit;
   };
 }
-// A recorded drum's takes at a loudness: its hardest, middle or softest.
-function tierOf(bank, rec, tier) {
-  const [kit, name] = rec.split('.'), all = bank.drums[kit]?.[name];
-  if (!all) throw new Error(`no recording ${rec}`);
-  const lv = [...new Set(all.map(t => t.lv))].sort((a, b) => a - b), want = lv[tier === 2 ? lv.length - 1 : tier === 1 ? Math.floor((lv.length - 1) / 2 + 0.5) : 0];
-  return all.filter(t => t.lv === want);
-}
-
 // ---- Playing a part into a stereo track ----
 
-function perform(part, out, { sr, beat, bank, kit }) {
+function perform(part, out, { sr, beat, kit }) {
   const at = t => Math.round(t * beat), secs = d => (d * beat) / sr, cache = new Map(), kept = (key, make) => { let x = cache.get(key); if (!x) cache.set(key, (x = make())); return x; };
   const N = part.notes;
   if (part.play === 'drums' || part.play === 'sound') {
@@ -132,7 +152,7 @@ function perform(part, out, { sr, beat, bank, kit }) {
     });
     return;
   }
-  if (part.play === 'guitar') return strum(part, out, { sr, beat, bank });
+  if (part.play === 'guitar') return strum(part, out, { sr, beat });
   const turn = new Map();
   let last = null;
   N.forEach((q, i) => {
@@ -143,7 +163,7 @@ function perform(part, out, { sr, beat, bank, kit }) {
     const late = part.rake ? (turn.set(q.t, (turn.get(q.t) ?? -1) + 1), turn.get(q.t) * part.rake * sr) : 0;
     const d = secs(q.d), key = `${q.m}:${Math.round(d * 250)}:${Math.round(q.v * 20)}:${q.from || 0}`, [gl, gr] = panOf(q.pan ?? part.pan);
     if (part.play === 'tape') {
-      const r = recorded(bank[part.inst], q.m, q.v, i), y = reel(r.x, r.ratio, d, part.rel ?? 0.12, sr, { vib: part.vib && d > 0.35 ? part.vib : null, from: q.from || slur, over: slur ? 0.07 : part.over, loop: r.loop, ...(slur ? { skip: part.skip ?? 0.09, soft: 0.03 } : { soft: part.soft || 0 }) });
+      const r = recorded(part.inst, q.m, q.v, i, sr), y = reel(r.x, r.ratio, d, part.rel ?? 0.12, sr, { vib: part.vib && d > 0.35 ? part.vib : null, from: q.from || slur, over: slur ? 0.07 : part.over, loop: r.loop, ...(slur ? { skip: part.skip ?? 0.09, soft: 0.03 } : { soft: part.soft || 0 }) });
       put(out, y, y, at(q.t) + Math.round(late), r.g * gl, r.g * gr);
       return;
     }
@@ -153,12 +173,12 @@ function perform(part, out, { sr, beat, bank, kit }) {
 }
 
 // A guitar: every string of a strum into one pickup, the pickup into one amp. `mute`: the hand's heel on the strings.
-function strum(part, out, { sr, beat, bank }) {
-  const open = bank[`gtr${part.side}`], muted = bank[`mute${part.side}`], x = out.L, N = part.notes, drift = part.side === 'L' ? 1 : -1;
+function strum(part, out, { sr, beat }) {
+  const x = out.L, N = part.notes, drift = part.side === 'L' ? 1 : -1;
   N.forEach((q, i) => {
-    const t0 = Math.round(q.t * beat), stop = Math.round((q.t + q.d) * beat), ms = q.ms || [...(part.add || []).map(k => q.m + k), q.m].filter(m => m >= 40), order = q.up ? [...ms].reverse() : ms;
-    order.forEach((m, s) => {
-      const b = q.mute ? muted : open, r = recorded(b, m, q.v, i * 3 + s + (part.side === 'L' ? 0 : 1)), start = t0 + Math.round((s * (q.mute ? 0.0025 : part.rake ?? 0.006) + 0.0012 * ((i * 7 + s * 3) % 3) * drift) * sr);
+    const t0 = Math.round(q.t * beat), stop = Math.round((q.t + q.d) * beat);
+    stringsOf(part, q, i).forEach(({ inst, m, k }, s) => {
+      const r = recorded(inst, m, q.v, k, sr), start = t0 + Math.round((s * (q.mute ? 0.0025 : part.rake ?? 0.006) + 0.0012 * ((i * 7 + s * 3) % 3) * drift) * sr);
       const y = reel(r.x, r.ratio, Math.max(0.03, (stop - start) / sr), q.mute ? 0.02 : 0.03, sr, { vib: part.vib && !q.mute && q.d * beat > 0.3 * sr ? part.vib : null, from: q.from || 0, over: part.over });
       // (A muted string dies in a tenth of a second and loses its top.)
       if (q.mute) { const k = Math.exp(-1 / ((part.chug ?? 0.075) * sr)); let e = 1; for (let j = 0; j < y.length; j++) (y[j] *= e), (e *= k); T.run(y, T.section('lp', 2600, sr)); }
@@ -261,9 +281,9 @@ function pumpOf(kicks, beat, n, sr, beats) {
 
 export const GROUPS = ['drums', 'bass', 'music', 'lead'];
 // The whole song. -> { L, R, groups? } before the master
-export function mixScore(score, bank, sr = 32000, { solo = null } = {}) {
+export function mixScore(score, sr = 32000, { solo = null } = {}) {
   const beat = (60 / score.bpm) * sr, n = Math.ceil(score.beats * beat + RING * sr), mk = () => ({ L: new Float32Array(n), R: new Float32Array(n) });
-  const out = mk(), bus = mk(), tr = mk(), send = { plate: null, room: null, echo: null }, kit = kitOf(score.kit, bank, sr, beat), pumps = new Map();
+  const out = mk(), bus = mk(), tr = mk(), send = { plate: null, room: null, echo: null }, kit = kitOf(score.kit, sr, beat), pumps = new Map();
   const pump = b => { if (!pumps.has(b)) pumps.set(b, pumpOf(score.kicks || [], beat, n, sr, b)); return pumps.get(b); };
   for (const group of GROUPS) {
     const parts = score.parts.filter(p => (p.group || 'music') === group && p.notes.length && (!solo || solo.includes(p.id)));
@@ -271,7 +291,7 @@ export function mixScore(score, bank, sr = 32000, { solo = null } = {}) {
     bus.L.fill(0); bus.R.fill(0);
     for (const part of parts) {
       const spans = spansOf(part.notes, beat, sr, n, part.tail ?? 3);
-      perform(part, tr, { sr, beat, bank, kit });
+      perform(part, tr, { sr, beat, kit });
       treat(part, tr, { sr, beat, spans });
       const g = dB(part.lv != null ? part.lv - levelOf(tr, spans, sr) : part.db || 0), [gl, gr] = part.play === 'guitar' ? panOf(part.pan).map(v => v * g) : [g, g], dip = part.duck ? pump(part.duckFor ?? 0.5) : null, deep = part.duck || 0;
       if (part.vol) hand(tr, part.vol, beat, spans);   // (after its level is taken: `lv` is how loud it is with the hand at rest)
@@ -309,8 +329,8 @@ export function mixScore(score, bank, sr = 32000, { solo = null } = {}) {
   return out;
 }
 // The song finished: the mix's own balance, a little glue, then the app's master (its loudness, its ceiling).
-export function playScore(score, bank, sr = 32000, opts = {}) {
-  const { L, R } = mixScore(score, bank, sr, opts), m = score.master || {};
+export function playScore(score, sr = 32000, opts = {}) {
+  const { L, R } = mixScore(score, sr, opts), m = score.master || {};
   T.eq(L, sr, [['hp', 27, 0, 0.7], ...(m.eq || [])]); T.eq(R, sr, [['hp', 27, 0, 0.7], ...(m.eq || [])]);
   let pk = 0;
   for (let i = 0; i < L.length; i += 3) pk = Math.max(pk, Math.abs(L[i]), Math.abs(R[i]));

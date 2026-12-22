@@ -662,11 +662,12 @@ body.lv-simple #pieces .piece .drop { width: 28px; height: 28px; }
 .listen .q-btn { padding: 0 8px; font-size: 15px; white-space: nowrap; }
 .listen .q-btn.on { background: var(--accent); color: var(--accent-ink); }
 .terms { list-style: none; margin: 0; padding: 0; }
-.terms button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 6px 0; border: 0; border-top: 1px solid var(--line); background: none; text-align: left; }
-.terms li:first-child button { border-top: 0; }
-.terms button > div { flex: 1; min-width: 0; }
+.terms :is(button, a) { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 6px 0; border: 0; border-top: 1px solid var(--line); background: none; text-align: left; color: inherit; text-decoration: none; }
+.terms li:first-child :is(button, a) { border-top: 0; }
+.terms :is(button, a) > div { flex: 1; min-width: 0; }
 .terms b { display: block; font-weight: 600; white-space: nowrap; }
 .terms small { display: block; color: var(--text-2); font-size: 13px; white-space: nowrap; }
+.terms.credits small { white-space: normal; line-height: 1.4; }
 .terms .chev, .more-row .chev { color: var(--text-3); }
 
 /* ---- Home, Create, Library: a big title a page, covers and cards ---- */
