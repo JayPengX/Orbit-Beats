@@ -195,6 +195,8 @@ function kpop(R, ask) {
         // (The second time round it has company: a voice under it, and over the last phrase an octave.)
         if (S.more) tuneAt('harm', S.at, lead.filter(q => q.s >= (S.last ? 0 : 32)).map(q => ({ ...q, m: below(q.m, under(c, q.s)) })), 0.7);
         into(S); P.hit('fx', S.at * 16, 'boom', 0.8);
+        // (The tune is what a hook is for: the figure and the chords step back under it.)
+        P.ride(['riff'], S, -4); P.ride(['chords'], S, -1);
       }
     } else if (S.kind === 'bridge') {
       const c = chordsOver(bridge.loop, S.bars), line = tune(bridge.line);
@@ -212,8 +214,8 @@ function kpop(R, ask) {
       into(S);
       // (Home: the key's own chord, left to ring.)
       const end = (S.at + S.bars) * 16; for (const id of ['riff', 'pad', 'soft']) cut(id, end - 16, end);
-      for (const m of [52, 55, 59, 62, 67]) P.note('riff', end - 16, 14, m, 0.8), P.note('pad', end - 16, 14, m, 0.55);
-      P.note('bass', end - 16, 14, deep(0, LO), 0.8);
+      for (const m of [52, 55, 59, 62, 67]) P.note('riff', end - 16, 26, m, 0.8), P.note('pad', end - 16, 26, m, 0.55);
+      P.note('bass', end - 16, 22, deep(0, LO), 0.8);
     }
     if (up) for (const [id, l] of P.parts) for (const q of l.slice(before.get(id) || 0)) if (q.m != null) q.m += up;
   });
@@ -336,6 +338,7 @@ function dnb(R, ask) {
       // (Eight bars of band before the bells the first time; after that they lead from the start.)
       for (let b = S.more ? 0 : 8; b < S.bars; b += 8) bells('bell', S.at + b, 0.95), S.last && bells('high', S.at + b, 0.6);
       P.hit('fx', S.at * 16, 'boom', 0.9); P.hit('cymbal', S.at * 16, 'c', 0.85);
+      if (S.more) P.ride(['riff'], S, -3.5), P.ride(['keys'], S, -1.5);   // (under the bells)
     } else if (S.kind === 'break') {
       pad(S, c, 0, S.bars, 0.66); riff(S, c, 0, S.bars, 0.7); if (S.bars > 8) rhodes(S, c, 8, S.bars - 8, 0.75, 1);
       for (let b = S.bars > 8 && S.at ? 8 : 0; b < S.bars; b += 8) bells('soft', S.at + b, 0.8);

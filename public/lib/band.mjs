@@ -177,7 +177,18 @@ function treat(part, tr, { sr, beat, spans }) {
     if (part.sway) { const w = (2 * Math.PI * part.sway[0]) / sr; for (let i = a; i < b; i++) { const s = part.sway[1] * Math.sin(w * i); L[i] *= 1 + s; R[i] *= 1 - s; } }
   }
   if (part.lp) ride(L, R, sr, part.lp.map(([t, f]) => [t * beat, f]));
-  if (part.vol) { const P = part.vol.map(([t, d]) => [t * beat, d]); for (const [a, b] of spans) { let k = 0; for (let i = a; i < b; i += 32) { while (k < P.length - 1 && P[k + 1][0] <= i) k++; const p = P[k], q = P[k + 1], d = !q || i < p[0] ? p[1] : p[1] + ((q[1] - p[1]) * (i - p[0])) / (q[0] - p[0]), g = d <= -60 ? 0 : dB(d); for (let j = i, e = Math.min(b, i + 32); j < e; j++) (L[j] *= g), (R[j] *= g); } } }
+}
+// The mixer's hand on a part: points [beat, dB], straight lines between them.
+function hand({ L, R }, vol, beat, spans) {
+  const P = vol.map(([t, d]) => [t * beat, d]);
+  for (const [a, b] of spans) {
+    let k = 0;
+    for (let i = a; i < b; i += 32) {
+      while (k < P.length - 1 && P[k + 1][0] <= i) k++;
+      const p = P[k], q = P[k + 1], g = dB(!q || i < p[0] ? p[1] : p[1] + ((q[1] - p[1]) * (i - p[0])) / (q[0] - p[0]));
+      for (let j = i, e = Math.min(b, i + 32); j < e; j++) (L[j] *= g), (R[j] *= g);
+    }
+  }
 }
 // Two slow, shallow copies a side: what makes an electric piano or a clean guitar shimmer.
 function chorus(L, R, sr, { mix = 0.35, ms = 2.2, hz = 0.55 } = {}, a, b) {
@@ -246,6 +257,7 @@ export function mixScore(score, bank, sr = 32000, { solo = null } = {}) {
       perform(part, tr, { sr, beat, bank, kit });
       treat(part, tr, { sr, beat, spans });
       const g = dB(part.lv != null ? part.lv - levelOf(tr, spans, sr) : part.db || 0), [gl, gr] = part.play === 'guitar' ? panOf(part.pan).map(v => v * g) : [g, g], dip = part.duck ? pump(part.duckFor ?? 0.5) : null, deep = part.duck || 0;
+      if (part.vol) hand(tr, part.vol, beat, spans);   // (after its level is taken: `lv` is how loud it is with the hand at rest)
       // (No note of a part more than 11 dB over the part itself: a pick's click, or a chord struck all at once, rounded off.)
       const top = part.lv != null ? dB(part.lv + (part.peak ?? 11)) : 0, soft = top ? v => T.bend(v / top) * top : v => v;
       const to = ['plate', 'room', 'echo'].filter(k => part[k] != null).map(k => [(send[k] ||= new Float32Array(n)), dB(part[k]) * 0.5]);

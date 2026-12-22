@@ -128,7 +128,7 @@ export const BANDS = {
         riff: picked('clean', { rel: 0.09, eq: [hp(200), pk(450, -3, 0.9), pk(2600, 2.5, 0.9)], chorus: { mix: 0.4 }, lv: -22, plate: -16, echo: -16, duck: 0.2 }),
         soft: { group: 'lead', play: 'synth', p: { osc: [{ w: 'tri', uni: 3, det: 6, wide: 0.6 }, { w: 'saw', uni: 3, det: 9, wide: 0.8, g: 0.35 }], amp: [0.004, 0.5, 0.35, 0.14], lp: { f: 1500, env: 1.2, a: 0.002, d: 0.2, s: 0.3, q: 0.8 }, hp: 200 }, lv: -21.5, plate: -12, echo: -13 },
         soft2: rhodes({ lv: -22, plate: -14, duck: 0.2 }),
-        lead: [sung({ lv: -21 }), picked('clean', { group: 'lead', lv: -21.5, plate: -14, echo: -14, vib: { hz: 5, cents: 7, after: 0.25 } }), { group: 'lead', play: 'chime', up: 12, p: { tail: 0.4, pairs: [{ c: 1, m: 2, i: 0.35, d: 0.12, g: 1, a: 0.28 }] }, eq: [hp(500)], lv: -31, plate: -12, echo: -14 }],
+        lead: [sung({ lv: -20 }), picked('clean', { group: 'lead', lv: -20.5, plate: -14, echo: -14, vib: { hz: 5, cents: 7, after: 0.25 } }), { group: 'lead', play: 'chime', up: 12, p: { tail: 0.4, pairs: [{ c: 1, m: 2, i: 0.35, d: 0.12, g: 1, a: 0.28 }] }, eq: [hp(500)], lv: -30, plate: -12, echo: -14 }],
         harm: { group: 'lead', play: 'synth', p: { osc: [{ w: 'saw', uni: 5, det: 14, wide: 1 }], amp: [0.006, 0.5, 0.6, 0.1], lp: { f: 1500, env: 1.4, a: 0.002, d: 0.2, s: 0.4, q: 0.8 }, hp: 280 }, lv: -23, plate: -13, echo: -18, duck: 0.2 }
       }
     },
@@ -141,7 +141,7 @@ export const BANDS = {
         riff: { play: 'tape', inst: 'piano', rel: 0.12, eq: [hp(220), pk(450, -2, 0.9)], comp: { thr: -26, ratio: 3, atk: 0.01, rel: 0.12 }, lv: -22, plate: -13, echo: -15, duck: 0.2 },
         soft: { group: 'lead', play: 'synth', p: { osc: [{ w: 'tri', uni: 3, det: 7, wide: 0.7 }, { w: 'square', g: 0.18 }], amp: [0.012, 0.6, 0.5, 0.16], lp: { f: 1900, env: 0.8, a: 0.004, d: 0.25, s: 0.4, q: 0.8 }, hp: 200, vib: { hz: 5, cents: 7, after: 0.3 } }, lv: -21, plate: -11, echo: -13 },
         soft2: pluck(800, { lv: -23.5, echo: -14, plate: -15, spread: 0.3 }),
-        lead: sung({ lv: -19, plate: -12, echo: -13 }, { osc: [{ w: 'sine' }, { w: 'tri', g: 0.35, uni: 3, det: 8, wide: 0.8 }], amp: [0.014, 0.6, 0.7, 0.13], lp: { f: 3000, env: 0.3, a: 0.01, d: 0.3, s: 0.6, q: 0.7 } }),
+        lead: sung({ lv: -18, plate: -12, echo: -13 }, { osc: [{ w: 'sine' }, { w: 'tri', g: 0.35, uni: 3, det: 8, wide: 0.8 }], amp: [0.014, 0.6, 0.7, 0.13], lp: { f: 3000, env: 0.3, a: 0.01, d: 0.3, s: 0.6, q: 0.7 } }),
         harm: { group: 'lead', play: 'synth', p: { osc: [{ w: 'tri', uni: 3, det: 9, wide: 1 }, { w: 'saw', uni: 3, det: 12, wide: 1, g: 0.3 }], amp: [0.01, 0.5, 0.5, 0.12], lp: { f: 1600, env: 1, a: 0.003, d: 0.2, s: 0.4, q: 0.8 }, hp: 260 }, lv: -23, plate: -11, echo: -17, duck: 0.15 }
       }
     },
@@ -154,7 +154,7 @@ export const BANDS = {
         riff: { play: 'tape', inst: 'clean', rel: 0.09, eq: [hp(200), pk(450, -3, 0.9), pk(2600, 2.5, 0.9)], comp: { thr: -26, ratio: 3.5, atk: 0.004, rel: 0.1 }, chorus: { mix: 0.4 }, lv: -22, plate: -16, echo: -17, pan: 0.25 },
         soft: rhodes({ group: 'lead', up: 0, lv: -20, plate: -12, echo: -14, sway: null }),
         soft2: rhodes({ lv: -22, plate: -14 }),
-        lead: [picked('clean', { group: 'lead', lv: -20, plate: -14, echo: -14, vib: { hz: 5, cents: 7, after: 0.25 } }), sung({ lv: -23 })],
+        lead: [picked('clean', { group: 'lead', lv: -19, plate: -14, echo: -14, vib: { hz: 5, cents: 7, after: 0.25 } }), sung({ lv: -22 })],
         harm: { group: 'lead', play: 'synth', p: { osc: [{ w: 'saw', uni: 3, det: 9, wide: 0.9 }], amp: [0.02, 0.6, 0.7, 0.1], lp: { f: 1300, env: 1.3, a: 0.02, d: 0.25, s: 0.5, q: 0.9 }, hp: 260 }, lv: -23, plate: -13, echo: -18 }
       }
     },
@@ -167,7 +167,7 @@ export const BANDS = {
         riff: pluck(620, { lv: -22, duck: 0.3, echo: -13, plate: -17, spread: 0.3 }),
         soft: pluck(1100, { group: 'lead', lv: -21, plate: -12, echo: -12 }),
         soft2: air(2200, { lv: -23, plate: -11, echo: -16 }),
-        lead: sung({ lv: -18.5, echo: -12.5 }, { osc: [{ w: 'tri', uni: 3, det: 7, wide: 0.6 }, { w: 'square', semi: -12, g: 0.22 }, { w: 'soft', uni: 3, det: 11, wide: 0.9, g: 0.5 }], amp: [0.005, 0.4, 0.5, 0.11] }),
+        lead: sung({ lv: -17.5, echo: -12.5 }, { osc: [{ w: 'tri', uni: 3, det: 7, wide: 0.6 }, { w: 'square', semi: -12, g: 0.22 }, { w: 'soft', uni: 3, det: 11, wide: 0.9, g: 0.5 }], amp: [0.005, 0.4, 0.5, 0.11] }),
         harm: pluck(1400, { group: 'lead', lv: -22.5, plate: -13, echo: -15, spread: 0.4 })
       }
     }
