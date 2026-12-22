@@ -81,15 +81,20 @@ const stepUnder = (m, key) => { for (let q = m - 1; ; q--) if (SCALE.has((((q - 
 // A second voice under a tune: the nearest note of the chord a third to a sixth below.
 function below(m, c) { for (let d = 3; d <= 9; d++) if (c.tone.has((((m - d) % 12) + 12) % 12)) return m - d; return m - 12; }
 
-// (`bpm`, `key` and `band`: asked for, in place of the song's own: a remix, or a check.)
-export function writeSong({ seed, style, bpm = null, key = null, band = null }) {
+// (`bpm`, `key`, `band`, `hook`, `loop`: asked for, in place of the song's own: a remix, or a check.)
+export function writeSong({ seed, style, ...ask }) {
   const R = makeRng(seed ^ 0x2f6e2b1), w = { kpop, punk, dnb }[style];
   if (!w) throw new Error(`no songs written for ${style}`);
-  const score = w(R, { bpm, key, band });
+  const score = w(R, ask);
   score.style = style; score.seed = seed;
   return score;
 }
 const bandOf = (style, ask, pick) => { const own = pick(BANDS[style]); return BANDS[style].find(b => b.id === ask.band) || own; };
+// A hook and a loop it sits on: the seed's own, or the ones asked for.
+function pair(B, ask, pick) {
+  const own = pick(B.hooks), hook = B.hooks.find(h => h.id === ask.hook) || own, on = B.loops.filter(l => fits(hook, l)), first = pick(on), loop = on.find(l => l.id === ask.loop) || first;
+  return { hook, loop, lead: fits(hook, loop) };
+}
 // Parts and their instruments together, the notes moved to the song's key.
 function bound(P, band, key, sections, bars, more) {
   const parts = [];
@@ -115,7 +120,7 @@ const KPOP_FORMS = [
 ];
 function kpop(R, ask) {
   const pick = R.choice, B = KPOP, kind = pick(['four', 'four', 'step', 'club']), beat = B.beats[kind], bpm = ask.bpm ?? R.int(...beat.bpm);
-  const hook = pick(B.hooks), loop = pick(B.loops.filter(l => fits(hook, l))), lead = fits(hook, loop), pre = pick(B.pres), bridge = pick(B.bridges);
+  const { hook, loop, lead } = pair(B, ask, pick), pre = pick(B.pres), bridge = pick(B.bridges);
   // (The verse on the hook's chords, or on others that share its feel.)
   const verseLoop = R.random() < 0.45 ? loop : pick(B.loops), band = bandOf('kpop', ask, pick), top = Math.max(...lead.map(q => q.m)), key = ask.key ?? R.int(77 - top, 83 - top);
   const P = page(R, { bpm, swing: beat.swing }), form = laid(pick(KPOP_FORMS)), riffs = [pick(B.riffs), pick(B.riffs)], comp = pick(B.comps), low = [pick(B.bass[kind]), pick(B.bass[kind])], lift = R.random() < 0.35 ? pick([1, 2]) : 0;
@@ -176,7 +181,8 @@ function kpop(R, ask) {
         drums(S, beat.hook, 0, 7); drums(S, beat.hook, 7, 1, ['s', 'o']); fill(S);
         bass(S, c, low[1], 0, 8, 0.95);
         stabs(S, c, comp, 8, 0.85);
-        if (S.more) pad(S, c, 0, 8, 0.6), riff(S, c, riffs[1], 0, 8, 0.6);
+        riff(S, c, riffs[1], 0, 8, 0.6);
+        if (S.more) pad(S, c, 0, 8, 0.6);
         tuneAt('lead', S.at, lead, 0.95);
         // (The second time round it has company: a voice under it, and over the last phrase an octave.)
         if (S.more) tuneAt('harm', S.at, lead.filter(q => q.s >= (S.last ? 0 : 32)).map(q => ({ ...q, m: below(q.m, under(c, q.s)) })), 0.7);
@@ -216,7 +222,7 @@ const PUNK_FORMS = [
 ];
 const LETTERS = { k: ['kick', 'k'], s: ['snare', 's'], x: ['snare', 'x'], h: ['hats', 'h'], o: ['hats', 'o'], p: ['hats', 'p'], r: ['cymbal', 'r'], b: ['cymbal', 'b'], c: ['cymbal', 'c'], d: ['cymbal', 'd'], t: ['toms', 't'], m: ['toms', 'm'], f: ['toms', 'f'] };
 function punk(R, ask) {
-  const pick = R.choice, B = PUNK, beat = pick(B.beats), bpm = ask.bpm ?? R.int(...beat.bpm), hook = pick(B.hooks), loop = pick(B.loops.filter(l => fits(hook, l))), lead = fits(hook, loop);
+  const pick = R.choice, B = PUNK, beat = pick(B.beats), bpm = ask.bpm ?? R.int(...beat.bpm), { hook, loop, lead } = pair(B, ask, pick);
   const verse = pick(B.verses), pre = pick(B.pres), band = bandOf('punk', ask, pick), form = laid(pick(PUNK_FORMS)), bars = form.at(-1).at + form.at(-1).bars;
   // (The guitars' lowest string is E: the key puts the hook's roots on the low strings and its tune where a guitar sings.)
   const top = Math.max(...lead.map(q => q.m)), keys = [-5, -4, -3, -2, 0, 2].filter(k => top + k <= 81 && top + k >= 74), key = ask.key ?? pick(keys.length ? keys : [-3]);
@@ -287,8 +293,8 @@ const DNB_FORMS = [
   [['break', 16], ['drop', 16], ['drop', 16, { more: true }], ['break', 8], ['build', 8], ['drop', 16, { last: true, more: true }], ['drop', 16, { more: true }], ['outro', 8]]
 ];
 function dnb(R, ask) {
-  const pick = R.choice, B = DNB, bpm = ask.bpm ?? R.int(...B.bpm), hook = pick(B.hooks), loop = pick(B.loops.filter(l => fits(hook, l))), lead = fits(hook, loop), band = bandOf('dnb', ask, pick), form = laid(pick(DNB_FORMS)), bars = form.at(-1).at + form.at(-1).bars;
-  const top = Math.max(...lead.map(q => q.m)), key = ask.key ?? R.int(Math.max(-4, 76 - top), Math.min(5, 83 - top)), P = page(R, { bpm }), comp = [pick(B.comps), pick(B.comps)], low = [pick(B.bass), pick(B.bass)], brk = pick(B.breaks), kickLine = pick(B.step.k), LO = 28 - key;
+  const pick = R.choice, B = DNB, bpm = ask.bpm ?? R.int(...B.bpm), { hook, loop, lead } = pair(B, ask, pick), band = bandOf('dnb', ask, pick), form = laid(pick(DNB_FORMS)), bars = form.at(-1).at + form.at(-1).bars;
+  const top = Math.max(...lead.map(q => q.m)), key = ask.key ?? R.int(Math.max(-4, 76 - top), Math.min(5, 83 - top)), P = page(R, { bpm }), comp = [pick(B.comps), pick(B.comps)], low = [pick(B.bass), pick(B.bass)], riffs = [pick(B.riffs), pick(B.riffs)], brk = pick(B.breaks), kickLine = pick(B.step.k), LO = 28 - key;
   const step = (S, from, n, v = 1) => { marks(kickLine, n, hits((s, c) => P.hit('kick', (S.at + from) * 16 + s, 'k', HARD[c] * v))); marks(B.step.s, n, hits((s, c) => P.hit('snare', (S.at + from) * 16 + s, 's', HARD[c] * v))); };
   // The drummer over the machine: his hats, ride and ghost notes; his kick and snare too when he plays alone.
   const live = (S, name, from, n, { alone = false, v = 1 } = {}) => { for (let b = 0; b < n; b++) bar(S.at + from + b, GROOVES[name][b % 4], alone, v); };
@@ -296,6 +302,7 @@ function dnb(R, ask) {
   const hats = (S, from, n, v) => marks('..x...x...x...x.', n, hits((s, c) => P.hit('hats', (S.at + from) * 16 + s, 'h', HARD[c] * v)));
   const rhodes = (S, chords, from, n, v, k = 0) => marks(comp[k], n, (s, c, len) => { const q = under(chords, from * 16 + s); for (const m of q.notes) P.note('keys', (S.at + from) * 16 + s, Math.max(3, len), m, v * (s % 16 === 0 ? 1 : 0.88)); });
   const pad = (S, chords, from, to, v) => { for (const c of chords) if (c.s >= from * 16 && c.s < to * 16) for (const m of c.notes) P.note('pad', S.at * 16 + c.s, c.n, m, v); };
+  const riff = (S, chords, from, n, v, k = 0) => marks(riffs[k], n, (s, c) => { const q = under(chords, from * 16 + s), i = +c; P.note('riff', (S.at + from) * 16 + s, 2.4, i < 4 ? q.notes[i] : q.notes[i - 4] + 12, v * (s % 4 ? 0.86 : 1)); });
   const bass = (S, chords, pattern, from, n, ids, v = 0.9) => marks(pattern, n, (s, c, len) => { const k = from * 16 + s, q = under(chords, k), next = under(chords, (k + 16 - (k % 16)) % (S.bars * 16)) || q, r = deep(q.bass, LO), m = c === 'O' ? r + 12 : c === '5' ? r + 7 : c === 'n' && next.bass !== q.bass ? stepUnder(deep(next.bass, LO), 0) : r; for (const id of ids) P.note(id, S.at * 16 + k, len, m, v, { gap: 0.02, ...(c === 'O' ? { from: -12 } : {}) }); });
   const bells = (id, bar, v, up = 0) => { for (const q of lead) P.note(id, bar * 16 + q.s, q.n, q.m + up, v * (q.s % 16 === 0 ? 1 : 0.93)); };
   const fill = at => bar(at, pick(FILLS.broken), true);
@@ -303,29 +310,29 @@ function dnb(R, ask) {
   form.forEach((S, i) => {
     const c = chordsOver(loop, S.bars), next = form[i + 1], end = (S.at + S.bars) * 16;
     if (S.kind === 'intro') {
-      pad(S, c, 0, S.bars, 0.6); rhodes(S, c, 0, S.bars, 0.7);
+      pad(S, c, 0, S.bars, 0.6); riff(S, c, 0, S.bars, 0.7); if (S.bars > 8) rhodes(S, c, 8, 8, 0.7);
       if (S.bars > 8) { bells('bell', S.at + 8, 0.7); hats(S, 8, 7, 0.7); live(S, brk[0], 12, 3, { v: 0.7 }); }
       P.hit('fx', end - 64, 'rise', 0.8); if (next?.kind === 'drop') fill(S.at + S.bars - 1); P.hit('fx', end, 'suck', 0.8);
     } else if (S.kind === 'build') {
-      pad(S, c, 0, S.bars, 0.62); rhodes(S, c, 0, S.bars, 0.72); hats(S, 0, S.bars - 1, 0.8);
+      pad(S, c, 0, S.bars, 0.62); rhodes(S, c, 0, S.bars, 0.72); riff(S, c, 0, S.bars, 0.72); hats(S, 0, S.bars - 1, 0.8);
       for (let s = 0; s < 124; s += s < 64 ? 8 : s < 96 ? 4 : s < 112 ? 2 : 1) P.hit('snare', S.at * 16 + s, 's', 0.3 + 0.5 * (s / 124));
       P.hit('fx', end - 64, 'rise', 0.95);
     } else if (S.kind === 'drop') {
       step(S, 0, S.bars - 1); live(S, S.more ? brk[1] : brk[0], 0, S.bars - 1); fill(S.at + S.bars - 1); P.hit('kick', end - 16, 'k', 0.95);
       hats(S, S.more ? 0 : 8, S.bars - (S.more ? 1 : 9), 0.75);
-      bass(S, c, low[S.more ? 1 : 0], 0, S.bars, ['sub', 'reese'], 0.95); rhodes(S, c, 0, S.bars, 0.8, S.more ? 1 : 0);
+      bass(S, c, low[S.more ? 1 : 0], 0, S.bars, ['sub', 'reese'], 0.95); rhodes(S, c, 0, S.bars, 0.8, S.more ? 1 : 0); riff(S, c, 0, S.bars, 0.75, S.more ? 1 : 0);
       if (S.more) pad(S, c, 0, S.bars, 0.5);
       // (Eight bars of band before the bells the first time; after that they lead from the start.)
       for (let b = S.more ? 0 : 8; b < S.bars; b += 8) bells('bell', S.at + b, 0.95), S.last && bells('high', S.at + b, 0.6);
       P.hit('fx', S.at * 16, 'boom', 0.9); P.hit('cymbal', S.at * 16, 'c', 0.85);
     } else if (S.kind === 'break') {
-      pad(S, c, 0, S.bars, 0.66); rhodes(S, c, 0, S.bars, 0.75, 1);
+      pad(S, c, 0, S.bars, 0.66); riff(S, c, 0, S.bars, 0.7); if (S.bars > 8) rhodes(S, c, 8, S.bars - 8, 0.75, 1);
       for (let b = S.bars > 8 && S.at ? 8 : 0; b < S.bars; b += 8) bells('soft', S.at + b, 0.8);
       for (const q of c) if (q.s >= S.bars * 8) P.note('sub', S.at * 16 + q.s, q.n, deep(q.bass, LO), 0.6, { gap: 0.05 });
       if (S.bars > 8) live(S, brk[1], 8, 7, { v: 0.6 });
       P.hit('cymbal', S.at * 16, 'c', 0.6); P.hit('fx', end - 64, 'rise', 0.8); if (next?.kind === 'drop') fill(S.at + S.bars - 1);
     } else {
-      pad(S, c, 0, S.bars, 0.6); rhodes(S, c, 0, S.bars - 2, 0.7); live(S, brk[0], 0, 4, { v: 0.7 }); P.hit('cymbal', S.at * 16, 'c', 0.7); P.note('sub', S.at * 16, 32, deep(c[0].bass, LO), 0.7);
+      pad(S, c, 0, S.bars, 0.6); riff(S, c, 0, S.bars, 0.7); rhodes(S, c, 0, S.bars - 2, 0.7); live(S, brk[0], 0, 4, { v: 0.7 }); P.hit('cymbal', S.at * 16, 'c', 0.7); P.note('sub', S.at * 16, 32, deep(c[0].bass, LO), 0.7);
     }
   });
   return bound(P, band, key, form, bars, { swing: 0, info: { hook: hook.id, loop: loop.id, breaks: brk.join('+') } });

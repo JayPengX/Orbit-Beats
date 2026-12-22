@@ -123,20 +123,27 @@ function down2(y, x, from, to) {
 }
 // A valve stage: bent one way a little sooner than the other (the even harmonics that make it warm).
 const valve = (v, bias) => bend(v + bias) - bend(bias);
-// The whole amp, on a guitar's dry sum (its strings together, as a pickup hears a chord): `gain` 0 clean to 1 full.
-// The low end tightened first, the middle pushed, two valve stages, the tone, then a closed four-speaker cabinet with
-// a microphone in front (nothing under 80 Hz, a dip where it honks, the bite at 2 to 4 kHz, and gone over 5 kHz).
-export function amp(x, sr, { gain = 0.7, low = 0, mid = 0, bite = 0, dark = 0 } = {}, from = 0, to = x.length) {
-  eq(x, sr, [['hp', 110 + 60 * gain, 0, 0.8], ['peak', 780, 4 + 3 * gain, 0.7], ['lp', 6800, 0, 0.7]], from, to);
-  const pre = 6 * 14 ** gain, y = up2(x, from, to), sr2 = sr * 2;
-  for (let i = 0; i < y.length; i++) y[i] = valve(y[i] * pre, 0.18);
-  eq(y, sr2, [['hp', 95, 0, 0.7], ['lp', 9000, 0, 0.6]]);
-  const push = 1.2 + 2.6 * gain;
-  for (let i = 0; i < y.length; i++) y[i] = valve(y[i] * push, -0.12);
+// The whole amp, on a guitar's dry sum (its strings together, as a pickup hears a chord). `drive`: how many dB it is
+// pushed into the valves: 0 clean, 6 just breaking up, 11 a rock rhythm; `sing` adds a second stage, for a lead that
+// holds. (It hears every guitar at one level, so the same drive always sounds the same.) The low end tightened first
+// and the middle pushed, then a closed four-speaker cabinet with a microphone in front: nothing under 80 Hz, a dip
+// where it honks, the bite at 2 to 4 kHz, gone over 5 kHz.
+export function amp(x, sr, { drive = 10, sing = 0, tight = 100, push = 3, low = 0, mid = 0, bite = 0, dark = 0 } = {}, from = 0, to = x.length) {
+  const w = Math.round(0.05 * sr), P = [];
+  for (let i = from; i < to; i += w) { let e = 0; const z = Math.min(to, i + w); for (let j = i; j < z; j += 2) e += x[j] * x[j]; P.push((2 * e) / (z - i)); }
+  const all = P.reduce((a, v) => a + v, 0) / (P.length || 1), loud = P.filter(v => v > 0.1 * all), rms = Math.sqrt(loud.reduce((a, v) => a + v, 0) / (loud.length || 1)) || 1;
+  eq(x, sr, [['hp', tight, 0, 0.75], ['peak', 800, push, 0.7], ['lp', 7000, 0, 0.7]], from, to);
+  const y = up2(x, from, to), pre = (0.2 / rms) * dbOf(drive);
+  for (let i = 0; i < y.length; i++) y[i] = valve(y[i] * pre, 0.15);
+  if (sing) {
+    eq(y, sr * 2, [['hp', 95, 0, 0.7], ['lp', 9000, 0, 0.6]]);
+    const more = dbOf(sing);
+    for (let i = 0; i < y.length; i++) y[i] = valve(y[i] * more, -0.12);
+  }
   down2(y, x, from, to);
   eq(x, sr, [
-    ['hp', 82, 0, 0.9], ['peak', 125, 2.5 + low, 1.1], ['peak', 430, -3.5 + mid, 0.9], ['peak', 1250, -1.5 + mid, 1.2],
-    ['peak', 2600, 4.5 + bite, 1.1], ['peak', 3900, 2.5 + bite, 2.2], ['lp', 5200 - 1500 * dark, 0, 0.9], ['lp', 6000 - 1800 * dark, 0, 0.6], ['lp', 9500, 0, 0.7]
+    ['hp', 78, 0, 0.8], ['peak', 140, 3 + low, 0.9], ['peak', 480, -2.5 + mid, 0.9], ['peak', 1250, -1.5 + mid, 1.2],
+    ['peak', 2500, 2 + bite, 1.1], ['peak', 3900, bite, 2.2], ['lp', 5200 - 1500 * dark, 0, 0.9], ['lp', 6000 - 1800 * dark, 0, 0.6], ['lp', 9500, 0, 0.7]
   ], from, to);
   return x;
 }

@@ -97,8 +97,9 @@ function kitOf(kit, bank, sr, beat) {
     const w = Math.round(0.03 * sr);
     let most = 1e-9;
     for (let i = 0; i < n; i += w >> 1) { let e = 0; for (let j = i, z = Math.min(n, i + w); j < z; j++) e += hit.L[j] ** 2 + hit.R[j] ** 2; most = Math.max(most, e / (2 * w)); }
-    const g = (dB(spec.db || 0) * 0.25) / Math.sqrt(most);
-    for (let i = 0; i < n; i++) (hit.L[i] *= g), (hit.R[i] *= g);
+    // (Then its spike rounded off, as a clipper does: a snare's first millisecond would hold the whole song's level down.)
+    const g = 0.25 / Math.sqrt(most), top = 0.56, out = dB(spec.db || 0) * top;
+    for (const x of [hit.L, hit.R]) for (let i = 0; i < n; i++) x[i] = T.bend((x[i] * g) / top) * out;
     done.set(key, hit);
     return hit;
   };
@@ -245,10 +246,12 @@ export function mixScore(score, bank, sr = 32000, { solo = null } = {}) {
       perform(part, tr, { sr, beat, bank, kit });
       treat(part, tr, { sr, beat, spans });
       const g = dB(part.lv != null ? part.lv - levelOf(tr, spans, sr) : part.db || 0), [gl, gr] = part.play === 'guitar' ? panOf(part.pan).map(v => v * g) : [g, g], dip = part.duck ? pump(part.duckFor ?? 0.5) : null, deep = part.duck || 0;
+      // (No note of a part more than 11 dB over the part itself: a pick's click, or a chord struck all at once, rounded off.)
+      const top = part.lv != null ? dB(part.lv + (part.peak ?? 11)) : 0, soft = top ? v => T.bend(v / top) * top : v => v;
       const to = ['plate', 'room', 'echo'].filter(k => part[k] != null).map(k => [(send[k] ||= new Float32Array(n)), dB(part[k]) * 0.5]);
       for (const [a, b] of spans) {
         for (let i = a; i < b; i++) {
-          const k = dip ? 1 - deep * (1 - dip[i >> 4]) : 1, l = tr.L[i] * gl * k, r = tr.R[i] * gr * k;
+          const k = dip ? 1 - deep * (1 - dip[i >> 4]) : 1, l = soft(tr.L[i] * gl) * k, r = soft(tr.R[i] * gr) * k;
           bus.L[i] += l; bus.R[i] += r;
           for (const [s, v] of to) s[i] += (l + r) * v;
         }

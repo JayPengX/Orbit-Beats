@@ -187,6 +187,8 @@ export const DNB = {
   ],
   // The Rhodes: X a chord, - held; the echo fills what's left.
   comps: ['X-----..........|......X---......', 'X---------......|..X---..........', 'X-....X---......|X-....X-........', '..X-....X-----..|................', 'X-------X-......|..........X---..'],
+  // A picked figure on the chord, all through the song: 0 to 3 its notes from below, 4 and 5 the lowest two an octave up.
+  riffs: ['0..2..3.1..2..4.', '3..2..1.3..2..4.|3..2..1.4..3..2.', '0.2.3.2.4.2.3.2.', '..3..2..4..3..2.', '4...3.2...3.2.1.|4...3.2...4.3.2.'],
   // The low end, two bars: R root, O octave over, 5 fifth over, n a step into the next.
   bass: ['R---------R-----|R-------..R-O-n-', 'R-----..R-------|..R---..R---5-n-', 'R---------------|R---------R---n-', 'R---..R---..R---|R---..R---O---n-', 'R-------..R---R-|--..R-----R---n-'],
   // The two-step under everything, and the drummer's bars over it.
