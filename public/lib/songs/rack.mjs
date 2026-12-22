@@ -73,6 +73,9 @@ export const vibes = (more = {}) => ({ play: 'tape', inst: 'vibes2', rel: 0.5, e
 export const marimba = (more = {}) => ({ play: 'chime', p: { tail: 0.25, pairs: [{ c: 1, m: 1, i: 0.15, d: 0.1, g: 1, a: 0.3 }, { c: 3.93, m: 1, i: 0.2, d: 0.03, g: 0.28, a: 0.06 }, { c: 9.2, m: 1, i: 0.3, d: 0.02, g: 0.08, a: 0.025 }] }, eq: [hp(180)], ...more });
 export const nylon = (more = {}) => ({ play: 'tape', inst: 'nylon2', rel: 0.14, eq: [hp(110), pk(260, -2.5, 0.8), pk(2800, 2, 0.9)], comp: { thr: -24, ratio: 3, atk: 0.006, rel: 0.12 }, ...more });
 export const wurli = (more = {}) => ({ play: 'tape', inst: 'wurli', rel: 0.12, eq: [hp(150), pk(350, -2, 0.8), pk(1900, 1.5, 0.9)], drive: 0.35, sway: [5.4, 0.22], ...more });
+// An electric grand, and the glassy electric piano of 1983.
+export const cp80 = (more = {}) => ({ play: 'tape', inst: 'cp80', rel: 0.12, eq: [hp(150), pk(350, -2, 0.8), pk(2600, 2, 0.9)], comp: { thr: -24, ratio: 3, atk: 0.008, rel: 0.12 }, chorus: { mix: 0.3 }, ...more });
+export const fm = (more = {}) => ({ play: 'tape', inst: 'fm', rel: 0.25, eq: [hp(150), pk(400, -1.5, 0.8), hi(7000, 1)], comp: { thr: -26, ratio: 2.5, atk: 0.008, rel: 0.14 }, chorus: { mix: 0.45 }, ...more });
 export const felt = (more = {}) => ({ play: 'tape', inst: 'felt', rel: 0.22, eq: [hp(120), pk(300, -2, 0.8), hi(4500, 2)], comp: { thr: -26, ratio: 2.5, atk: 0.012, rel: 0.16 }, ...more });
 // (A Vietnamese zither, the guzheng's cousin.)
 export const zither = (more = {}) => ({ play: 'tape', inst: 'tranh', rel: 0.25, eq: [hp(180), pk(420, -1.5, 0.9), hi(7000, -1)], comp: { thr: -24, ratio: 2.5, atk: 0.006, rel: 0.12 }, ...more });

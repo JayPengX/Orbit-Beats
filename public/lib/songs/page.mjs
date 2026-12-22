@@ -26,7 +26,8 @@ export const hits = f => Object.assign(f, { kind: 'hits' });
 export function page(R, { bpm, swing = 0, shuffle = 0 }) {
   const parts = new Map(), kicks = [], rides = {}, sweeps = {};
   // (One swing for everyone: the off sixteenths late by the same share, drums, bass, chords and tune alike.)
-  const at = shuffle ? s => { const b = Math.floor(s / 4), p = s - 4 * b; return b + (p < 2 ? (p / 2) * shuffle : shuffle + ((p - 2) / 2) * (1 - shuffle)); } : s => { const k = Math.floor(s), f = s - k; return (k + (k & 1 ? swing : 0) + f) / 4; };
+  // (A triplet is even whatever the swing.)
+  const at = shuffle ? s => { if (!Number.isInteger(s)) return s / 4; const b = Math.floor(s / 4), p = s - 4 * b; return b + (p < 2 ? (p / 2) * shuffle : shuffle + ((p - 2) / 2) * (1 - shuffle)); } : s => { const k = Math.floor(s), f = s - k; return (k + (k & 1 ? swing : 0) + f) / 4; };
   return {
     parts, kicks, rides, sweeps, at, bpm,
     ms: x => (x * bpm) / 60000,   // milliseconds as beats
@@ -87,6 +88,8 @@ export function bound(P, band, kits, key, sections, bars, more) {
   const groups = Object.keys(P.sweeps).length ? { ...band.groups, ...Object.fromEntries(Object.entries(P.sweeps).map(([g, lp]) => [g, { ...band.groups?.[g], lp }])) } : band.groups;
   return { bpm: P.bpm, beats: bars * 4, key, sections, parts, kicks: P.kicks, kit: { ...kits[band.kit], ...(band.sounds || {}) }, groups, rooms: band.rooms, master: band.master, band: band.id, ...more };
 }
+// One of a genre's forms, among those that come out near three minutes at this tempo.
+export const formOf = (forms, bpm, pick) => { const secs = f => (f.reduce((a, q) => a + q[1], 0) * 240) / bpm, on = forms.filter(f => secs(f) > 160 && secs(f) < 232), near = [...forms].sort((a, b) => Math.abs(secs(a) - 195) - Math.abs(secs(b) - 195)); return pick(on.length ? on : near.slice(0, 1)); };
 // The song's form as sections with where they start.
 export const laid = form => { let at = 0; return form.map(([kind, bars, how = {}], i) => { const s = { kind, bars, at, i, ...how }; at += bars; return s; }); };
 // A drummer's letters (lib/grooves.mjs): the part each is on, and its sound in the kit.
@@ -116,18 +119,18 @@ export function hands(P, { R, LO }) {
     bar(at, text, { skip = '', v = 1, ghost = 1, from = 0 } = {}) {
       for (const q of hitsOf(text)) { if (skip.includes(q.l) || q.s < from) continue; const [id, s] = LETTERS[q.l]; P.hit(id, at * 16 + q.s, s, v * (q.l === 'k' ? (q.v > 0.25 ? 0.6 + 0.4 * q.v : 0.45) : q.l === 's' ? (q.v > 0.5 ? 0.7 + 0.3 * q.v : q.v * 0.85 * ghost) : q.l === 'x' ? 0.5 + 0.45 * q.v : 0.32 + 0.6 * q.v), q.ms ? { ms: q.ms } : {}); }
     },
-    // A bass line: R the root, O an octave over it, 5 its fifth (under it if it can), 3 and 7 the chord's own, n a step into the next chord, c a half step into it, - held.
+    // A bass line: R the root, O an octave over it, 5 its fifth (under it if it can), 3 and 7 the chord's own, n a step into the next chord, c a half step into it, u a half step into it from above, - held.
     bass(S, chords, pattern, { from = 0, n, id = 'bass', v = 0.85, gap = 0.02, lo = LO, slide = 0 } = {}) {
       marks(pattern, upTo(S, from, n), (s, c, len) => {
         const k = from * 16 + s, q = under(chords, k), next = under(chords, (k + 16 - (k % 16)) % (S.bars * 16)) || q, root = deep(q.bass, lo), to = deep(next.bass, lo), own = (a, b) => (q.tone.has((q.bass + a) % 12) ? a : b);
-        const m = c === 'O' ? root + 12 : c === '5' ? root + (q.tone.has((q.bass + 6) % 12) && !q.tone.has((q.bass + 7) % 12) ? 6 : 7) - (root - 5 >= lo ? 12 : 0) : c === '3' ? root + own(4, 3) : c === '7' ? root + own(11, 10) - (root - 2 >= lo ? 12 : 0) : c === 'n' ? stepUnder(to + (to - root < -6 ? 12 : 0), 0) : c === 'c' ? to + (to - root < -6 ? 12 : 0) - 1 : root;
+        const m = c === 'O' ? root + 12 : c === '5' ? root + (q.tone.has((q.bass + 6) % 12) && !q.tone.has((q.bass + 7) % 12) ? 6 : 7) - (root - 5 >= lo ? 12 : 0) : c === '3' ? root + own(4, 3) : c === '7' ? root + own(11, 10) - (root - 2 >= lo ? 12 : 0) : c === 'n' ? stepUnder(to + (to - root < -6 ? 12 : 0), 0) : c === 'c' ? to + (to - root < -6 ? 12 : 0) - 1 : c === 'u' ? to - (to - root > 6 ? 12 : 0) + 1 : root;
         P.note(id, S.at * 16 + k, Math.min(len, S.bars * 16 - k), m, v * (s % 16 === 0 ? 1 : s % 4 === 0 ? 0.95 : 0.88), { gap, ...(slide && c === 'O' ? { from: -12 } : {}) });
       });
     },
-    // Chords in a rhythm: X a hit, x a softer one, - held.
+    // Chords in a rhythm: X a hit, x a softer one, > the next chord, early and over the bar line, - held.
     chords(S, chords, pattern, { from = 0, n, id = 'chords', v = 0.8, gap = 0.015, up = 0, top = 0, least = 1 } = {}) {
       marks(pattern, upTo(S, from, n), (s, c, len) => {
-        const k = from * 16 + s, q = under(chords, k), ms = top ? q.notes.slice(-top) : q.notes;
+        const k = from * 16 + s, now = under(chords, k), q = (c === '>' && under(chords, now.s + now.n)) || now, ms = top ? q.notes.slice(-top) : q.notes;
         for (const m of ms) P.note(id, S.at * 16 + k, Math.max(least, Math.min(len, q.s + q.n - k)), m + up, v * (c === 'x' ? 0.72 : 1) * (s % 16 === 0 ? 1 : 0.92), { gap });
       });
     },

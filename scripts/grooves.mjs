@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 
 const DIR = process.argv[2];
 if (!DIR) throw new Error('where is the dataset? node scripts/grooves.mjs <folder>');
-// name: [file, the bars (from 0, in order), a word on it]
+// name: [file, the bars (from 0, in order), a word on it, { a drum's letter: how much louder }]
 const PICK = {
   // Punk, at 144 and 140
   open: ['drummer1/session2/62_punk_144_beat_4-4.mid', [33, 34, 35, 38], 'backbeat, open hats on the beat'],
@@ -29,13 +29,24 @@ const PICK = {
   rolling: ['drummer1/eval_session/6_hiphop-groove6_87_beat_4-4.mid', [4, 6, 8, 12], 'backbeat, sixteenth hats'],
   // Slow, 70 and 75
   lazy: ['drummer8/session1/23_hiphop_70_beat_4-4.mid', [1, 3, 8, 7], 'backbeat, hats off the beat'],
-  slouch: ['drummer7/session2/87_hiphop_75_beat_4-4.mid', [2, 4, 13, 16], 'backbeat, sixteenth hats']
+  slouch: ['drummer7/session2/87_hiphop_75_beat_4-4.mid', [2, 4, 13, 16], 'backbeat, sixteenth hats'],
+  // City pop, 102 to 120
+  disco: ['drummer1/session3/6_dance-disco_120_beat_4-4.mid', [5, 9, 11, 10], 'four on the floor, sixteenth hats'],
+  strut: ['drummer1/eval_session/2_funk-groove2_105_beat_4-4.mid', [4, 6, 9, 10], 'a busy kick, ghost notes'],
+  glide: ['drummer7/session3/65_funk_112_beat_4-4.mid', [3, 4, 6, 8], 'backbeat, eighth hats, ghost notes', { k: 2 }],
+  stroll: ['drummer1/eval_session/10_soul-groove10_102_beat_4-4.mid', [2, 4, 8, 9], 'backbeat, eighth hats'],
+  // Ballads, 63 and 83
+  soft: ['drummer7/session3/11_pop-soft_83_beat_4-4.mid', [5, 6, 10, 2], 'backbeat, slow eighth hats', { k: 2 }],
+  slow: ['drummer7/session3/39_rock-indie_63_beat_4-4.mid', [5, 7, 9, 3], 'backbeat, sixteenth hats', { k: 2 }],
+  wide: ['drummer7/session3/22_pop-soft_83_beat_4-4.mid', [5, 9, 5, 2], 'backbeat, ride on the beat', { k: 2 }]
 };
 // One bar into the next section, each from its own take.
 const FILLS = {
   punk: ['drummer1/session2/62_punk_144_beat_4-4.mid:36', 'drummer1/session2/62_punk_144_beat_4-4.mid:44', 'drummer1/session2/62_punk_144_beat_4-4.mid:32', 'drummer1/session2/40_punk_128_fill_4-4.mid:0', 'drummer1/session2/68_punk_144_fill_4-4.mid:0', 'drummer1/session2/70_punk_144_fill_4-4.mid:0', 'drummer1/session2/72_punk_144_fill_4-4.mid:0', 'drummer1/session2/75_punk_144_fill_4-4.mid:0', 'drummer1/session2/78_punk_144_fill_4-4.mid:0', 'drummer1/session2/32_punk_140_beat_4-4.mid:16'],
   broken: ['drummer1/session1/80_dance-breakbeat_170_beat_4-4.mid:20', 'drummer1/session1/80_dance-breakbeat_170_beat_4-4.mid:44', 'drummer1/session1/80_dance-breakbeat_170_beat_4-4.mid:52', 'drummer1/session1/81_dance-breakbeat_170_beat_4-4.mid:3', 'drummer1/session1/81_dance-breakbeat_170_beat_4-4.mid:7'],
-  hiphop: ['drummer8/session2/10_hiphop_86_beat_4-4.mid:14', 'drummer8/session2/10_hiphop_86_beat_4-4.mid:18', 'drummer3/session2/26_hiphop_92_beat_4-4.mid:15', 'drummer3/session2/26_hiphop_92_beat_4-4.mid:11', 'drummer8/session2/10_hiphop_86_beat_4-4.mid:23']
+  hiphop: ['drummer8/session2/10_hiphop_86_beat_4-4.mid:14', 'drummer8/session2/10_hiphop_86_beat_4-4.mid:18', 'drummer3/session2/26_hiphop_92_beat_4-4.mid:15', 'drummer3/session2/26_hiphop_92_beat_4-4.mid:11', 'drummer8/session2/10_hiphop_86_beat_4-4.mid:23'],
+  pop: ['drummer1/session3/6_dance-disco_120_beat_4-4.mid:8', 'drummer1/session3/6_dance-disco_120_beat_4-4.mid:12', 'drummer1/session1/111_funk_95_fill_4-4.mid:0', 'drummer1/session1/119_funk_95_fill_4-4.mid:0', 'drummer1/session1/117_funk_95_fill_4-4.mid:0', 'drummer1/session1/133_funk-fast_125_fill_4-4.mid:0', 'drummer1/session1/137_funk-fast_125_fill_4-4.mid:0', 'drummer1/session1/141_funk-fast_125_fill_4-4.mid:0'],
+  soft: ['drummer7/session3/22_pop-soft_83_beat_4-4.mid:6', 'drummer7/session3/23_pop-soft_83_beat_4-4.mid:6', 'drummer7/session3/11_pop-soft_83_beat_4-4.mid:7', 'drummer7/session3/39_rock-indie_63_beat_4-4.mid:10', 'drummer7/session3/11_pop-soft_83_beat_4-4.mid:3']
 };
 // The kit the dataset was played on (Roland TD-11), as a letter each: kick, snare, side stick, hats (shut, open, foot), ride,
 // its bell, two crashes, toms from the high one down.
@@ -74,13 +85,14 @@ function take(name) {
   return hits;
 }
 // A bar as text: step, letter, how hard (0 to 99), how late in ms, one hit after another: `0k61-2 4s97 …`.
-function bar(name, k) {
+// (`lift`: a drum the pads heard too softly, brought up.)
+function bar(name, k, lift = {}) {
   const best = new Map();
   for (const h of take(name)) if (h.s >= k * 16 && h.s < k * 16 + 16) { const key = `${h.s - k * 16}${h.l}`; if (!best.has(key) || best.get(key).v < h.v) best.set(key, h); }
-  return [...best].sort((a, b) => a[1].s - b[1].s || a[0].localeCompare(b[0])).map(([key, h]) => `${key}${Math.max(1, Math.round((h.v / 127) * 99))}${h.off ? (h.off > 0 ? '+' : '') + h.off : ''}`).join(' ');
+  return [...best].sort((a, b) => a[1].s - b[1].s || a[0].localeCompare(b[0])).map(([key, h]) => `${key}${Math.max(1, Math.min(99, Math.round((h.v / 127) * 99 * (lift[h.l] || 1))))}${h.off ? (h.off > 0 ? '+' : '') + h.off : ''}`).join(' ');
 }
 const lines = ['// Real drummers\' bars, by scripts/grooves.mjs from the Groove MIDI Dataset (Google LLC, CC BY 4.0,', '// https://magenta.tensorflow.org/datasets/groove). A hit: its sixteenth (0 to 15), the drum\'s letter (k kick, s snare,', '// x side stick, h o p hats shut, open and by foot, r ride, b its bell, c d crashes, t m f toms), how hard (0 to 99), how late (ms).', '', 'export const GROOVES = {'];
-for (const [name, [file, bars, note]] of Object.entries(PICK)) lines.push(`  // ${note}`, `  ${name}: [`, bars.map(k => `    '${bar(file, k)}'`).join(',\n'), '  ],');
+for (const [name, [file, bars, note, lift]] of Object.entries(PICK)) lines.push(`  // ${note}`, `  ${name}: [`, bars.map(k => `    '${bar(file, k, lift)}'`).join(',\n'), '  ],');
 lines[lines.length - 1] = '  ]';
 lines.push('};', '// One bar into the next section.', 'export const FILLS = {');
 for (const [name, list] of Object.entries(FILLS)) lines.push(`  ${name}: [`, list.map(q => { const [f, k] = q.split(':'); return `    '${bar(f, +k)}'`; }).join(',\n'), '  ],');

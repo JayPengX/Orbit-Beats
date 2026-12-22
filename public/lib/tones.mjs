@@ -197,6 +197,17 @@ export function crack(sr, { hz = 190, body = 0.8, tone = 0.09, noise = 0.8, tail
   }
   return { L, R };
 }
+// A snare in a big room whose door is shut on it: the noise stays loud, then is cut off.
+export function gated(sr, { hz = 178, secs = 0.24, body = 0.8, noise = 0.55, seed = 19, bright = 0.4 } = {}) {
+  const n = Math.round((secs + 0.05) * sr), x = crack(sr, { hz, body, tone: 0.1, noise: 0.5, tail: 0.05, seed, bright }), side = k => {
+    const z = noiseOf(seed * 71 + k), y = new Float32Array(n), src = k ? x.R : x.L;
+    for (let i = 0; i < n; i++) { const t = i / sr; y[i] = z() * noise * (t < secs ? 0.9 - 0.45 * (t / secs) : 0.45 * Math.max(0, 1 - (t - secs) / 0.045) ** 2) * Math.min(1, t / 0.004); }
+    eq(y, sr, [['hp', 420, 0, 0.7], ['peak', 1500, 3, 0.8], ['lp', 6500 + 2500 * bright, 0, 0.7]]);
+    for (let i = 0; i < n && i < src.length; i++) y[i] += src[i];
+    return y;
+  };
+  return { L: side(0), R: side(1) };
+}
 // A finger snap: a very short burst, high and dry.
 export function snap(sr, seed = 3) {
   const c = clap(sr, { hz: 2300, tail: 0.045, seed, bright: 1 });

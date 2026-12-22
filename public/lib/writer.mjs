@@ -13,8 +13,14 @@ import * as house from './songs/house.mjs';
 import * as hiphop from './songs/hiphop.mjs';
 import * as trap from './songs/trap.mjs';
 import * as lofi from './songs/lofi.mjs';
+import * as citypop from './songs/citypop.mjs';
+import * as synthwave from './songs/synthwave.mjs';
+import * as chiptune from './songs/chiptune.mjs';
+import * as jazz from './songs/jazz.mjs';
+import * as bossa from './songs/bossa.mjs';
+import * as ballad from './songs/ballad.mjs';
 
-export const SONGS = { kpop, punk, dnb, dembow, house, hiphop, trap, lofi };
+export const SONGS = { kpop, punk, dnb, dembow, house, hiphop, trap, lofi, citypop, synthwave, chiptune, jazz, bossa, ballad };
 
 // (`bpm`, `key`, `band`, `hook`, `loop`: asked for, in place of the song's own: a remix, or a check.)
 export function writeSong({ seed, style, ...ask }) {

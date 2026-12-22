@@ -32,9 +32,10 @@ const panOf = p => { const a = (Math.PI / 4) * (1 + (p || 0)); return [Math.cos(
 // ---- Recorded notes ----
 
 // One recorded note at another pitch and length: `vib` { hz, cents, after }, `from` semitones it slides in from.
+// (`loop`: from its second sample back to its first, for as long as it's held: a string section's bows never stop.)
 // (`skip`: seconds of its start left out, for a note slurred onto the last one: no new breath or bow, only `soft` seconds to swell.)
-function reel(x, ratio, secs, rel, sr, { vib = null, from = 0, over = 0.05, skip = 0, soft = 0 } = {}) {
-  const n = Math.min(Math.round((secs + rel) * sr), Math.floor((x.length - 4 - skip * sr) / ratio)), y = new Float32Array(Math.max(1, n)), off = secs * sr, kr = 1 / Math.max(1, rel * sr), kin = soft * sr;
+function reel(x, ratio, secs, rel, sr, { vib = null, from = 0, over = 0.05, skip = 0, soft = 0, loop = null } = {}) {
+  const n = Math.min(Math.round((secs + rel) * sr), loop ? Infinity : Math.floor((x.length - 4 - skip * sr) / ratio)), y = new Float32Array(Math.max(1, n)), off = secs * sr, kr = 1 / Math.max(1, rel * sr), kin = soft * sr;
   let p = Math.round(skip * sr), st = ratio;
   for (let i = 0; i < n; i++) {
     if ((vib || from) && !(i & 15)) {
@@ -44,6 +45,7 @@ function reel(x, ratio, secs, rel, sr, { vib = null, from = 0, over = 0.05, skip
       if (from) c += from * 100 * Math.max(0, 1 - t / over) ** 1.5;
       st = ratio * 2 ** (c / 1200);
     }
+    if (loop && p >= loop[1]) p -= loop[1] - loop[0];
     const j = p | 0, f = p - j;
     if (j + 2 >= x.length) break;
     const a = j ? x[j - 1] : 0, b = x[j], c = x[j + 1], d = x[j + 2];
@@ -61,7 +63,7 @@ function recorded(bank, midi, v, k) {
   let near = null;
   for (const q of bank.at) if (near === null || Math.abs(q - midi) < Math.abs(near - midi)) near = q;
   const has = Object.keys(bank.notes[near]).map(Number).sort((a, b) => a - b), want = Math.min(has.length - 1, Math.floor(v * 0.999 * has.length)), layer = has[want], takes = bank.notes[near][layer], top = Math.max(...Object.values(bank.layers));
-  return { x: takes[k % takes.length], ratio: 2 ** ((midi - near) / 12), g: bank.gain * dB(top - bank.layers[layer]) * v ** 1.2 };
+  return { x: takes[k % takes.length], ratio: 2 ** ((midi - near) / 12), loop: bank.loop?.[near], g: bank.gain * dB(top - bank.layers[layer]) * v ** 1.2 };
 }
 
 // ---- The kit: each sound mixed once from its layers ----
@@ -141,7 +143,7 @@ function perform(part, out, { sr, beat, bank, kit }) {
     const late = part.rake ? (turn.set(q.t, (turn.get(q.t) ?? -1) + 1), turn.get(q.t) * part.rake * sr) : 0;
     const d = secs(q.d), key = `${q.m}:${Math.round(d * 250)}:${Math.round(q.v * 20)}:${q.from || 0}`, [gl, gr] = panOf(q.pan ?? part.pan);
     if (part.play === 'tape') {
-      const r = recorded(bank[part.inst], q.m, q.v, i), y = reel(r.x, r.ratio, d, part.rel ?? 0.12, sr, { vib: part.vib && d > 0.35 ? part.vib : null, from: q.from || slur, over: slur ? 0.07 : part.over, ...(slur ? { skip: part.skip ?? 0.09, soft: 0.03 } : { soft: part.soft || 0 }) });
+      const r = recorded(bank[part.inst], q.m, q.v, i), y = reel(r.x, r.ratio, d, part.rel ?? 0.12, sr, { vib: part.vib && d > 0.35 ? part.vib : null, from: q.from || slur, over: slur ? 0.07 : part.over, loop: r.loop, ...(slur ? { skip: part.skip ?? 0.09, soft: 0.03 } : { soft: part.soft || 0 }) });
       put(out, y, y, at(q.t) + Math.round(late), r.g * gl, r.g * gr);
       return;
     }
