@@ -691,10 +691,11 @@ html[data-app] .cr-wide .cr-sets > .q-chip > span {
   }
 }
 
-/* 正在播放: no blur of the cover behind it (another app's look); the page's own dark, flat, the
-   bar and ▶ on the app's colour (what's playing now, the one action). */
+/* 正在播放: no blur of the cover behind it (another app's look); the page's own dark, lit from its top by
+   the song's colour as the tabs are (--np-glow, playerview.mjs); the bar and ▶ on the app's colour
+   (what's playing now, the one action). */
 html[data-app] .np {
-  background: #131316;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--np-glow, var(--accent)) 44%, #131316), #131316 64%) #131316;
 }
 html[data-app] .np > .np-bg,
 html[data-app] .np > .np-shade {
@@ -737,8 +738,7 @@ html[data-app] .bt-cover { box-shadow: 0 6px 16px -8px rgb(0 0 0 / 48%); }
 
 /* Adaptive */
 
-/* Flat (Jay 12-17): the player and today's first song on plain surfaces, no glow or wash; the play
-   key a solid flat key, as every primary key. */
+/* The play key: a solid flat key, as every primary key (Jay 12-17). */
 html[data-app] .np { isolation: isolate; }
 html[data-app] .np-cover { border-radius: 7%; box-shadow: none; }
 html[data-app] .np-title { letter-spacing: -.02em; text-wrap: balance; }

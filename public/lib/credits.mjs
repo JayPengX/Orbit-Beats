@@ -1,7 +1,7 @@
 // Whose recordings and performances Beats plays: the ? sheet's 聲音來源 (README.md
 // says the same in short). Most of their licences ask for the maker's name, a link
 // and what was changed: every recording here was cut to length, tuned, evened and
-// made smaller (scripts/recordings.mjs; the older ones' scripts beside it).
+// made smaller (scripts/recordings.mjs; the older ones' scripts are in git's history).
 //
 // (Recordings that may not be used commercially are fine while Orbit isn't
 // commercial (Jay 12-22), each named here with its licence. None is in use now.)

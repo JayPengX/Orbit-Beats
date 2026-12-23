@@ -3,9 +3,11 @@
 // state; the sound is not here.
 import { h, menu, sheet, tickText } from './ui.mjs';
 import { icon } from './icons.mjs';
-import { STYLE_NAMES, name } from './names.mjs';
+import { SECTION_NAMES, STYLE_NAMES, name } from './names.mjs';
 import { W } from './lang.mjs';
-import { coverOfTrack } from './player.mjs';
+import { colorOfTrack, coverOfTrack } from './player.mjs';
+import { songOf, trackSpec } from './radio.mjs';
+import { joined, sectionIndex, sectionTimes } from './sections.mjs';
 import { speedKey } from './length.mjs';
 import { TEMPOS, stationName } from './stations.mjs';
 import { SLEEP_CHOICES } from './listen.mjs';
@@ -20,6 +22,9 @@ const clock = s => {
 export const speedText = bpm => W(TEMPOS[speedKey(bpm)].zh, TEMPOS[speedKey(bpm)].en);
 // A track's second line: its groove and tempo.
 export const subOf = t => (t ? [t.style ? name(STYLE_NAMES, t.style) : W('即興', 'Jam'), t.bpm ? speedText(t.bpm) : ''].filter(Boolean).join(' · ') : '');
+
+// A song's parts: a kept song's own (`kept`: the song itself of a track, or null); a radio song's from its seed (one from before 2026-12: once it's made).
+export const planOf = (t, kept) => (t && (kept(t)?.info?.plan || t.plan || (t.kind === 'radio' && songOf(trackSpec(t))?.plan))) || null;
 
 // A long press (0.5 s) on el runs fn; the click that follows it is dropped.
 export function onLong(el, fn) {
@@ -49,7 +54,7 @@ export function onLong(el, fn) {
 // (A song not made yet: a moment.)
 export const waiting = s => (s.source === 'song' ? W('準備中…', 'Getting it ready…') : W('調頻中…', 'Tuning in…'));
 
-// core: { menu(track, anchor, o) (the ⋯ sheet), kept(track), toggleKeep(track), clip(track)? }
+// core: { menu(track, anchor, o) (the ⋯ sheet), kept(track), toggleKeep(track), songOf(track) -> the song itself or null, clip(track)? }
 export function mountPlayerView(P, core, { mini, npHost = document.body }) {
   const q = sel => mini.querySelector(sel);
 
@@ -103,7 +108,10 @@ export function mountPlayerView(P, core, { mini, npHost = document.body }) {
     const fill = h('i');
     // (How far it can be moved to: the part of the song the phone has.)
     const reach = h('b', { class: 'np-reach' });
-    const bar = h('div', { class: 'np-bar', role: 'slider', 'aria-label': W('播放位置', 'Position'), tabindex: '0' }, [reach, fill]);
+    // (The line is cut where the song's parts meet; the one playing is named between the times.)
+    const line = h('span', { class: 'np-line' }, [reach, fill]);
+    const bar = h('div', { class: 'np-bar', role: 'slider', 'aria-label': W('播放位置', 'Position'), tabindex: '0' }, [line, h('span', { class: 'np-thumb' })]);
+    const part = h('span', { class: 'np-part' });
     const t0 = h('span', { text: '0:00' });
     const t1 = h('span', { text: '0:00' });
     const back = btn('np-skip', W('上一首', 'Back'), () => P.back());
@@ -130,7 +138,7 @@ export function mountPlayerView(P, core, { mini, npHost = document.body }) {
       h('div', { class: 'np-art' }, [art]),
       h('div', { class: 'np-what' }, [h('div', { class: 'np-text' }, [title, sub]), heart, more]),
       bar,
-      h('div', { class: 'np-times' }, [t0, t1]),
+      h('div', { class: 'np-times' }, [t0, part, t1]),
       h('div', { class: 'np-main' }, [back, play, fwd]),
       h('div', { class: 'np-extra' }, [loop, sleep, ...(core.clip ? [cut] : []), queue])
     ]);
@@ -147,9 +155,8 @@ export function mountPlayerView(P, core, { mini, npHost = document.body }) {
       if (!s?.canSeek) return;
       drag = true;
       bar.setPointerCapture?.(ev.pointerId);
-      fill.style.width = `${at(ev) * 100}%`;
-      t0.textContent = clock(at(ev) * s.seconds);
-      const move = e2 => ((fill.style.width = `${at(e2) * 100}%`), (t0.textContent = clock(at(e2) * s.seconds)));
+      const move = e2 => (bar.style.setProperty('--at', `${at(e2) * 100}%`), (t0.textContent = clock(at(e2) * s.seconds)), namePart(at(e2) * s.seconds));
+      move(ev);
       const up = e2 => {
         bar.removeEventListener('pointermove', move);
         bar.removeEventListener('pointerup', up);
@@ -187,7 +194,7 @@ export function mountPlayerView(P, core, { mini, npHost = document.body }) {
       if (dy > 110) closeNow();
     });
     document.addEventListener('keydown', e => e.key === 'Escape' && np && !np.hidden && !document.querySelector('dialog[open]') && closeNow());
-    els = { bg, art, title, sub, heart, fill, reach, t0, t1, play, loop, sleep, bar };
+    els = { bg, art, title, sub, heart, reach, line, part, t0, t1, play, loop, sleep, bar };
   }
   let hideTimer = 0;
   function openNow() {
@@ -209,6 +216,19 @@ export function mountPlayerView(P, core, { mini, npHost = document.body }) {
     mini.querySelector('.mp-main')?.focus?.({ preventScroll: true });
   }
   let npKey = '';
+  let times = [];
+  const namePart = t => {
+    const k = sectionIndex(times, t);
+    tickText(els.part, k < 0 ? '' : name(SECTION_NAMES, times[k].type));
+  };
+  // The song's parts on the line: where each starts, a gap; and the page's light, its cover's colour.
+  function drawParts(t, seconds) {
+    const plan = planOf(t, core.songOf);
+    times = plan ? sectionTimes(joined(plan), t.bpm || 100) : [];
+    const cuts = seconds ? times.slice(1).map(x => `${((100 * x.from) / seconds).toFixed(2)}%`) : [];
+    els.line.style.setProperty('--cuts', cuts.length ? `linear-gradient(90deg, #000 ${cuts.map(c => `calc(${c} - 1px), transparent 0 calc(${c} + 1px), #000 0`).join(' ')})` : 'none');
+    np.style.setProperty('--np-glow', colorOfTrack(t) || 'var(--accent)');
+  }
   function paintNow(time = false) {
     if (!np || np.hidden) return;
     const s = P.state();
@@ -216,7 +236,7 @@ export function mountPlayerView(P, core, { mini, npHost = document.body }) {
     const t = s.track;
     const playing = s.playing || s.busy;
     if (!time) {
-      const key = `${t?.id}|${s.cover?.length}|${playing}|${P.q.loop}|${core.kept(t)}|${P.sleeping()}|${s.source}|${s.busy}`;
+      const key = `${t?.id}|${s.cover?.length}|${s.seconds}|${t?.plan?.length}|${playing}|${P.q.loop}|${core.kept(t)}|${P.sleeping()}|${s.source}|${s.busy}`;
       if (key !== npKey) {
         npKey = key;
         // Transport and library changes must not restart the artwork transition.
@@ -245,10 +265,12 @@ export function mountPlayerView(P, core, { mini, npHost = document.body }) {
         els.sleep.classList.toggle('on', Boolean(P.sleeping()));
         els.sleep.dataset.left = P.sleeping() === 'song' ? W('這首', 'Song') : P.sleeping();
         els.bar.classList.toggle('still', !s.canSeek);
+        drawParts(t, s.seconds);
       }
     }
     if (drag) return;
-    els.fill.style.width = s.seconds ? `${Math.min(100, (s.t / s.seconds) * 100)}%` : '0';
+    els.bar.style.setProperty('--at', s.seconds ? `${Math.min(100, (s.t / s.seconds) * 100)}%` : '0%');
+    namePart(s.t);
     els.reach.style.width = s.canSeek && s.seconds ? `${Math.min(100, ((s.upTo ?? s.seconds) / s.seconds) * 100)}%` : '0';
     tickText(els.t0, clock(s.t));
     tickText(els.t1, s.seconds ? `-${clock(s.seconds - s.t)}` : '');

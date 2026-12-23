@@ -1,7 +1,7 @@
 // The section strip's clock: where each section starts and which one is playing.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sectionTimes, sectionIndex, barSeconds, labelFits } from '../public/lib/sections.mjs';
+import { sectionTimes, sectionIndex, barSeconds, joined, labelFits } from '../public/lib/sections.mjs';
 
 const plan = [['intro', 4], ['verse', 8], ['hook', 8], ['outro', 4]];
 
@@ -20,6 +20,12 @@ test('the playing section: starts are inclusive, the end holds the last, none is
   assert.equal(sectionIndex(t, 39.9), 2);
   assert.equal(sectionIndex(t, 999), 3);
   assert.equal(sectionIndex([], 5), -1);
+});
+
+test('the same part twice in a row reads as one, as long as both', () => {
+  assert.deepEqual(joined([['intro', 4], ['hook', 8], ['hook', 8], ['verse', 8], ['hook', 8]]), [['intro', 4], ['hook', 16], ['verse', 8], ['hook', 8]]);
+  assert.deepEqual(joined(plan), plan);
+  assert.deepEqual(joined([]), []);
 });
 
 test('a label shows only when it fits its slice', () => {

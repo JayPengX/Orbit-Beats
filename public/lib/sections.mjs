@@ -12,6 +12,9 @@ export function sectionTimes(plan, bpm) {
   });
 }
 
+// The plan as a listener takes it in: a hook twice in a row is one, twice as long.
+export const joined = plan => plan.reduce((a, [type, bars]) => (a.at(-1)?.[0] === type ? [...a.slice(0, -1), [type, a.at(-1)[1] + bars]] : [...a, [type, bars]]), []);
+
 // The index of the section playing at second t (the last one past the end; -1 for no sections).
 export function sectionIndex(times, t) {
   const i = times.findIndex(s => t < s.to);

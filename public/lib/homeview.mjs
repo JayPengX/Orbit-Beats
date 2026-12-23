@@ -11,13 +11,13 @@ import * as kit from '#kit/orbit.mjs';
 import { icon } from './icons.mjs';
 import { genreSheet } from './genres.mjs';
 import { W, en } from './lang.mjs';
-import { MOODS, songOf, stationStyles, trackSpec } from './radio.mjs';
-import { sectionTimes, sectionIndex } from './sections.mjs';
+import { MOODS, stationStyles } from './radio.mjs';
+import { joined, sectionTimes, sectionIndex } from './sections.mjs';
 import { SECTION_NAMES, name } from './names.mjs';
 import { stationFilter, stationName, homeRows, dailyPicks, dayKey, nowStation } from './stations.mjs';
 import { coverSvg, coverUrl } from './cover.mjs';
 import { coverOfTrack, colorOfTrack } from './player.mjs';
-import { onLong, subOf, waiting } from './playerview.mjs';
+import { onLong, planOf, subOf, waiting } from './playerview.mjs';
 import { clock } from './length.mjs';
 import * as kitAI from '#kit/ai.mjs';
 import { readVibe, vibeStation, TEMPO } from './say.mjs';
@@ -47,8 +47,6 @@ export function tapTrack(api, t) {
   if (!(s.playing || s.busy)) return api.P.toggle();
   return api.openNow ? api.openNow() : null;
 }
-// A song's parts: a kept song's own; a radio song's from its seed (one from before 2026-12: once it's made).
-const planOf = (t, kept) => (t && (kept(t)?.info?.plan || t.plan || (t.kind === 'radio' && songOf(trackSpec(t))?.plan))) || null;
 
 const PICKS_KEY = 'orbit-beats-picks';
 // (Today's picks: the card's song and the rest of 今日精選.)
@@ -192,7 +190,7 @@ export function mountHome(panel, api) {
     paintTime();
   }
   function drawParts(t, plan) {
-    times = plan ? sectionTimes(plan, t.bpm || 100) : [];
+    times = plan ? sectionTimes(joined(plan), t.bpm || 100) : [];
     const bars = times.reduce((a, s) => a + s.bars, 0);
     const px = Math.max(160, (card.clientWidth || Math.min(innerWidth, 440) - 32) - 32);
     parts.setAttribute('aria-label', times.map(s => name(SECTION_NAMES, s.type)).join(', '));

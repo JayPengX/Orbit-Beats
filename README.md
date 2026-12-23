@@ -19,7 +19,7 @@ Music that never stops, and your own beat pieces arranged into new songs. Everyt
 
 <p align="center">
   <img src="docs/screenshots/beats-1.webp" width="30%" alt="Endless music, made on your phone">
-  <img src="docs/screenshots/beats-2.webp" width="30%" alt="49 styles: say what you want to hear">
+  <img src="docs/screenshots/beats-2.webp" width="30%" alt="16 genres: say what you want to hear">
   <img src="docs/screenshots/beats-3.webp" width="30%" alt="Make your own beats in the studio">
 </p>
 
@@ -34,7 +34,7 @@ Music that never stops, and your own beat pieces arranged into new songs. Everyt
 
 <p align="center">
   <img src="docs/screenshots/beats-1.zh.webp" width="30%" alt="手機現做的音樂，首首不重複">
-  <img src="docs/screenshots/beats-2.zh.webp" width="30%" alt="49 種曲風，說想聽什麼就換">
+  <img src="docs/screenshots/beats-2.zh.webp" width="30%" alt="16 種曲風，說想聽什麼就換">
   <img src="docs/screenshots/beats-3.zh.webp" width="30%" alt="在樂器室，做你自己的節拍">
 </p>
 
@@ -50,9 +50,9 @@ Music that never stops, and your own beat pieces arranged into new songs. Everyt
 
 - **用說的做節奏:** say what you'd like to hear over 電台 (讀書用的 lo-fi); code reads it into grooves, a scene and a tempo, and only words code can't place go to AI, which never touches sound.
 - **Plays nicely:** another app's sound stops Beats, and nothing restarts it but your tap. Songs made on the app's own band sync to every phone through the Pass, as recipes.
-- **聽 Listen:** one play button and a mood (relaxed, energetic, groovy, classic, or one groove). Each song is written on the spot: a groove, tempo, key, chords, melodies, bass and drums, arranged into verses, hooks and a bridge and mixed, about two and a half minutes. It plays on with the screen locked, one song running into the next with no gap.
+- **聽 Listen:** one play button and a mood (relaxed, energetic, groovy, pop, jazz) or one of 16 genres. Each song is put together on the phone from hooks, chords, bass lines and beats written by hand for its genre, and played by that genre's own band on real recordings: verses, a hook that comes back the same, a bridge, an ending, about three minutes. It plays on with the screen locked, one song running into the next with no gap, and with no connection at all.
 - **今日精選 and 今日挑戰** are the same on every phone, made from Taiwan's date alone; 為你推薦, 為你電台 and 做歌 learn from what you listen to the end and what you skip.
-- **即興 Jam:** 16 coloured pads of a built-in band over a groove, or your own pieces as pads; record a take and it becomes a song.
+- **即興 Jam:** a song taken apart into 16 coloured pads that always fit together, or your own pieces as pads; record a take and it becomes a song.
 - **樂器 Instruments:** a step grid of drums or notes on 42 instruments and 32 drum lanes, with accents, chords, swing, tap tempo, up to four sections chained, and MIDI out.
 - **做歌 Make songs:** your recordings, a sample pack or the microphone, split on silences, and a long take with none cut on its beat (its bars, or hit by hit); the tempo, the role of each piece (riff, bass, hats, kick, 808…) and the key heard automatically; then full songs arranged in a real song form, each piece exactly as recorded.
 - **節奏遊戲 Rhythm game:** every song is a level, its chart taken from the song's own notes, four lanes, four difficulties, playable with two thumbs.
@@ -67,29 +67,28 @@ Music that never stops, and your own beat pieces arranged into new songs. Everyt
 | --- | --- |
 | App | Plain JavaScript (ES modules), HTML and CSS; no framework, no build step, no dependencies |
 | Audio | Synthesis and mixing in Web Workers, Web Audio, Media Source with WebCodecs' AudioEncoder (FLAC, AAC or Opus in MP4) for gapless play, one `<audio>` for the lock screen |
-| Sounds | 32 recorded instruments (a real string section from VSCO 2, the Salamander grand piano, the rest from the MusyngKite soundfont), recorded drum kits (acoustic, TR-808, electronic, hand percussion), plus band-limited synth voices |
+| Sounds | Recorded instruments (pianos, a Rhodes, electric and double bass, guitars, strings, a flute, a zither, an erhu: 844 notes at several strengths) and drums (121 hits), 13.7 MB in all, of which a song fetches only what it plays; synths, 808s and drum machines made on the phone. Whose they are: [Credits](#credits) |
 | Storage | IndexedDB for kept songs and kits on the phone; only settings go to the Orbit Pass |
 | Shared | Look and Orbit Pass from the kit in [Orbit-Core](https://github.com/JayPengX/Orbit-Core) |
-| Command line | `passion_beats.py` (Python 3, NumPy, SciPy): the same engine, kept in step with `engine.mjs` |
-| Tests | `node --test` on the engine, the mix, variety, loudness and playability |
+| Command line | `passion_beats.py` (Python 3, NumPy, SciPy): songs of your own pieces, kept in step with `engine.mjs` |
+| Tests | `node --test` on the songbook, the band, the mix, loudness, the player and the game's playability |
 
 ## How it works
 
 ```
-pieces in (files, pack, mic) ─► split on silence, then the beat (rhythm.mjs) ─► tempo · roles · key (analyze.mjs)
-                                                         │
-built-in band (radio.mjs) ─────────────────────────────► engine.mjs: song form, phrases, fills
-                                                         │
-                                                         ▼
-                                     mix.mjs: buses, glue, room, loudness, limiter  (in a worker)
-                                                         │
-                                                         ▼
-                                     player · library · WAV / stems / MIDI
+聽:   a seed and a genre ─► writer.mjs: a hook, chords, a band and a form ─► band.mjs: played on the recordings,
+                            from the songbook (songs/), as a score            mixed and mastered ──────────────┐
+                                                                                                              │
+做歌: your pieces ─► split on silence, then the beat ─► tempo · roles · key ─► engine.mjs: song form,          │
+      (files, pack, mic)       (rhythm.mjs)               (analyze.mjs)        phrases, fills ─► mix.mjs ─────┤
+                                                                                                              ▼
+                       (all of it in a worker, off the page)                        player · library · WAV / stems / MIDI
 ```
 
+- **Written, not drawn:** the seed picks among parts written by hand (about 320 hooks and 62 bands in 16 genres) and never changes a note, so a hook comes back as you heard it; `node scripts/song-check.mjs` measures it.
 - **Tempo:** every tempo from 70 to 190 BPM is scored by how well the hits sit on 16ths; on 100 made-up packs, 97% of tempos and 97.5% of roles come out right.
-- **Variety by rule:** the next song never repeats a groove from the last six, jumps tempo or feel, and changes key, chords, lead and form; tests check 30 songs per mood.
-- **Never silent by accident:** no quarter second of a radio song falls under -45 dBFS; the tests listen to twenty back to back.
+- **Variety by rule:** the next song is another genre, tempo and key, and no hook, band or title comes round while others are waiting.
+- **Never silent by accident:** no quarter second of a radio song falls under -45 dBFS; the tests listen.
 
 The engine, the sounds and the decisions still in force: **[MAP.md](MAP.md)**.
 
@@ -98,14 +97,15 @@ The engine, the sounds and the decisions still in force: **[MAP.md](MAP.md)**.
 ```
 public/
 ├── index.html, app.js       the page, tabs, player, library
-├── engine.mjs               song planning and rendering (port of passion_beats.py)
+├── engine.mjs               songs of your own pieces (port of passion_beats.py)
 ├── analyze.mjs              hearing tempo and roles
-├── lib/                     46 modules: radio, synth, voices, samples, mix, jam,
-│                            studio, game, library, playlists, cover, tape, help
-├── samples/                 recorded instruments (mk/) and drum kits (drums/)
+├── lib/                     the songwriter, its band, the radio, player, jam, studio,
+│                            game, library, playlists, covers, help
+│   └── songs/               the songbook: a file for each genre
+├── samples/                 recorded instruments and drums
 └── sw.js
-passion_beats.py             the same engine on the command line
-scripts/                     samples, drums, listen, loudness
+passion_beats.py             the same on the command line
+scripts/                     listen, song-check, levels, recordings
 tests/                       node --test
 MAP.md                       how it works
 ```
@@ -137,14 +137,14 @@ node ../Orbit-Core/tools/preview.mjs beats --live --serve --port 8123
 
 `--dark`, `--lang en`, `--webkit` (Safari's engine) and the other flags are listed in [Orbit-Core/tools/README.md](https://github.com/JayPengX/Orbit-Core/blob/main/tools/README.md).
 
-The command-line engine:
+Songs of your own pieces on the command line:
 
 ```bash
 pip install numpy scipy
 python3 passion_beats.py all_beats.wav --count 20 --out songs/
 ```
 
-`node scripts/listen.mjs` writes songs to WAV to listen to; `node scripts/loudness.mjs` prints each groove's loudness.
+`node scripts/listen.mjs kpop` writes a K-pop song to WAV and prints its loudness (needs ffmpeg).
 
 ## Deploying
 

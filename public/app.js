@@ -2693,6 +2693,7 @@ async function boot() {
   const core = {
     kept: t => Boolean(t && lib.has(t.id)),
     toggleKeep: t => keepOf(t),
+    songOf: songOfTrack,
     share: t => songFor(t).then(song => song && shareSong(song)),
     remix: t => remixOf(t),
     clip: t => clipOf(t),
