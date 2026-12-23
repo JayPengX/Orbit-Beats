@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { coverPalette, coverSvg, coverRng, coverCount, STYLE_ART } from '../public/lib/cover.mjs';
-import { sleepSet, sleepLeft, sleepGain, sleepDone, sleepClock, SLEEP_FADE, recentAdd, recentEntry, recentParse, RECENT_MAX } from '../public/lib/listen.mjs';
+import { sleepSet, sleepLeft, sleepGain, sleepClock, SLEEP_FADE, recentAdd, recentEntry, recentParse, RECENT_MAX } from '../public/lib/listen.mjs';
 import { STYLES } from '../public/engine.mjs';
 
 const song = { seed: 123456, style: 'afro', mood: 'groove', key: { tonic: 7, minor: true }, bpm: 104, title: '霓虹脈搏', label: 'Afro · 104 BPM' };
@@ -96,7 +96,6 @@ test('sleep timer: full until the last ten seconds, then down to nothing', () =>
     assert.ok(g <= last && g >= 0);
     last = g;
   }
-  assert.ok(sleepDone(200) && !sleepDone(1000));
   assert.equal(sleepClock(30 * 60000), '30:00');
   assert.equal(sleepClock(60 * 60000), '1:00:00');
   assert.equal(sleepClock(1001), '0:02');

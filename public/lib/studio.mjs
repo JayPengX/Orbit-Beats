@@ -715,10 +715,7 @@ export function mountStudio(panel, api) {
     });
   }
   // A toast with 復原 for about 5 seconds.
-  function undoToast(text, back) {
-    const t = toast(text, { ms: 5000 });
-    t.append(h('button', { type: 'button', class: 'toast-undo', text: W('復原', 'Undo'), onclick: () => (t.remove(), back()) }));
-  }
+  const undoToast = (text, back) => toast(text, { ms: 5000, action: { label: W('復原', 'Undo'), onTap: back } });
   // (With the kit it is heard on, once that and its instrument are here.)
   const asPiece = async c => { const one = JSON.parse(JSON.stringify(c.kind === 'drums' ? { ...c, kit: kitOf(c) } : c)); await soundsOf([one]); return api.add(one); };
   async function addClip(c) {

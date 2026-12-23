@@ -8,7 +8,7 @@ import { h, sheet, cell, list as group, menu, toast } from './ui.mjs';
 import * as ui from './ui.mjs';
 import { ask } from '#kit/orbit.mjs';
 import { listSongs } from './kits.mjs';
-import { listsOf, makeList, renameList, deleteList, addTo, removeFrom, dropSong, songsOf } from './lists.mjs';
+import { listsOf, makeList, renameList, deleteList, addTo, removeFrom, dropSong, putBack, songsOf } from './lists.mjs';
 import { STYLE_NAMES, name } from './names.mjs';
 import { W, en, lang } from './lang.mjs';
 import { icon } from './icons.mjs';
@@ -349,6 +349,12 @@ export function libraryView({ panel, row, goMake, zip, play, cover = () => '', s
     remove(id) {
       songs = songs.filter(s => s.id !== id);
       const next = dropSong(lists, id);
+      if (!(next !== lists && saveLists(next)) && shownNow()) draw();
+    },
+    // A song taken out just now put back, in the lists it was in (`was`: the lists then).
+    restore(rec, was) {
+      songs = [rec, ...songs.filter(s => s.id !== rec.id)];
+      const next = putBack(lists, was || [], rec.id);
       if (!(next !== lists && saveLists(next)) && shownNow()) draw();
     },
     // Every kept song, and one with its sound made small (資料庫瘦身).

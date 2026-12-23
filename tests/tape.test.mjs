@@ -5,9 +5,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { FRAME, flacFrame, tapeInit, tapeSegment, tapeFragment, tapeFeed, wavPcm, pickStream, aacConfig } from '../public/lib/tape.mjs';
+import { FRAME, endAt, flacFrame, frameAt, tapeInit, tapeSegment, tapeFragment, tapeFeed, wavPcm, pickStream, aacConfig } from '../public/lib/tape.mjs';
 import { encodeWav } from '../public/engine.mjs';
-import { radioSong, cutOf, segment, RADIO_SR } from '../public/lib/radio.mjs';
+import { RADIO_SR } from '../public/lib/radio.mjs';
 
 const song = (n, f, hold = null) => {
   const pcm = new Int16Array(n * 2);
@@ -112,14 +112,76 @@ test('a song’s last hit rings under the next only where it runs into it; a tap
   assert.ok(two.pcm.every(v => v < 10000), 'no ring at all on a cut');
 });
 
-test('two radio songs on the tape come back sample for sample, as MP4 a player can read', () => {
-  let tail = null;
-  const items = [11, 2026].map(seed => {
-    const { audio, info } = radioSong({ seed, mood: 'all' });
-    const seg = segment(audio, cutOf(info, audio.sr), tail);
-    tail = seg.tail;
-    return { pcm: wavPcm(encodeWav({ sr: RADIO_SR, L: seg.L, R: seg.R }, 16)), hold: null };
-  });
+test('a song made while its opening plays comes in on the very sample the opening ends at, however far ahead the stream was laid', () => {
+  // The opening is the song's own first ten thousand samples (and a little more, to fade across with), laid down going round
+  // again and again; the song is ready a second and a half in. Heard: the song, as if it had been there from the start.
+  const note = i => ((i * 7919) % 20011) - 10005;
+  const len = 40000, whole = { ...song(120000, note), start: len / RADIO_SR }, open = { ...song(len + 3200, note, { from: len / 2 / RADIO_SR, to: len / RADIO_SR }), quick: true, length: len / RADIO_SR };
+  for (const [ts, fr] of [[RADIO_SR, FRAME], [RADIO_SR, 1024]]) {
+    const queue = [], feed = tapeFeed(RADIO_SR), t = { marks: [], bases: [0], ts, fr, time: 0 }, laid = [];
+    const take = n => { const x = feed.take(n, () => queue.length > 0, () => queue.shift() || null); for (const m of x.marks) t.marks.push({ t: (t.time + m.at) / RADIO_SR, item: m.item, from: m.from / RADIO_SR }); laid.push(x.pcm); t.time += n; };
+    const all = () => { const out = new Int16Array(laid.reduce((a, x) => a + x.length, 0)); laid.reduce((o, x) => (out.set(x, o), o + x.length), 0); return out; };
+    feed.cut(open);
+    for (let k = 0; k < 5; k++) take(20 * FRAME);
+    assert.ok(t.marks.length > 3, 'laid down round and round');
+    whole.start = len / RADIO_SR;
+    queue.push(whole);
+    const i = t.marks.findIndex(m => m.item === open && m.t > 0.6);
+    const e = endAt(t, i, 0.6);
+    assert.ok(e.at <= len / RADIO_SR && e.at > len / RADIO_SR - (fr + 1) / ts, 'from the last whole frame before it ends');
+    assert.equal(Math.round(e.at * ts) % fr, 0, 'a whole frame');
+    const had = all().subarray(0, Math.round(e.at * RADIO_SR) * 2);
+    laid.length = 0;
+    laid.push(had);
+    t.time = Math.round(e.at * RADIO_SR);
+    feed.cut(e.item, Math.round(e.from * RADIO_SR));
+    take(FRAME * 10);
+    const got = all();
+    assert.ok(got.every((v, j) => Math.abs(v - whole.pcm[j]) <= 1), 'the song from its first note on, not a sample late');
+  }
+});
+
+test('what comes in at a mark is laid from the frame before it; not at one about to begin, nor before the first', () => {
+  const a = song(50000, i => i % 100), b = song(50000, i => i % 90), t = { marks: [{ t: 0, item: a, from: 0 }, { t: 1.5, item: b, from: 0 }], bases: [0], ts: RADIO_SR, fr: FRAME, time: 50 * FRAME };
+  assert.equal(endAt(t, 0, 0), null);
+  assert.equal(endAt(t, 1, 1), null, 'half a second to go');
+  const e = endAt(t, 1, 0);
+  assert.equal(e.item, a);
+  assert.equal(e.at, (11 * FRAME) / RADIO_SR);
+  assert.equal(e.from, e.at);
+});
+
+test('a cut lands on a whole frame, counted from the cut before it, never past what is laid down', () => {
+  assert.equal(frameAt([0], 5000, 4096, 100000), 8192);
+  assert.equal(frameAt([0], 8192, 4096, 100000), 8192);
+  assert.equal(frameAt([0, 10000], 10001, 4096, 100000), 14096);
+  // (Two cuts in a row: the second before the first's place counts from the one before that, and stops at it.)
+  assert.equal(frameAt([0, 10000], 5000, 4096, 100000), 8192);
+  assert.equal(frameAt([0, 10000], 9000, 4096, 100000), 10000);
+  assert.equal(frameAt([0], 99999, 4096, 98304), 98304);
+});
+
+test('a section on repeat goes round whatever waits, and one asked to leave goes to its end, then on', () => {
+  const s = k => k / RADIO_SR, a = { ...song(30000, i => (i % 900) + 1), loop: { from: s(4000), to: s(9000) } }, b = song(9000, i => -((i % 700) + 1)), queue = [b], feed = tapeFeed(RADIO_SR);
+  const take = n => feed.take(n, () => queue.length > 0, () => queue.shift() || null);
+  feed.cut(a);
+  assert.deepEqual(take(20000).marks.map(m => [m.at, m.from]), [[0, 0], [9000, 4000], [14000, 4000], [19000, 4000]]);
+  a.loop = { ...a.loop, last: true };
+  assert.deepEqual(take(6000).marks.map(m => [m.at, m.item === b, m.from]), [[4000, true, 0]], 'at the end of the section, once');
+});
+
+test('a stretch of a song ends at its length, faded across into the whole song', () => {
+  const s = k => k / RADIO_SR, a = { ...song(23200, () => 8000), quick: true, length: s(20000) }, b = { ...song(60000, () => 2000), start: s(20000) }, queue = [b], feed = tapeFeed(RADIO_SR);
+  feed.cut(a);
+  const { pcm, marks } = feed.take(30000, () => queue.length > 0, () => queue.shift() || null);
+  assert.deepEqual(marks.map(m => [m.at, m.from]), [[0, 0], [20000, 20000]]);
+  assert.equal(pcm[2 * 19999], 8000);
+  assert.ok(pcm[2 * 20010] > 7900 && Math.abs(pcm[2 * 21600] - 5000) < 20, 'half across half way');
+  assert.equal(pcm[2 * 23300], 2000);
+});
+
+test('two songs on the tape come back sample for sample, as MP4 a player can read', () => {
+  const items = [song(90000, i => ((i * 7919) % 50021) - 25010), song(120000, i => ((i * 104729) % 56009) - 28004)];
   const queue = [...items];
   const feed = tapeFeed(RADIO_SR);
   const parts = [tapeInit(RADIO_SR)];

@@ -35,6 +35,11 @@ export const addTo = (lists, id, song) => lists.map(l => (l.id === id && !l.song
 export const removeFrom = (lists, id, song) => lists.map(l => (l.id === id ? { ...l, songs: l.songs.filter(s => s !== song) } : l));
 // A song gone from 歌單: out of every list.
 export const dropSong = (lists, song) => (lists.some(l => l.songs.includes(song)) ? lists.map(l => ({ ...l, songs: l.songs.filter(s => s !== song) })) : lists);
+// A song put back in the lists it was in (`was`: the lists as they were), where it was.
+export function putBack(lists, was, song) {
+  const at = l => was.find(x => x.id === l.id)?.songs.indexOf(song) ?? -1;
+  return lists.some(l => at(l) >= 0 && !l.songs.includes(song)) ? lists.map(l => (at(l) < 0 || l.songs.includes(song) ? l : { ...l, songs: l.songs.toSpliced(at(l), 0, song) })) : lists;
+}
 // A list's songs in its order, those still kept.
 export function songsOf(list, songs) {
   const by = new Map(songs.map(s => [s.id, s]));

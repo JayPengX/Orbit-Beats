@@ -6,7 +6,8 @@ drop a feature silently (2026-11-03, after the lost-features audit).
 To remove a feature on purpose, delete its line here in the same commit and say why.
 - The full mixer on by default — `public/lib/mix.mjs`: `mixOf`, `MIX = { on: true`
 - Easy listening: eased songs — `public/lib/mix.mjs`, `public/lib/radio.mjs`: `eased`
-- Radio: 隨機電台, 為你電台, sleep timer — `public/lib/radioview.mjs`: `隨機電台`, `為你電台`, `睡眠`
+- Radio: 隨機電台, 為你電台 — `public/lib/radioview.mjs`: `隨機電台`, `為你電台`
+- Sleep timer, whatever plays: 15, 30 or 60 minutes, or this song's end — `public/lib/playerview.mjs`: `睡眠定時`, `這首結束`
 - Music in the background: music's audio session from the first sound, lighter out of sight, on again when iOS lets go (2026-11-10) — `public/app.js`, `public/lib/radioview.mjs`, `public/lib/maker.mjs`: `soundAs('playback')`, `letGo`, `statechange`
 - The game and 我的紀錄 — `public/lib/gameview.mjs`: `我的紀錄`
 - 即興 pads and 歌單 playlists — `public/index.html`: `即興`, `歌單`

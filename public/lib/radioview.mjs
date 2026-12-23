@@ -17,28 +17,34 @@
 // set to the tempo, lined up with the player's time, no listening to the
 // sound), the card tinted with its colour, the lock screen showing the same
 // cover; 最近播放, and 睡眠定時 (lib/listen.mjs).
+// Any song on the app's own band plays here, not only the station's: one made,
+// kept or remixed is asked for by its recipe (playSpec) and starts in a moment
+// on its first bars, and what the queue has next follows it with no gap (follow).
 
-import { toast, menu } from './ui.mjs';
+import { toast } from './ui.mjs';
 import { stationFilter, stationId, stationName } from './stations.mjs';
-import { MOODS, RADIO_SR, isOld, radioPick, radioQueue, stationStyles, versionOf } from './radio.mjs';
+import { MOODS, RADIO_SR, askOf, isOld, radioId, radioPick, radioQueue, songOf, specKey, stationStyles, stretchOf, trackSpec, versionOf } from './radio.mjs';
 import { heardKey, heardHas, heardHasNow, heardHead, heardItem, keepHeard } from './heard.mjs';
-import { FRAME, CODECS, bytesOf, frameAt, tapeInit, tapeSegment, tapeFragment, tapeFeed, wavPcm, pickStream, timescaleOf, audioData } from './tape.mjs';
+import { FRAME, CODECS, bytesOf, endAt, frameAt, tapeInit, tapeSegment, tapeFragment, tapeFeed, wavPcm, pickStream, timescaleOf, audioData } from './tape.mjs';
 import { STYLE_NAMES, name } from './names.mjs';
 import { W } from './lang.mjs';
 import { coverSvg, coverUrl, coverPalette } from './cover.mjs';
-import { SLEEP_CHOICES, sleepSet, sleepLeft, sleepGain, sleepDone, sleepClock, RECENT_KEY, recentAdd, recentEntry, recentParse, LISTEN_DONE, LISTEN_SKIP, SKIP_WITHIN } from './listen.mjs';
+import { coverSpec } from './player.mjs';
+import { RECENT_KEY, recentAdd, recentEntry, recentParse, LISTEN_DONE, LISTEN_SKIP, SKIP_WITHIN } from './listen.mjs';
 
 const moodOf = m => (MOODS[m] ? stationName(m) : '');
-// A half second of silence: played on the first tap, it lets the page start the music once it's made (iOS's rule).
-function hush() {
-  const n = 8000;
-  const b = new Uint8Array(44 + n * 2);
+// 16-bit samples (`ch` sides, interleaved) as a WAV file.
+function wavFile(pcm, sr, ch = 2) {
+  const b = new Uint8Array(44);
   const v = new DataView(b.buffer);
+  const n = pcm.byteLength;
   const str = (o, s) => [...s].forEach((c, i) => (b[o + i] = c.charCodeAt(0)));
-  str(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); str(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
-  v.setUint32(24, 16000, true); v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, n * 2, true);
-  return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+  str(0, 'RIFF'); v.setUint32(4, 36 + n, true); str(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, ch, true);
+  v.setUint32(24, sr, true); v.setUint32(28, sr * ch * 2, true); v.setUint16(32, ch * 2, true); v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, n, true);
+  return new Blob([b, pcm], { type: 'audio/wav' });
 }
+// A half second of silence: played on the first tap, it lets the page start the music once it's made (iOS's rule).
+const hush = () => URL.createObjectURL(wavFile(new Int16Array(8000), 16000, 1));
 
 // 最近播放 as this phone has it, newest first.
 function recentKept() {
@@ -56,7 +62,13 @@ export function mountRadio(panel, api) {
   audio.setAttribute('playsinline', '');
   const q = radioQueue();
   let mood = stationId(api.mood); // the station: 'all', a mood, 'style:<id>', 'tempo:<t>' or 'taste' (lib/stations.mjs)
-  const exact = []; // exact songs to make first: { seed, mood, style } (a recent one played again)
+  const exact = []; // exact songs to make first, as the queue or 最近播放 has them: { seed, mood, style, ask?, id?, title? }
+  // What follows the song playing, told at every change of the queue (lib/player.mjs): its next songs, in order, and
+  // after them null (the station's own songs), 'stop' (nothing), or 'wait' (still to be told, or a song with a file of its own).
+  let line = [];
+  let then = null;
+  const aim = ({ line: l = [], then: t = null } = {}) => ((line = l), (then = t));
+  const idOf = e => e.id || radioId(trackSpec(e));
   let cur = null; // the stretch playing: { id, spec, info, url, seconds, hold, title }
   let want = false; // the music asked for (play tapped, not paused)
   let silent = null;
@@ -75,12 +87,45 @@ export function mountRadio(panel, api) {
   };
 
   // ---- Making ahead ----
-  const spec = () => {
-    const f = stationFilter(mood, api.taste?.());
-    const s = exact.length ? exact.shift() : pickOf(f);
-    last = [...last, s].slice(-24);
-    return s;
-  };
+  const own = () => pickOf(stationFilter(mood, api.taste?.()));
+  // The songs laid on the tape after the one playing, in order.
+  function laid() {
+    if (!tape) return [];
+    const marks = tape.marks.filter(m => !m.gone && (tape.cut == null || m.t < tape.cut));
+    const i = marks.findLastIndex(cur ? m => m.item === cur : m => m.t <= audio.currentTime + 0.01);
+    return [...new Set(marks.slice(i + 1).map(m => m.item))].filter(it => it !== cur && !it.hush);
+  }
+  // A song here has a part (`role`): 'asked' for by name (or its opening rushed), the queue's in its 'turn', or the station's 'own'.
+  const lined = () => [...laid(), ...q.ready].filter(it => it.role === 'turn');
+  // The song to make next: the queue's next one not here yet; with none left, the station's own. (null: nothing more is wanted.)
+  function nextUp() {
+    const e = line[lined().length];
+    return e ? { e, role: 'turn' } : then ? null : { e: own(), role: 'own' };
+  }
+  // In its place among those waiting: one asked for first (after its own opening), the others behind.
+  const put = it => (it.role === 'asked' ? q.ready.splice(q.ready[0]?.quick && q.ready[0].id === it.id ? 1 : 0, 0, it) : q.ready.push(it));
+  // What the maker (or the phone's own store) gave for an entry, as it's played: under the entry's name and id when it has them.
+  function itemOf(v, e, more = {}) {
+    const item = { ...v, id: e.id || v.id, spec: trackSpec(e), title: e.title || api.title(e.seed), own: e.own, url: v.url || null, ...more };
+    // (Files: the next one's file made now, long before it's needed; the stream: its samples.)
+    if (item.wav && taped) item.pcm = wavPcm(item.wav);
+    else if (item.wav) (item.blob = new Blob([item.wav], { type: 'audio/wav' })), delete item.wav;
+    if (!taped) urlOf(item);
+    loopIn(item);
+    return dress(item);
+  }
+  // One section of a song held on repeat (loop): { id, from, to } in seconds of the song.
+  let held = null;
+  // (As a stretch of the song has it: an opening is made from a bar of its own, and may not reach the section's end.)
+  function loopIn(it) {
+    const from = it.from || 0;
+    it.loop = held?.id === it.id && (!it.quick || held.to <= from + it.length + 0.01) ? { from: Math.max(0, held.from - from), to: held.to - from } : null;
+  }
+  // A song already here, for another turn (one on repeat, a short list going round): the same sound, nothing made again.
+  function twinOf(e) {
+    const it = [cur, ...laid(), ...q.ready].find(x => (x?.pcm || x?.blob) && !x.quick && x.id === idOf(e));
+    return it ? dress({ ...it, role: 'turn', begun: false, start: 0, loop: null, url: null, art: null, artShown: false, kept: true }) : null;
+  }
   // (Not one waiting on the phone either: it may well play next.)
   const pickOf = f => radioPick(f.mood, [...Object.values(nexts), ...last], undefined, f.styles || f.bpm ? f : null);
   // Two ahead of the one playing (on the tape, one already laid down counts); one more as soon as one is used.
@@ -94,32 +139,45 @@ export function mountRadio(panel, api) {
   function fill() {
     if (starting && Date.now() - starting < 1500) return;
     starting = 0;
-    // (Before play: one, so the first tap plays at once; playing: two.)
-    if (looking || q.busy || q.ready.length + (upcoming() ? 1 : 0) >= (want && !away() ? 2 : 1) || fails >= 3) return;
+    if (looking || fails >= 3) return;
+    // (Before play: one, so the first tap plays at once; playing: two. A song asked for, whatever waits.)
+    if (!exact.length && q.ready.length + (upcoming() ? 1 : 0) >= (want && !away() ? 2 : 1)) return;
     // (Before play, 今日精選's songs come first: they're what a tap on 首頁 most often wants.)
     if (!want && (preparing || (prepWant.length && prepared.size < 3) || keptFor(mood))) return;
-    const s = spec();
-    const after = q.ready.at(-1)?.id || upcoming()?.id || cur?.id || null;
+    // (The same song again, here already: nothing to make.)
+    const twin = !exact.length && line[lined().length] && twinOf(line[lined().length]);
+    if (twin) return q.ready.push(twin), arrived();
+    if (q.busy) return;
+    const next = exact.length ? { e: exact.shift(), role: 'asked' } : nextUp();
+    if (!next) return;
+    const { e } = next;
     const gen = q.gen;
+    last = [...last, trackSpec(e)].slice(-24);
     q.busy = true;
-    q.making = s;
-    api.make
-      .radio(s, after, asFiles() ? 'blob' : 'wav')
+    q.making = e;
+    q.role = next.role;
+    // (The queue's next, heard lately: as the phone kept it. The rest are made.)
+    const spec = trackSpec(e);
+    const key = heardKey(spec);
+    const make = () => api.make.radio(spec, null, asFiles() ? 'blob' : 'wav');
+    (next.role === 'turn' && heardHasNow(key) ? heardItem(key, versionOf(spec.seed)).then(v => (v ? { ...v, kept: true } : make())) : make())
       .then(v => {
+        const role = q.role;
+        const id = e.id || v.id;
         q.busy = false;
         fails = 0;
-        // (A song skipped during its opening: not played after all.)
-        if (skipped && v.id === skipped) return (skipped = null), arrived();
-        const item = dress({ ...v, spec: s, title: api.title(s.seed), url: null });
-        // (Its opening already playing, made first: the song comes in after it, where the opening ends.)
-        if (opening?.id === item.id) (item.start = opening.length), (opening = null);
         // (Out of sight: the worker lets go of the instruments it made it with, till the next.)
         if (away()) api.make.letGo?.();
-        if (gen === q.gen) {
-          // (Files: the next one's file made now, long before it's needed; the stream: its samples.)
-          if (v.wav && taped) item.pcm = wavPcm(v.wav);
-          else (item.url = URL.createObjectURL(v.blob || new Blob([v.wav], { type: 'audio/wav' }))), delete item.wav, delete item.blob;
-          q.ready.push(item);
+        // (A song skipped during its opening: not played after all.)
+        if (skipped && id === skipped) return (skipped = null), arrived();
+        // (The queue or the station may have changed while it was made: only what's still due goes in line.)
+        // (Nor one whose very end is what was asked for, and is playing.)
+        const due = role === 'turn' ? Boolean(line[lined().length]) && idOf(line[lined().length]) === id : gen === q.gen && (role === 'asked' ? !(opening?.id === id && opening.ends) : !line.length && !then);
+        if (due) {
+          const item = itemOf(v, e, { role });
+          // (Its opening already playing, made first: the song comes in after it, where the opening ends.)
+          if (role === 'asked') (item.start = opening?.id === id ? opening.end : goal?.id === id ? goal.at : 0), (opening = null);
+          put(item);
         }
         arrived();
       })
@@ -138,14 +196,15 @@ export function mountRadio(panel, api) {
     // (The song whose opening is playing, here while the opening is laid down going round again: in where
     // the opening first ends or comes round, not after the whole round already on the stream.)
     const full = tape && cur?.quick && q.ready.find(it => it.id === cur.id && !it.quick);
-    const round = full && tape.marks.find(m => m.item === cur && m.t > audio.currentTime + 0.3);
-    if (round) {
-      q.ready.splice(q.ready.indexOf(full), 1);
-      cutTo(full, Math.round((full.start || 0) * SR), round.t);
-      return paintNext(), fill(), prepNext();
+    const round = full ? tape.marks.findIndex(m => m.item === cur && m.t > audio.currentTime + 0.6) : -1;
+    if (full && round > 0) {
+      // (One of its sections held on repeat: from that section's start, where the opening comes round to.)
+      if (cur.loop && full.loop) (full.start = full.loop.from), (cur.loop = { ...cur.loop, last: true });
+      q.ready = [full, ...q.ready.filter(it => it !== full)];
+      if (cutAt(round)) return pump(), paintNext(), fill(), prepNext();
     }
     if (want && tape && !cur && !q.skip) pump();
-    else if (want && (!cur || q.skip)) advance();
+    else if (q.skip ? due() && (want || going()) : want && !cur) advance();
     else if (tape) pump();
     paintNext();
     fill();
@@ -154,42 +213,47 @@ export function mountRadio(panel, api) {
   let looking = null; // a song tapped being looked for among those kept from 最近播放 (nothing else made meanwhile)
   // A song wanted now and not made yet: its opening (eight bars, made in a fraction of the time) plays first,
   // round again if need be, while the song is made; the song comes in after it (fill, item.start).
-  let opening = null; // { id, length (s) } of the opening playing for the song being made
-  // (`made`: the song is already being made; only its opening is wanted.)
+  let opening = null; // { id, end (s, in the song), ends } of the opening made for the song being made
+  let goal = null; // { id, at (s) } where the song asked for starts
+  // (`made`: the song is already being made; only its opening is wanted. `at`: from there in it, not from its start.)
   let rushing = 0;
-  function rush(s, made = false) {
+  function rush(e, { made = false, at = 0 } = {}) {
     const g = q.gen;
     const mine = ++rushing;
-    const over = () => rushing === mine && (rushing = 0);
+    const done = () => rushing === mine && (rushing = 0);
     opening = null;
-    if (!made) exact.unshift(s);
+    goal = { id: idOf(e), at };
+    // (Its last bars: they are the song's end, and nothing of it is wanted after them.)
+    const song = songOf(trackSpec(e));
+    if (made) idOf(q.making) === idOf(e) && (q.role = 'asked');
+    else if (!song || !stretchOf(song, at).ends) exact.unshift(e);
+    // (A song from before the writer has an opening only as it was made, from its first bar: a remix of it, or a place in it, waits for the whole song.)
+    if (!song && (at || askOf(trackSpec(e)))) return void done();
     const m = api.quick || api.make;
     if (api.quick?.busy()) api.quick.restart();
-    m.radioStart?.(s, asFiles() ? 'blob' : 'wav')
-      .finally(over)
+    m.radioStart?.(trackSpec(e), asFiles() ? 'blob' : 'wav', at)
+      .finally(done)
       .then(v => {
         // (Its worker let go of the opening's instruments a while after: a fresh one waits for the next tap.)
         if (api.quick) setTimeout(() => api.quick.reset?.(), 5000);
         if (g !== q.gen) return;
+        const id = e.id || v.id;
         // (The song itself made first after all: no opening before it.)
-        if ((cur?.id === v.id && !cur.quick) || q.ready.some(it => it.id === v.id && !it.quick)) return;
-        const item = dress({ ...v, spec: s, title: api.title(s.seed), url: null });
-        if (v.wav && taped) item.pcm = wavPcm(v.wav);
-        else (item.url = URL.createObjectURL(v.blob || new Blob([v.wav], { type: 'audio/wav' }))), delete item.wav, delete item.blob;
-        opening = { id: item.id, length: v.length };
-        q.ready.unshift(item);
+        if ((cur?.id === id && !cur.quick) || q.ready.some(it => it.id === id && !it.quick)) return;
+        opening = { id, end: (v.from || 0) + v.length, ends: v.ends };
+        q.ready.unshift(itemOf(v, e, { role: 'asked' }));
         arrived();
       })
       .catch(() => {});
   }
   // Songs made before they're asked for (今日精選's first ones): a tap on one plays at once.
   // Made only while nothing else is being made and the radio isn't playing; a few at most.
-  const prepared = new Map(); // `${seed}:${mood}:${style}` -> item
-  const prepKey = e => `${e.seed}:${e.mood || 'all'}:${e.style}`;
+  const prepared = new Map(); // specKey -> item
+  const prepKey = e => specKey(trackSpec(e));
   let preparing = false;
   const prepWant = [];
-  function prep(list) {
-    for (const e of list) if (!prepared.has(prepKey(e)) && !prepWant.some(x => prepKey(x) === prepKey(e))) prepWant.push({ seed: e.seed, mood: e.mood || 'all', style: e.style });
+  function prep(list, first = false) {
+    for (const e of list) if (!prepared.has(prepKey(e)) && !prepWant.some(x => prepKey(x) === prepKey(e))) prepWant[first ? 'unshift' : 'push'](e);
     prepWant.splice(3);
     prepNext();
   }
@@ -199,17 +263,15 @@ export function mountRadio(panel, api) {
     const e = prepWant.shift();
     const mine = (preparing = {});
     // (Kept on the phone from an earlier opening: played from there, nothing made.)
-    heardHas(heardKey(e))
-      .then(has => (has || preparing !== mine ? null : api.make.radio(e, null)))
+    heardHas(heardKey(trackSpec(e)))
+      .then(has => (has || preparing !== mine ? null : api.make.radio(trackSpec(e), null)))
       .then(v => {
         if (!v) return;
-        const item = dress({ ...v, spec: e, title: api.title(e.seed), url: null });
         const pcm = wavPcm(v.wav);
-        if (taped) item.pcm = pcm;
-        else (item.url = URL.createObjectURL(new Blob([v.wav], { type: 'audio/wav' }))), delete item.wav;
+        const item = itemOf(v, e);
         prepared.set(prepKey(e), item);
         // (Once kept on the phone, let go here: a tap plays it from there just as soon, the memory freed.)
-        keepHeard(heardKey(e), item, pcm, RADIO_SR, versionOf(e.seed), 'ready').then(ok => ok && prepared.get(prepKey(e)) === item && (prepared.delete(prepKey(e)), drop(item)));
+        keepHeard(heardKey(item.spec), item, pcm, RADIO_SR, versionOf(e.seed), 'ready').then(ok => ok && prepared.get(prepKey(e)) === item && (prepared.delete(prepKey(e)), drop(item)));
       })
       .catch(() => {})
       .finally(() => preparing === mine && ((preparing = false), setTimeout(() => (prepWant.length ? prepNext() : fill()), 300)));
@@ -253,8 +315,8 @@ export function mountRadio(panel, api) {
       .catch(() => {})
       .finally(() => preparing === mine && ((preparing = false), setTimeout(prepNext, 300)));
   }
-  const urlOf = it => (it.url ||= URL.createObjectURL(new Blob([it.wav], { type: 'audio/wav' })));
-  const drop = it => it && !it.hush && it !== cur && !tape?.marks.some(m => m.item === it) && !q.ready.includes(it) && (it.url && URL.revokeObjectURL(it.url), (it.url = null), (it.pcm = null), (it.wav = null));
+  const urlOf = it => (it.url ||= URL.createObjectURL(it.blob || (it.wav ? new Blob([it.wav], { type: 'audio/wav' }) : wavFile(it.pcm, SR))));
+  const drop = it => it && !it.hush && it !== cur && !tape?.marks.some(m => m.item === it) && !q.ready.includes(it) && (it.url && URL.revokeObjectURL(it.url), (it.url = null), (it.blob = null), (it.pcm = null), (it.wav = null));
   // The next song, now (or as soon as it's made).
   function advance() {
     const item = q.ready.shift();
@@ -264,7 +326,7 @@ export function mountRadio(panel, api) {
     }
     q.skip = false;
     if (tape) {
-      cutTo(item);
+      cutTo(item, Math.round((item.start || 0) * SR));
       return fill();
     }
     // (Files: main's swap, step for step: nothing more between one song and the next.)
@@ -418,7 +480,7 @@ export function mountRadio(panel, api) {
     if (!t.feed.item && !q.ready.length) return null;
     // (The stream opened ahead of the first tap: nothing on it until the music's asked for.)
     if (!want && !t.marks.length) return null;
-    const { pcm, marks } = t.feed.take(n, () => q.ready.length > 0, () => q.ready.shift() || null);
+    const { pcm, marks } = t.feed.take(n, () => Boolean(due()) || over(), () => (due() ? q.ready.shift() : over() ? SILENT : null));
     for (const m of marks) t.marks.push({ t: (t.inTime + m.at) / SR, item: m.item, from: m.from / SR });
     t.inTime += n;
     // (The next song made a while after the join, not at it: its making and its arrival (the file
@@ -427,6 +489,16 @@ export function mountRadio(panel, api) {
     if (marks.length) setTimeout(fill, 10_000);
     return { pcm };
   }
+  // The song waiting that may play next. (An opening goes only into its own song, never on to the one after while that's made.)
+  const opener = () => { const on = tape ? tape.feed.item : cur; return on?.quick && !on.ends ? on : null; };
+  // (Nor does anything else come in before a song asked for and on its way.)
+  const awaited = () => q.skip && Boolean(exact.length || looking || rushing || (q.busy && q.role === 'asked'));
+  function due() {
+    const it = q.ready[0];
+    return it && (it.role === 'asked' || !awaited()) && (opener()?.id ?? it.id) === it.id ? it : null;
+  }
+  // The queue has played out, or its next song plays from a file of its own: nothing follows this one here.
+  const over = () => Boolean(then) && !opener() && !q.skip && !exact.length && !(q.busy && q.role === 'asked') && !q.ready.length && lined().length >= line.length;
   // AAC / Opus: the next samples to the encoder (its frames come back to pump), never more than a few seconds ahead of what's out.
   function feedEncoder(t) {
     if (t.warming || t.enc.state !== 'configured' || t.enc.encodeQueueSize > 1 || t.inTime / SR - t.time / t.ts > 6) return;
@@ -440,45 +512,115 @@ export function mountRadio(panel, api) {
     const now = audio.currentTime;
     let m = null;
     for (const x of tape.marks) if (x.t <= now + 0.01) m = x;
-    return m && { item: m.item, at: m.from + (now - m.t) };
+    return m && { item: m.item, at: m.from + (now - m.t), gone: m.gone };
   }
   // The song laid down after the one playing, not yet heard.
-  function upcoming() {
-    if (!tape) return null;
-    const now = audio.currentTime;
-    return tape.marks.find(m => m.t > now && m.item !== cur && !m.item.hush)?.item || null;
-  }
-  function cutTo(item, from = 0, when = audio.currentTime + 0.25) {
+  const upcoming = () => laid()[0] || null;
+  function cutTo(item, from = 0) {
     const t = tape;
-    // (At the first whole frame a quarter second on (or at `when`), or where the stream ends if sooner.)
-    const at = (t.cut = frameAt(t.bases, Math.max(when, audio.currentTime + 0.25) * t.ts, t.fr, t.time) / t.ts);
+    // (At the first whole frame a quarter second on, or where the stream ends if sooner.)
+    const at = (t.cut = frameAt(t.bases, (audio.currentTime + 0.25) * t.ts, t.fr, t.time) / t.ts);
     // (What plays there, crossfaded out under the song cut to: never a click, never two at full.)
     let m = null;
     for (const x of t.marks) if (x.t <= at + 1e-6) m = x;
     const away = m?.item?.pcm ? { item: m.item, at: Math.round((m.from + (at - m.t)) * SR) } : null;
-    t.feed.cut(item, from, away && away.at < m.item.pcm.length / 2 ? away : null);
+    // (Another song begun on the stream just before this cut, or about to: the queue's next as you tap, the first of two quick
+    // taps. It is never the song playing.)
+    for (const x of t.marks) if (x.t < at && x.item !== cur) x.gone = true;
+    t.feed.cut(item, from, !audio.paused && away && away.at < m.item.pcm.length / 2 ? away : null);
+    // (Paused: ▶ goes on from here, not after a last moment of what was.)
+    if (audio.paused && t.marks.length) audio.currentTime = at;
     pump();
     return at;
   }
-  // The song playing, from `sec` on (a drag on the bar, the lock screen's slider): the whole song is here, made, so any
-  // second of it. On the tape, what was laid down after here goes and the song is laid down again from there.
-  let jump = null; // { at (s in the song), t (on the tape, when it lands) }: shown until it lands
+  // The song playing laid again from a moment on, to the sample: what was laid down after that no longer holds.
+  function relay() {
+    const t = tape;
+    if (!t || !cur?.pcm) return;
+    const at = frameAt(t.bases, (audio.currentTime + 0.25) * t.ts, t.fr, t.time) / t.ts;
+    const m = t.marks.findLast(x => x.t <= at + 1e-6);
+    if (m?.item !== cur) return;
+    t.cut = at;
+    t.feed.cut(cur, Math.round((m.from + (at - m.t)) * SR));
+    pump();
+  }
+  // What's laid down from mark `i` on taken off again: there, to the sample, comes what's next now. -> done? (Not at one about to begin.)
+  function cutAt(i) {
+    const e = i > 0 && endAt(tape, i, audio.currentTime);
+    if (!e) return false;
+    tape.cut = e.at;
+    tape.feed.cut(e.item, Math.round(e.from * SR));
+    return true;
+  }
+  // A song laid down that's no longer due (its place in the queue changed).
+  const takeOff = it => cutAt(tape.marks.findIndex(m => m.item === it && m.t > audio.currentTime));
+  // The songs laid down after `it` (null: after the one playing) and not heard yet, back in line: what's cut to comes before them.
+  function requeue(it = null) {
+    const l = laid();
+    q.ready.unshift(...l.slice(l.indexOf(it) + 1).filter(x => !q.ready.includes(x)));
+  }
+  // The song playing, from `sec` on (a drag on the bar, a tap on one of its sections, the lock screen's slider). On the
+  // tape, what was laid down after here goes and the song is laid down again from there.
+  let jump = null; // { at (s in the song), t (on the tape, when it lands; Infinity: once that place is made) }: shown until it lands
   function seek(sec) {
     if (!cur) return;
-    // (In a song's opening: anywhere in what's here of it, the opening.)
-    const s = Math.max(0, Math.min(sec, (cur.quick ? cur.length : cur.seconds) - 0.5));
+    // (Out of the section on repeat: that's over.)
+    if (held && (sec < held.from - 0.01 || sec >= held.to)) loopOff();
+    // (Only its opening is here: the whole song if it has been made since, else anywhere in it, from a few bars made at once.)
+    const whole = cur.quick && [...laid(), ...q.ready].find(it => it.id === cur.id && !it.quick);
+    const from = cur.from || 0;
+    const end = cur.quick ? cur.length : cur.seconds;
+    if (whole) {
+      whole.start = Math.max(0, Math.min(sec, whole.seconds - 0.5));
+      requeue(whole);
+      q.ready = q.ready.filter(it => it !== whole);
+      if (tape) (q.skip = false), (jump = { at: whole.start, t: cutTo(whole, Math.round(whole.start * SR)) });
+      else q.ready.unshift(whole), advance();
+      fill();
+      return void (paintTime(), claim());
+    }
+    if (cur.quick && !isOld(cur.spec.seed) && (sec < from || sec > from + end - 0.5)) return hop(sec);
+    const s = Math.max(0, Math.min(sec - from, end - 0.5));
     if (!tape) {
+      // (Its file still opening: from there once it has, advance.)
+      cur.start = s;
       audio.currentTime = s;
       return void (paintTime(), claim());
     }
     if (!cur.pcm) return;
-    const t = tape;
-    // (A song laid down after this one, not heard yet, goes back in line.)
-    const later = [...new Set([...t.marks.filter(m => m.t > audio.currentTime && m.item !== cur && !m.item.hush).map(m => m.item), t.feed.item].filter(it => it && it !== cur && !it.hush))];
-    q.ready.unshift(...later.filter(it => !q.ready.includes(it)));
-    jump = { at: s, t: cutTo(cur, Math.round(s * SR)) };
+    requeue();
+    jump = { at: from + s, t: cutTo(cur, Math.round(s * SR)) };
     paintTime();
     claim();
+  }
+  // To a place in the song playing that isn't here yet: eight bars from there, made at once, and the whole song after them.
+  function hop(sec) {
+    const e = { ...track(cur), own: cur.own };
+    const making = (q.busy && idOf(q.making) === cur.id) || exact.some(x => idOf(x) === cur.id);
+    requeue();
+    q.skip = true;
+    hushNow();
+    rush(e, { made: making, at: Math.max(0, sec) });
+    jump = { at: Math.max(0, sec), t: Infinity };
+    fill();
+    paintNext();
+  }
+  // One section of the song playing on repeat ({ from, to } in seconds, from its start now), or no more (null).
+  function loop(part) {
+    if (!cur) return;
+    if (!part) return loopOff(true);
+    held = { id: cur.id, from: part.from, to: part.to };
+    for (const it of [cur, ...laid(), ...q.ready]) loopIn(it);
+    seek(part.from + 0.001);
+    emit('state');
+  }
+  function loopOff(on = false) {
+    if (!held) return;
+    held = null;
+    for (const it of [cur, ...laid(), ...q.ready]) if (it) it.loop = null;
+    // (`on`: it plays on from where it is; the rounds laid down ahead go.)
+    if (on) relay();
+    emit('state');
   }
   // The tape stopped working (a phone that won't take it, a stall): on with the songs file by file, from where it was.
   function toFiles(why) {
@@ -486,7 +628,7 @@ export function mountRadio(panel, api) {
     const t = tape;
     const here = cur ? onTape() : null;
     // (What was laid down and not heard yet goes back in line.)
-    const later = [...new Set(t.marks.filter(m => m.t > audio.currentTime && m.item !== cur && !m.item.hush).map(m => m.item))];
+    const later = laid();
     q.ready.unshift(...later.filter(it => !q.ready.includes(it)));
     if (t.feed.item && t.feed.item !== cur && !t.feed.item.hush && !q.ready.includes(t.feed.item)) q.ready.unshift(t.feed.item);
     tape = null;
@@ -507,19 +649,22 @@ export function mountRadio(panel, api) {
     if (want) audio.play().catch(() => retry());
   }
   // The stream can't go on (closed, or the player broke while the phone held it): opened
-  // again from the next song, the songs not heard yet back in line.
+  // again where it was, the songs not heard yet back in line.
   function freshTape(why) {
     const t = tape;
+    const was = cur;
     if (t) {
-      const later = [...new Set(t.marks.filter(m => m.t > audio.currentTime && m.item !== cur && !m.item.hush).map(m => m.item))];
+      const later = laid();
       q.ready.unshift(...later.filter(it => !q.ready.includes(it)));
       if (t.feed.item && t.feed.item !== cur && !t.feed.item.hush && !q.ready.includes(t.feed.item)) q.ready.unshift(t.feed.item);
+      // (The song it was on, from where it was.)
+      const here = was?.pcm && !q.skip ? onTape() : null;
+      if (here?.item === was) (was.start = Math.min(Math.max(0, here.at), was.pcm.length / 2 / SR - 0.5)), q.ready.unshift(was);
       try {
         t.enc?.close();
       } catch {}
     }
     tape = null;
-    const was = cur;
     cur = null;
     if (was) setTimeout(() => drop(was), 4000);
     note('stream', `opened again: ${why}`);
@@ -581,13 +726,16 @@ export function mountRadio(panel, api) {
   function start() {
     // (Nothing made yet and the station's next song kept on the phone: that, at once.)
     const kept = !cur && !q.ready.length && !looking && !exact.length ? keptFor(mood) : null;
-    if (kept) return playSpec(kept);
+    if (kept) return playSpec(kept, { line, then, station: true });
     if (!cur) tapped();
     api.quiet();
     want = true;
     retried = 0;
     fails = 0;
-    if (cur && broken()) {
+    if (jump?.t === Infinity && !q.skip) {
+      hop(jump.at);
+      audio.play().catch(() => retry());
+    } else if (cur && broken()) {
       if (tape) return freshTape('▶ on a broken stream');
       audio.play().catch(() => retry());
     } else if (cur) {
@@ -614,8 +762,8 @@ export function mountRadio(panel, api) {
   // (Nothing made yet, nor being looked for: the opening of the song being made (or of a new one), at once.)
   function openNow() {
     if (cur || q.ready.length || looking || rushing || upcoming() || tape?.feed.item) return;
-    if (q.busy && q.making) rush(q.making, true);
-    else rush(spec());
+    if (q.busy && q.making) rush(q.making, { made: true });
+    else rush(exact.shift() || own());
   }
   function pause() {
     want = false;
@@ -631,8 +779,9 @@ export function mountRadio(panel, api) {
   // its way, and it comes in as soon as it's made. On the tape a moment of silence held round; file by file, the hush.)
   const SILENT = { hush: true, id: 'hush', pcm: new Int16Array(RADIO_SR), hold: { from: 0, to: 0.5 }, seconds: 0 };
   function hushNow() {
-    if (!cur || !want) return;
-    if (tape) return void cutTo(SILENT);
+    if (!want) return;
+    if (tape) return void (tape.feed.item && !tape.feed.item.hush && cutTo(SILENT));
+    if (!cur) return;
     const was = cur;
     cur = null;
     audio.loop = true;
@@ -641,13 +790,49 @@ export function mountRadio(panel, api) {
     setTimeout(() => drop(was), 4000);
     paint();
   }
+  // What the queue has next changed: the songs waiting or laid down for it that are no longer due go, the rest stay.
+  // (The k-th off the line is the queue's k-th; with songs lined up, or nothing to follow, none of the station's own.)
+  function fitting(list) {
+    let k = 0;
+    return list.filter(it => it.role === 'asked' || (it.role === 'turn' ? line[k] && idOf(line[k]) === it.id && (k++, true) : !line.length && !then));
+  }
+  function follow(next) {
+    aim(next);
+    const down = laid();
+    const ok = fitting([...down, ...q.ready]);
+    const i = down.findIndex(it => !ok.includes(it));
+    const off = i >= 0 && takeOff(down[i]);
+    // (Too near its start to take off: it plays, and what's due comes after it.)
+    if (i >= 0 && !off) for (const it of down.slice(i)) it.role = 'own';
+    const stays = off ? down.slice(0, i) : down;
+    for (const it of [...down, ...q.ready]) if (!ok.includes(it) && !stays.includes(it)) setTimeout(() => (drop(it), unart(it)), 1000);
+    q.ready = ok.filter(it => !stays.includes(it));
+    if (off) pump();
+    // (As one song runs into the next, nothing is made for a while: making one held up the join, Jay 11-29.)
+    if (Date.now() - joined < 1000) setTimeout(fill, 10_000);
+    else fill();
+    paintNext();
+  }
+  let joined = 0; // when the last song came in on the stream
   let skipped = null; // the id of a song skipped while it was still being made
   let heardOut = null; // the id of the last song whose outcome (heard through, or skipped) was told
-  function skip() {
-    if (!want) return start();
-    if (sleep?.song) sleep.skipped = true;
+  // (`left`: the song was left for one from a file of its own, not skipped.)
+  function skip(left = false) {
+    if (want || !cur) return want ? onward(left) : start();
+    // (Paused: on with the next one, playing.)
+    api.quiet();
+    want = true;
+    retried = 0;
+    fails = 0;
+    if (broken()) return start();
+    onward(left);
+    if (audio.paused) audio.play().catch(() => retry());
+    paint();
+    claim();
+  }
+  function onward(left = false) {
     // (Skipped early: a little against its groove, once a song; api.heard, lib/listen.mjs.)
-    if (cur?.info?.style && heardOut !== cur.id && songTime() < SKIP_WITHIN) (heardOut = cur.id), api.heard?.(cur.info.style, LISTEN_SKIP);
+    if (!left && cur?.info?.style && heardOut !== cur.id && songTime() < SKIP_WITHIN) (heardOut = cur.id), api.heard?.(cur.info.style, LISTEN_SKIP);
     const id = cur?.id;
     const other = it => it && it.id !== id;
     // (Out of the queue first: drop() keeps what's still in it, so the skipped song's
@@ -655,33 +840,41 @@ export function mountRadio(panel, api) {
     const gone = q.ready.filter(it => !other(it));
     q.ready = q.ready.filter(other);
     for (const it of gone) drop(it), unart(it);
-    if (cur?.quick) skipped = id;
+    // (Being made still: let go when it comes. Still to be made: not made.)
+    if (q.busy && idOf(q.making) === id) skipped = id;
+    exact.splice(0, exact.length, ...exact.filter(e => idOf(e) !== id));
     looking = null;
-    const n = tape && tape.marks.find(m => m.t > audio.currentTime && other(m.item) && !m.item.hush)?.item;
+    const n = laid().find(other);
     // (The one laid down next: from now.)
-    if (n) return cutTo(n);
+    if (n) return requeue(n), cutTo(n);
     if (q.ready.length) return advance();
     q.skip = true;
     hushNow();
     // (Nothing made to go to: the next song's opening, made in a moment, plays while the song is made.
     // What's being made is that song, unless it's this one: then it's dropped and another one is made.)
-    if (cur?.quick && q.busy && q.making?.seed === cur.spec?.seed && api.make.restart?.()) q.busy = false;
+    if (cur?.quick && q.busy && idOf(q.making) === cur.id && api.make.restart?.()) q.busy = false;
+    // (The queue's, no longer due: let go too.)
+    if (q.busy && q.role === 'turn' && api.make.restart?.()) q.busy = false;
     exact.length = 0;
     opening = null;
-    if (q.busy && q.making) rush(q.making, true);
-    else rush(spec());
+    if (q.busy && q.making && q.role !== 'turn') rush(q.making, { made: true });
+    else rush(own());
     paintNext();
     fill();
   }
   // A station (lib/stations.mjs): its songs from the next one on (starts the music if it isn't playing).
-  function pick(id) {
+  function pick(id, next) {
     id = stationId(id);
-    if (id === mood) {
-      if (!want) return void start();
-      // (Already on the station: nothing to do. A song picked from 首頁 playing or on its way: the station's
-      // own songs from now, as if it were another station.)
-      if (picked == null) return false;
+    // (Already on the station: nothing to do, or its song goes on (null). A song picked from 首頁 playing, paused or on
+    // its way: the station's own songs from now, as if it were another station.)
+    if (id === mood && picked == null && (cur || want)) {
+      if (want) return false;
+      follow(next);
+      start();
+      return null;
     }
+    aim(next);
+    loopOff();
     skipped = null;
     picked = null;
     mood = id;
@@ -692,7 +885,7 @@ export function mountRadio(panel, api) {
     tapped();
     // (Its next song kept on the phone: played from there, at once.)
     const kept = keptFor(id);
-    if (kept) return playSpec(kept), paintNext();
+    if (kept) return playSpec(kept, { ...next, station: true }), true;
     // What was made for the old mood goes; the next one is this mood's, and plays as soon as it's made.
     const old = q.ready;
     q.ready = [];
@@ -700,29 +893,65 @@ export function mountRadio(panel, api) {
     q.gen++;
     exact.length = 0;
     looking = null;
-    q.skip = Boolean(cur);
+    q.skip = going();
     // (This station's first song: what was being made for the old one dropped, and its opening first.)
     if ((q.busy || preparing) && api.make.restart?.()) (q.busy = false), (preparing = false);
-    rush(spec());
-    if (!want) start();
-    else hushNow(), fill();
+    rush(own());
+    comeIn();
     paintNext();
+    return true;
   }
-  // One exact song again ({ seed, mood, style }): made from its spec like any other, then played from the next cut.
-  let picked = null; // the seed of the song last asked for by name (a tap on 首頁, 最近播放)
-  function playSpec(e) {
+  // Something is on the stream already (playing, paused or the hush): what's asked for cuts in, not after it.
+  const going = () => Boolean(cur || tape?.feed.item);
+  // Over to the song asked for: at once if it's here (`ready`), else as soon as its first bars are.
+  function comeIn(ready = null) {
+    const paused = !want;
+    if (going()) {
+      want = true;
+      if (ready) advance();
+      else hushNow();
+    }
+    if (paused) start();
+    else if (ready && q.ready.includes(ready)) advance();
+    else fill();
+  }
+  // One exact song ({ seed, mood, style, ask?, id?, title? }), from `at` seconds in it: as it is here already, else as it
+  // was kept (最近播放), else its first bars at once while the whole is made. `line`, `then`: what follows it (follow).
+  // `part`: { from, to } (s) one of its sections, held on repeat from its start. `station`: it's the station's own first
+  // song, not one asked for by name.
+  let picked = null; // the seed of the song last asked for by name (a tap on 首頁, 最近播放, one of your own)
+  function playSpec(e, { at = 0, part = null, line: l = [], then: t = null, station = false } = {}) {
     tapped();
     skipped = null;
-    picked = e.seed;
+    picked = station ? null : e.seed;
+    aim({ line: l, then: t });
+    const id = idOf(e);
+    if (held && held.id !== id) loopOff();
+    if (part) (held = { id, from: part.from, to: part.to }), (at = part.from);
     exact.length = 0;
-    const ready = prepared.get(prepKey(e));
+    // (It's the one playing: on from there.)
+    if (cur?.id === id && !q.skip && (cur.pcm || !tape)) {
+      looking = null;
+      follow({ line: l, then: t });
+      if (part) loop(part);
+      else seek(at);
+      if (!want) start();
+      return;
+    }
+    goal = { id, at };
+    // (Made ahead, or already laid down: from there; what's still to come after it stays.)
+    const waiting = [...laid(), ...q.ready];
+    const ready = waiting.find(it => it.id === id && !it.quick) || prepared.get(prepKey(e)) || null;
     prepared.delete(prepKey(e));
+    if (ready) Object.assign(ready, { role: 'asked', start: at, id, title: e.title || ready.title, own: e.own }), loopIn(ready);
+    for (const it of waiting) if (it !== ready && it.role !== 'turn') setTimeout(() => (drop(it), unart(it)), 1000);
+    q.ready = fitting([...(ready ? [ready] : []), ...waiting.filter(it => it !== ready && it.role === 'turn')]);
     // (Heard lately: its kept sound, back in a moment, rather than made again; else made, first.
     // Known not to be kept: its opening made at once, nothing looked for.)
-    const spec = { seed: e.seed, mood: e.mood || 'all', style: e.style };
+    const spec = trackSpec(e);
     const key = heardKey(spec);
     const full = heardHasNow(key);
-    const open = !ready && full === false && heardHasNow(okey(spec));
+    const open = !ready && !at && full === false && heardHasNow(okey(spec));
     const miss = !ready && full === false && !open;
     const mine = (looking = ready || miss ? null : {});
     // (Its opening kept: that at once, the song made while it plays, in at its fifth bar.)
@@ -730,12 +959,12 @@ export function mountRadio(panel, api) {
       heardItem(okey(spec), versionOf(spec.seed)).then(o => {
         if (looking !== mine) return o && URL.revokeObjectURL(o.url);
         looking = null;
-        if (!o) return rush(spec), fill();
-        const item = dress({ ...o, spec, title: api.title(spec.seed), kept: true });
+        if (!o) return rush(e), fill();
+        const item = itemOf(o, e, { kept: true, role: 'asked' });
         if (!taped) item.pcm = null;
-        opening = { id: item.id, length: o.length };
+        opening = { id, end: o.length };
         exact.length = 0;
-        exact.push(spec);
+        exact.push(e);
         q.ready.unshift(item);
         arrived();
       });
@@ -743,13 +972,12 @@ export function mountRadio(panel, api) {
       let head = null;
       heardHas(key)
         // (On the stream: its first bars at once, then the rest once unpacked, at its fifth bar.)
-        .then(has => (has && taped ? heardHead(key, versionOf(spec.seed), RADIO_SR).then(h => ((head = h), has)) : has))
+        .then(has => (has && taped && !at ? heardHead(key, versionOf(spec.seed), RADIO_SR).then(h => ((head = h), has)) : has))
         .then(has => {
           if (looking !== mine) return null;
           if (head) {
-            const item = dress({ ...head, spec, title: api.title(spec.seed), url: null, kept: true });
-            opening = { id: item.id, length: head.length };
-            q.ready.unshift(item);
+            opening = { id, end: head.length };
+            q.ready.unshift(itemOf(head, e, { kept: true, role: 'asked' }));
             arrived();
           }
           // (Unpacked once its first bars play, not in their way.)
@@ -758,25 +986,21 @@ export function mountRadio(panel, api) {
         .then(hit => {
           if (looking !== mine) return hit && URL.revokeObjectURL(hit.url);
           looking = null;
-          if (!hit) return head ? ((exact.length = 0), exact.push(spec), fill()) : (rush(spec), fill());
-          const item = dress({ ...hit, spec, title: api.title(spec.seed), kept: true });
+          if (!hit) return head ? ((exact.length = 0), exact.push(e), fill()) : (rush(e, { at }), fill());
+          const item = itemOf(hit, e, { kept: true, role: 'asked' });
           if (!taped) item.pcm = null;
-          if (opening?.id === item.id) (item.start = opening.length), (opening = null);
-          q.ready.unshift(item);
+          item.start = opening?.id === id ? opening.end : at;
+          opening = null;
+          put(item);
           arrived();
         });
     }
     // (Not made yet: whatever is being made ahead is dropped, so this one is made now, not after it.)
     if (!ready && (q.busy || preparing) && api.make.restart?.()) (q.busy = false), (preparing = false);
-    const old = q.ready;
-    q.ready = ready ? [ready] : [];
-    for (const it of old) drop(it), unart(it);
     q.gen++;
-    q.skip = Boolean(cur);
-    if (miss) rush(spec);
-    if (!want) start();
-    else if (ready) advance();
-    else hushNow(), fill();
+    q.skip = going();
+    if (miss) rush(e, { at });
+    comeIn(ready);
     paintNext();
   }
 
@@ -786,20 +1010,24 @@ export function mountRadio(panel, api) {
     if (cur !== heard) {
       unart(heard);
       heard = cur;
-      if (cur) remember(cur);
+      if (jump?.t === Infinity) jump = null;
+      if (cur) remember(cur), (goal = null);
       // (A station's kept next song, heard now: another made for next time.)
-      if (cur && !cur.quick) for (const id of Object.keys(nexts)) if (nexts[id] && heardKey(nexts[id]) === heardKey({ ...cur.spec, style: cur.info.style })) delete nexts[id], saveNexts();
+      if (cur && !cur.quick) for (const id of Object.keys(nexts)) if (nexts[id] && heardKey(nexts[id]) === heardKey(cur.spec)) delete nexts[id], saveNexts();
       // (Kept small for 最近播放, while the screen is on: a tap on it later plays at once.)
-      if (cur?.pcm && !cur.kept && !cur.quick && document.visibilityState === 'visible') keepHeard(heardKey({ ...cur.spec, style: cur.info.style }), cur, cur.pcm, RADIO_SR, versionOf(cur.spec.seed));
+      if (cur?.pcm && !cur.kept && !cur.quick && document.visibilityState === 'visible') keepHeard(heardKey(cur.spec), cur, cur.pcm, RADIO_SR, versionOf(cur.spec.seed));
+      if (cur?.role === 'own') picked = null;
+      // (The queue's next song, in its turn: the queue moves on with it.)
+      if (cur?.role === 'turn' && !cur.begun) (cur.begun = true), emit('moved');
       emit('song');
     }
     emit('state');
   }
   const paintNext = () => emit('next');
   const songTime = () => {
-    if (jump && tape && audio.currentTime < jump.t) return jump.at;
+    if (jump && (jump.t === Infinity || (tape && (audio.currentTime < jump.t - 0.005 || !tape.marks.some(m => m.t >= jump.t - 0.02))))) return jump.at;
     jump = null;
-    return tape ? onTape()?.at ?? 0 : audio.currentTime || 0;
+    return (cur?.from || 0) + (tape ? onTape()?.at ?? 0 : audio.currentTime || 0);
   };
   function paintTime() {
     if (!cur) return;
@@ -807,12 +1035,11 @@ export function mountRadio(panel, api) {
   }
   const session = () => ({
     title: cur ? cur.title : W('Orbit 電台', 'Orbit Radio'),
-    artist: cur ? [moodOf(cur.spec.mood), name(STYLE_NAMES, cur.info.style)].filter(Boolean).join(' · ') : 'Orbit Beats',
-    album: W('Orbit 電台', 'Orbit Radio'),
+    artist: cur ? [cur.own ? '' : moodOf(cur.spec.mood), name(STYLE_NAMES, cur.info.style)].filter(Boolean).join(' · ') : 'Orbit Beats',
+    album: cur?.own ? 'Orbit Beats' : W('Orbit 電台', 'Orbit Radio'),
     artwork: cur?.art || null,
     play: () => start(),
-    pause: () => pause(),
-    next: () => skip()
+    pause: () => pause()
   });
   // The lock screen's card (Now Playing): its words and buttons, playing or
   // paused, where in the song. Set when the song changes or you tap, never
@@ -840,9 +1067,15 @@ export function mountRadio(panel, api) {
     if (tape) {
       // (On the tape: which song it is now, from where it was laid down.)
       const here = onTape();
-      // (The hush after a tap, while the song asked for is made: nothing playing, said so.)
+      if (here?.gone) return pump();
+      // (The hush after a tap, while the song asked for is made: nothing playing, said so. The one after the queue's
+      // last song: its last hit rings away, and it waits there to be played again.)
       if (here?.item.hush) {
-        if (cur) {
+        if (cur && !q.skip && tape.cut == null && tape.feed.item === SILENT && over()) {
+          const after = tape.marks.slice(tape.marks.findLastIndex(m => m.item === cur) + 1).find(m => m.item.hush);
+          if (then === 'wait') emit('ended');
+          else if (after && audio.currentTime - after.t >= Math.min(4, cur.ring || 0)) rest();
+        } else if (cur && tape.feed.item?.hush) {
           const was = cur;
           cur = null;
           paint();
@@ -853,6 +1086,7 @@ export function mountRadio(panel, api) {
         const was = cur;
         cur = here.item;
         q.skip = false;
+        joined = Date.now();
         paint();
         claim();
         if (was) setTimeout(() => drop(was), 4000);
@@ -863,15 +1097,35 @@ export function mountRadio(panel, api) {
       pump();
     }
     paintTime();
-    sleepTick();
     // (Heard nearly to its end: a little for its groove, once a song.)
     if (cur && !cur.quick && cur.info?.style && cur.seconds > 0 && heardOut !== cur.id && songTime() > cur.seconds * 0.85) (heardOut = cur.id), api.heard?.(cur.info.style, LISTEN_DONE);
-    // Nothing made yet at the outro: the last hook again, from its bar line.
-    if (!tape && cur?.hold && !q.ready.length && audio.currentTime >= cur.hold.to) audio.currentTime = cur.hold.from;
+    if (!tape && cur && !turning) {
+      const left = (round()?.to ?? Infinity) - audio.currentTime;
+      // (Past it already, a tap into the outro: that plays out.)
+      if (left < 0.4 && left > -0.3) turning = setTimeout(turn, Math.max(0, left * 1000), cur);
+    }
   });
+  // File by file: a section on repeat goes round at its own end, and nothing made yet at the outro, the last hook again,
+  // from its bar line. (Set to the moment: timeupdate comes four times a second.)
+  let turning = 0;
+  const round = () => cur?.loop || (cur?.hold && !due() && !over() ? cur.hold : null);
+  function turn(was) {
+    turning = 0;
+    const r = !tape && cur === was && !audio.paused && round();
+    if (r && audio.currentTime > r.to - 0.1) audio.currentTime = r.from;
+  }
+  // The queue has played out: stopped, its last song at its start again for ▶. (Only its last bars here: its start made then.)
+  function rest() {
+    pause();
+    if (cur.quick) jump = { at: 0, t: Infinity };
+    else if (tape) jump = { at: 0, t: cutTo(cur) };
+    else audio.currentTime = 0;
+    emit('time');
+  }
   audio.addEventListener('ended', () => {
     if (!cur || audio.loop || tape) return;
-    if (q.ready.length) return advance();
+    if (due()) return advance();
+    if (over()) return then === 'wait' ? emit('ended') : rest();
     audio.currentTime = cur.hold ? cur.hold.from : 0;
     audio.play().catch(() => retry());
   });
@@ -932,7 +1186,7 @@ export function mountRadio(panel, api) {
   // ---- The cover, the beat, the tint ----
   // A song's covers, made as it's made (never at the swap): the card's, a thumbnail, the lock screen's PNG.
   function dress(item) {
-    const o = { seed: item.spec.seed, style: item.info.style, mood: item.spec.mood, key: item.info.key, bpm: item.info.bpm };
+    const o = coverSpec({ ...track(item), own: item.own });
     item.pal = coverPalette(o);
     item.cover = coverUrl(coverSvg({ ...o, text: false }));
     // (The lock screen's: a small JPEG, made long before the song plays. The
@@ -982,69 +1236,20 @@ export function mountRadio(panel, api) {
   }
   const thumbs = new Map();
   const thumbOf = e => {
-    const k = `${e.seed}:${e.mood}:${e.style}`;
-    if (!thumbs.has(k)) thumbs.set(k, coverUrl(coverSvg({ seed: e.seed, style: e.style, mood: e.mood, key: e.key, bpm: e.bpm, text: false })));
+    const k = idOf(e);
+    if (!thumbs.has(k)) thumbs.set(k, coverUrl(coverSvg({ ...coverSpec({ ...e, id: k, kind: 'radio' }), text: false })));
     return thumbs.get(k);
   };
   const paintRecent = () => emit('recent');
 
-  // ---- 睡眠定時 ----
-  // 15, 30 or 60 minutes, or this song's end: the last ten seconds fade out
-  // (the player's volume: iPhone keeps its own, so there it just stops on time), then it pauses.
-  let sleep = null; // { choice, until } | { choice, song, item, skipped }
-  let sleepEvery = 0;
-  function sleepMenu(sleepBtn) {
-    const label = c => (c === 'song' ? W('這首結束', 'End of song') : W(`${c} 分鐘`, `${c} min`));
-    const on = sleep?.choice;
-    menu(
-      sleepBtn,
-      [...SLEEP_CHOICES.map(c => ({ label: label(c), check: c === on, onClick: () => setSleep(c) })), ...(sleep ? ['divider', { label: W('關閉', 'Off'), icon: 'close', onClick: () => setSleep(null) }] : [])],
-      { header: { title: W('睡眠定時', 'Sleep timer'), sub: sleep ? (sleepShown && !sleep.song ? W(`剩 ${sleepShown}`, `${sleepShown} left`) : W('這首結束後停止', 'Stops after this song')) : '' }, scrim: true }
-    ).el.classList.add('radio-menu');
-  }
-  function setSleep(c) {
-    sleep = c ? { ...sleepSet(c), choice: c, item: cur } : null;
-    clearInterval(sleepEvery);
-    if (sleep) sleepEvery = setInterval(sleepTick, 500);
-    else if (audio.volume !== 1) audio.volume = 1;
-    sleepTick();
-  }
-  function sleepTick() {
-    if (!sleep) return;
-    // (The same song after its opening is a new stretch with the same id: still this song.)
-    if (sleep.song && cur?.id && cur.id === sleep.item?.id) sleep.item = cur;
-    if (sleep.song && cur !== sleep.item) {
-      // (⏭ or no song yet: the end of the one playing now.)
-      if (!sleep.item || sleep.skipped) Object.assign(sleep, { item: cur, skipped: false });
-      else return sleepNow();
-    }
-    const left = sleepLeft(sleep, Date.now(), sleep.song ? (cur ? cur.seconds - songTime() : Infinity) : Infinity);
-    if (sleepDone(left)) return sleepNow();
-    if (want) {
-      const g = sleepGain(left);
-      if (audio.volume !== g) audio.volume = g;
-    }
-    paintSleep(left);
-  }
-  function sleepNow() {
-    sleep = null;
-    clearInterval(sleepEvery);
-    if (want) pause();
-    audio.volume = 1;
-    paintSleep();
-  }
-  let sleepShown = '';
-  function paintSleep(left = Infinity) {
-    const txt = !sleep ? '' : sleep.song ? W('這首', 'Song') : sleepClock(left);
-    if (txt === sleepShown) return;
-    sleepShown = txt;
-    emit('sleep');
-  }
-
   // A song as the queue keeps it (lib/queue.mjs): its spec, a few words, never sound.
-  const track = it => it && { id: `radio:${it.spec.seed}:${it.spec.mood}:${it.info.style}`, kind: 'radio', title: it.title, seed: it.spec.seed, mood: it.spec.mood, style: it.info.style, bpm: it.info.bpm, key: it.info.key ? { tonic: it.info.key.tonic, minor: Boolean(it.info.key.minor) } : null, seconds: it.seconds, plan: it.info.plan };
-  const trackOf = e => ({ id: `radio:${e.seed}:${e.mood}:${e.style}`, kind: 'radio', title: api.title(e.seed), seed: e.seed, mood: e.mood, style: e.style, bpm: e.bpm, key: e.key || null, seconds: e.seconds });
-  const upList = () => [upcoming(), ...q.ready].filter((x, i, a) => x && a.indexOf(x) === i);
+  const keyOut = k => (k ? { tonic: k.tonic, minor: Boolean(k.minor) } : null);
+  function track(it) {
+    return it && { id: it.id, kind: 'radio', title: it.title, seed: it.spec.seed, mood: it.spec.mood, style: it.info.style, ask: askOf(it.spec), bpm: it.info.bpm, key: keyOut(it.info.key), seconds: it.seconds, plan: it.info.plan };
+  }
+  const trackOf = e => ({ id: idOf(e), kind: 'radio', title: e.title || api.title(e.seed), seed: e.seed, mood: e.mood, style: e.style, ask: e.ask || null, bpm: e.bpm, key: e.key || null, seconds: e.seconds, ...(e.own && { own: true }) });
+  // (The station's own only: the queue shows its songs itself.)
+  const upList = () => [...laid(), ...q.ready].filter((x, i, a) => x.role === 'own' && a.indexOf(x) === i);
   return {
     // The first song made while the screen opens, so the first tap plays at once.
     // (A moment later, so 今日精選 asks for its songs first.)
@@ -1062,9 +1267,15 @@ export function mountRadio(panel, api) {
     seek,
     pick,
     playSpec,
+    follow,
+    loop,
+    // A song's sound just as it was made (a WAV's bytes), if it's here whole: nothing made again to keep it or hand it over.
+    wavOf: id => [cur, ...laid(), ...q.ready, ...prepared.values()].find(it => it?.id === id && !it.quick && it.wav)?.wav || null,
+    // Is a song here whole: playing, laid down or waiting.
+    has: id => [cur, ...laid(), ...q.ready].some(it => it?.id === id && !it.quick),
     station: () => mood,
     // Now: the song playing (or null), and whether the radio is asked for.
-    state: () => ({ cur: track(cur), cover: cur ? cur.cover : null, want, playing: want && !audio.paused && Boolean(cur), busy: want && !cur, t: cur ? songTime() : 0, seconds: cur ? cur.seconds : 0, upTo: cur ? (cur.quick ? cur.length : cur.seconds) : 0, station: mood, opening: Boolean(cur?.quick) }),
+    state: () => ({ cur: track(cur), cover: cur ? cur.cover : null, want, playing: want && !audio.paused && Boolean(cur), busy: want && !cur, t: cur ? songTime() : goal?.at || 0, seconds: cur ? cur.seconds : 0, upTo: cur ? (cur.quick && isOld(cur.spec.seed) ? cur.length : cur.seconds) : 0, station: mood, picked: picked != null, opening: Boolean(cur?.quick), loop: held && held.id === cur?.id ? held : null }),
     upcoming: () => upList().map(it => ({ ...track(it), cover: it.cover })),
     // The station's own cover before any song (a hero with nothing playing).
     idle: () => idleCover(),
@@ -1072,8 +1283,8 @@ export function mountRadio(panel, api) {
     coverOf: e => thumbOf(e),
     track,
     trackOf,
-    sleepMenu,
-    sleeping: () => sleepShown,
+    // (The sleep timer's fade: the player's own volume, which an iPhone keeps to itself.)
+    volume: v => audio.volume !== v && (audio.volume = v),
     on: f => (subs.add(f), () => subs.delete(f))
   };
 }

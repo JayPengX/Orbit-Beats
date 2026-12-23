@@ -1,6 +1,8 @@
 // 聽's small rules, no DOM: the sleep timer (睡眠定時) and the recently
 // played list (最近播放). The screen is lib/radioview.mjs.
 
+import { askOf, radioId, trackSpec } from './radio.mjs';
+
 // ---- Sleep timer ----
 // The choices: minutes, or 'song' (when this song ends).
 export const SLEEP_CHOICES = [15, 30, 60, 'song'];
@@ -22,9 +24,6 @@ export function sleepGain(left, fade = SLEEP_FADE) {
   return x * x;
 }
 
-// It's time: under a quarter second left (the player's time moves in steps about that long).
-export const sleepDone = left => left <= 250;
-
 // What the button shows: 29:59, 1:00:00.
 export function sleepClock(left) {
   const s = Math.ceil(Math.max(0, left) / 1000);
@@ -38,12 +37,12 @@ export function sleepClock(left) {
 export const RECENT_KEY = 'orbit-beats-recent.v1';
 export const RECENT_MAX = 20;
 
-// A played song as kept: what it takes to draw it again and keep it. -> entry
-export const recentEntry = item => ({ seed: item.spec.seed, mood: item.spec.mood, style: item.info.style, bpm: item.info.bpm, key: item.info.key ? { tonic: item.info.key.tonic, minor: Boolean(item.info.key.minor) } : null, seconds: item.seconds, at: Date.now() });
+// A played song as kept: what it takes to draw it, play it and keep it again. -> entry
+export const recentEntry = item => ({ id: item.id, title: item.title, ask: askOf(item.spec), seed: item.spec.seed, mood: item.spec.mood, style: item.info.style, bpm: item.info.bpm, key: item.info.key ? { tonic: item.info.key.tonic, minor: Boolean(item.info.key.minor) } : null, seconds: item.seconds, at: Date.now() });
 
 // The list with a song put first (once: the same song again moves up), the newest RECENT_MAX.
 export function recentAdd(list, entry, max = RECENT_MAX) {
-  const same = e => e.seed === entry.seed && e.mood === entry.mood && e.style === entry.style;
+  const same = e => radioId(trackSpec(e)) === radioId(trackSpec(entry));
   return [entry, ...list.filter(e => !same(e))].slice(0, max);
 }
 

@@ -69,7 +69,7 @@ test('loop all wraps a list, and a queue played through', () => {
   const list = [s('1'), s('2')];
   let q = setLoop(playNow(newQueue(), list[1], listStation(list, '2')), 'all');
   assert.equal(next(q).item.id, '1');
-  assert.deepEqual(ids(stationNext(q, 3)), ['1']);
+  assert.deepEqual(ids(stationNext(q, 3)), ['1', '2']);
   let p = setLoop(playNow(playNow(newQueue(), s('a')), s('b')), 'all');
   const n = next(p);
   assert.equal(n.item.id, 'a');

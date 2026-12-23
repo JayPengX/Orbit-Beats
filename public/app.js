@@ -36,7 +36,7 @@ import { mountJam, readSet, setCover } from './lib/jamview.mjs';
 import { specOf, setOf } from './lib/jamset.mjs';
 import { W, en, lang } from './lib/lang.mjs';
 import { shows, levelCss, makeSettings, makeWith, easyMood, EASY_MOODS } from './lib/easy.mjs';
-import { MOODS, newSeed, radioPick, seedFrom, versionOf } from './lib/radio.mjs';
+import { MOODS, newSeed, radioId, radioPick, seedFrom, songOf, trackSpec, versionOf } from './lib/radio.mjs';
 import { tasteFrom, grooveItem, LISTEN_DONE, LISTEN_SKIP, LISTENED_OLD, oldListening } from './lib/listen.mjs';
 import { mountRadio } from './lib/radioview.mjs';
 import { mountGame } from './lib/gameview.mjs';
@@ -1084,10 +1084,7 @@ $('pieces').addEventListener('click', e => {
 // for about 5 seconds. A piece is part of a split recording, so what is left
 // is rebuilt as sources of its own (lib/kitops.mjs).
 const undos = undoStack();
-function undoToast(text) {
-  const t = toast(text, { ms: 5000 });
-  t.append(h('button', { type: 'button', class: 'toast-undo', text: W('復原', 'Undo'), onclick: () => (t.remove(), restoreKit(undos.pop()?.snap)) }));
-}
+const undoToast = text => toast(text, { ms: 5000, action: { label: W('復原', 'Undo'), onTap: () => restoreKit(undos.pop()?.snap) } });
 // Put a kit back (or open another): split again, then its tempo and hand-set roles.
 function restoreKit(snap, set) {
   if (!snap) return;
@@ -1157,7 +1154,7 @@ async function kitsSheet() {
             h('button', { class: 'mini', type: 'button', text: W('打開', 'Open'), onclick: () => (s.close(), openKit(k)) }),
             h('button', { class: 'mini', type: 'button', html: icon('more'), 'aria-label': W('更多', 'More'), onclick: e => menu(e.currentTarget, [
               { label: W('重新命名', 'Rename'), icon: 'edit', onClick: () => nameSheet(W('重新命名', 'Rename'), k.name, async v => (await renameNamed(k.id, v), draw())) },
-              { label: W('刪除', 'Delete'), icon: 'trash', danger: true, onClick: async () => { await deleteNamed(k.id); draw(); const t = toast(W(`已刪除「${k.name}」`, `“${k.name}” deleted`), { ms: 5000 }); t.append(h('button', { type: 'button', class: 'toast-undo', text: W('復原', 'Undo'), onclick: async () => (t.remove(), await saveNamed(k), body.isConnected && draw(), toast(W('已復原', 'Restored')))})); } }
+              { label: W('刪除', 'Delete'), icon: 'trash', danger: true, onClick: async () => { await deleteNamed(k.id); draw(); toast(W(`已刪除「${k.name}」`, `“${k.name}” deleted`), { ms: 5000, action: { label: W('復原', 'Undo'), onTap: async () => (await saveNamed(k), body.isConnected && draw(), toast(W('已復原', 'Restored'))) } }); } }
             ]) })
           ])))
         : empty({ icon: icon('note'), title: W('還沒有存過套組', 'No kits saved yet'), body: W('把目前的片段存成套組，之後隨時打開。', 'Save the pieces you have now as a kit, and open it any time.') }),
@@ -1258,7 +1255,7 @@ const lib = libraryView({
   cover: song => coverOfTrack(P.track(song)),
   songMenu: (song, anchor) => songMenu(song, anchor, true, null),
   recent: () => (radio?.recent() || []).map(t => ({ track: t, cover: radio.coverOf(t), sub: subOf(t) })),
-  keepTrack: t => keepRadio({ id: t.id, title: t.title, spec: { seed: t.seed, mood: t.mood }, info: { style: t.style, bpm: t.bpm, key: t.key } }),
+  keepTrack: t => keepOf(t),
   playTrack: t => P.play(t),
   goListen: () => (showTab('home'), P.station('all')),
   // (清單 changed here: onto the Pass.)
@@ -1305,13 +1302,13 @@ function songRow(song, { lib: inLib = false, list = null } = {}) {
       const label = name(SECTION_NAMES, s.type);
       const em = en ? label.length * 0.66 : label.length;
       bar.append(h('button', { type: 'button', class: `sec t-${s.type}`, 'data-k': String(k), style: { flex: String(s.bars), background: `var(--${s.type})`, '--k': String(k) }, 'aria-label': label, text: labelFits(s.bars, total, width, em) ? label : '' }));
-      holdable(bar.lastChild, () => seekBar(song, s.bar), () => loopSection(song, s.bar));
+      holdable(bar.lastChild, () => toSection(song, s), () => loopSection(song, s));
     });
     li.append(bar);
   }
   onLong(li.querySelector('.line'), () => songMenu(song, more, inLib, list));
   litAt = '';
-  if (nowPlaying?.id === song.id) markRow(li, true);
+  if (P?.state()?.track?.id === song.id) markRow(li, true);
   return li;
 }
 const rowsOf = id => [...document.querySelectorAll(`.song[data-id="${CSS.escape(id)}"]`)];
@@ -1319,7 +1316,8 @@ function markRow(li, on) {
   li.classList.toggle('now', on);
   // (Drawn again only when it changes: this runs at every tick of the time.)
   const si = li.querySelector('.si');
-  const want = on && !audio.paused ? 'pause' : 'play';
+  const s = on ? P.state() : null;
+  const want = s?.playing || (s?.busy && s.want) ? 'pause' : 'play';
   if (si && si.dataset.is !== want) (si.dataset.is = want), (si.innerHTML = ICON[want]);
 }
 function refreshHearts(id) {
@@ -1423,46 +1421,42 @@ async function makeBatch(count = cfg().count) {
   update();
 }
 
-// 簡單's batch with no tune in the pieces (or none): songs on the app's own band, each a groove of its own.
-async function bandBatch(count) {
+// 簡單's batch with no tune in the pieces (or none): songs on the app's own band, each a groove of its own. Known from
+// their recipes, so all are here at once; each is made as it's played (or kept, shared, downloaded).
+function bandBatch(count) {
   if (busy) return;
-  busy = true;
   quiet();
   for (const s of songs) URL.revokeObjectURL(s.url);
   songs = [];
-  $('out').hidden = false;
-  $('songs').textContent = '';
-  $('zip').disabled = true;
-  $('go').disabled = true;
-  update();
-  goBusy();
   const recent = [];
-  const rows = placeholders(count);
-  $('out').scrollIntoView({ behavior: 'smooth', block: 'start' });
-  try {
-    for (let k = 0; k < count; k++) {
-      const spec = radioPick(cfg().mood, recent);
-      recent.push(spec);
-      const song = await bandSong({ ...spec, seconds: settings.length });
-      songs.push(song);
-      rows.fill(k, songRow(song));
-      offerKeep(song);
-      // (The first one plays as soon as it's made, unless something else already is; the rest follow it.)
-      if (k === 0 && !P.state()?.playing) playRow(song);
-      else P.relist(songs.map(x => P.track(x)));
-    }
-  } catch (e) {
-    toast(W(`做不出來：${e.message}`, `Couldn't make it: ${e.message}`), { tone: 'bad' });
+  for (let k = 0; k < count; k++) {
+    const spec = radioPick(cfg().mood, recent);
+    recent.push(spec);
+    songs.push(bandSong({ ...spec, seconds: settings.length }));
   }
-  rows.clear();
-  $('zip').disabled = !songs.length;
-  busy = false;
+  $('out').hidden = false;
+  $('songs').replaceChildren(...songs.map(x => songRow(x)));
+  $('zip').disabled = false;
+  $('out').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  offerKeep(...songs);
+  playRow(songs[0]);
   update();
 }
-// A song on the app's own band (聽's, or 簡單's batch): { id, name, info, data, url, bits, recipe }.
-async function bandSong(spec) {
-  const { info, wav } = await make.radioWav(spec);
-  return { id: `radio:${spec.seed}:${spec.mood}:${info.style}`, name: songTitle(spec.seed), info, data: wav, url: URL.createObjectURL(new Blob([wav], { type: 'audio/wav' })), bits: 16, recipe: { print: 'radio', radio: info.radio } };
+// ---- A song on the app's own band (a station's, 做歌's, a remix of one) ----
+// Its recipe says all there is to know of it: its sound is made where it's wanted, playing on the radio (lib/player.mjs),
+// packed for 資料庫 or handed over. -> { id, name, info, recipe, from } (null: from before 2026-12, known only once
+// lib/old has looked: songFor)
+function bandSong(spec, { id = radioId(spec), name: title = songTitle(spec.seed), from = 'made', info = songOf(spec) } = {}) {
+  return info && { id, name: title, info: { ...info }, recipe: { print: 'radio', radio: { ...spec, v: versionOf(spec.seed) } }, from };
+}
+// The song of a row or a track (a radio song, a queued one): as it's here, else from its recipe.
+async function songFor(x) {
+  if (!x.kind) return x;
+  const here = songOfTrack(x);
+  if (here || x.kind !== 'radio') return here;
+  const spec = trackSpec(x);
+  const as = { id: x.id, name: x.title, from: x.own ? 'made' : 'radio' };
+  return bandSong(spec, as) || make.facts(spec).then(f => bandSong(spec, { ...as, info: { ...f, bpm: x.bpm || f.bpm, seconds: x.seconds || f.seconds } })).catch(() => null);
 }
 
 // A song made from another (a variation, another groove, an arrangement), in the batch right under it.
@@ -1498,20 +1492,14 @@ const nth = base => songs.filter(s => s.name.startsWith(`${base} · `)).length +
 // x: a song (a row) or a track (a radio song, a queued one). np: opened from Now Playing (no 播放).
 function songSheet(x, anchor, { np = false, list = null, after = () => {} } = {}) {
   const t = x.kind ? x : P.track(x);
-  const got = () => (x.kind ? songOfTrack(x) : x);
-  const song = got();
+  const song = x.kind ? songOfTrack(x) : x;
   const isKept = lib.has(t.id);
   const radio = song?.recipe?.radio || song?.info?.radio;
   const seed = Number.isFinite(t.seed) ? t.seed : radio?.seed;
   const style = t.style || radio?.style;
   const can = Boolean(song && heard && song.recipe?.print === print && !song.recipe?.jam);
   const pro = settings.level === 'pro';
-  // (A radio song not made yet: made first, for what needs its sound.)
-  const sound = async () => got() || (t.kind === 'radio' ? (toast(W('準備中…', 'Getting it ready…'), { ms: 2000 }), bandSong({ seed: t.seed, mood: t.mood, style: t.style }).then(s => ({ ...s, name: t.title })).catch(() => null)) : null);
-  const keepIt = async () => {
-    await (t.kind === 'radio' && !song ? keepRadio({ id: t.id, title: t.title, spec: { seed: t.seed, mood: t.mood }, info: { style: t.style, bpm: t.bpm, key: t.key } }) : song && keepSong(song));
-    after();
-  };
+  const keepIt = async () => (await keepOf(x), after());
   const groups = [
     [
       ...(np ? [] : [{ label: W('播放', 'Play'), icon: 'play', onClick: () => (song && !x.kind ? playRow(song) : P.play(t)) }]),
@@ -1530,7 +1518,7 @@ function songSheet(x, anchor, { np = false, list = null, after = () => {} } = {}
         }
       },
       ...(list && isKept ? [{ label: W('從這個清單移除', 'Remove from this playlist'), icon: 'close', onClick: () => lib.unlist(list, t.id) }] : []),
-      { label: W('分享', 'Share'), icon: 'share', onClick: async () => (await sound().then(s => s && shareSong(s))) }
+      { label: W('分享', 'Share'), icon: 'share', onClick: () => songFor(x).then(s => s && shareSong(s)) }
     ],
     [
       ...(Number.isFinite(seed) && style ? [{ label: W('玩節奏遊戲', 'Play the rhythm game'), icon: 'grid', onClick: () => game?.open({ seed, mood: t.mood || radio?.mood || 'all', style, title: t.title, bpm: t.bpm, key: t.key }) }] : []),
@@ -1545,7 +1533,7 @@ function songSheet(x, anchor, { np = false, list = null, after = () => {} } = {}
         : [])
     ],
     [
-      { label: W('下載', 'Download'), icon: 'download', onClick: async () => (await sound().then(s => s && downloadSong(s))) },
+      { label: W('下載', 'Download'), icon: 'download', onClick: () => songFor(x).then(s => s && downloadSong(s)) },
       ...(pro && song && !(song.recipe?.radio || song.recipe?.band) ? [{ label: W('存成檔案', 'Save as file'), icon: 'download', onClick: () => saveProject(song) }] : []),
       ...(can && shows(settings.level, 'make-stems') ? [{ label: W('下載分軌', 'Download stems'), icon: 'grid', onClick: () => stemsOf(song) }] : []),
       ...(can && shows(settings.level, 'make-midi') ? [{ label: W('匯出 MIDI', 'Export MIDI'), icon: 'note', onClick: () => midiOf(song) }] : []),
@@ -1598,12 +1586,15 @@ async function madeFrom(recipe, title, fromId) {
 async function makeRemix(base, choice, title, fromId) {
   const { recipe, changed } = remix(base, choice === 'surprise' ? surprise(base) : choice);
   if (!changed.length) return toast(W('已經是這樣了', 'Already like that'), { ms: 1400 });
-  toast(W('混音中…', 'Remixing…'), { ms: 2500 });
-  let song;
-  try {
-    song = await madeFrom(recipe, remixTitle(title), fromId);
-  } catch (e) {
-    return toast(W(`做不出來：${e.message}`, `Couldn't make it: ${e.message}`), { tone: 'bad' });
+  // (On the app's own band: known at once, made as it plays.)
+  let song = kindOfRecipe(recipe) === 'radio' ? bandSong(recipe.radio, { id: remixId(fromId, recipe), name: remixTitle(title), from: 'remix' }) : null;
+  if (!song) {
+    toast(W('混音中…', 'Remixing…'), { ms: 2500 });
+    try {
+      song = await madeFrom(recipe, remixTitle(title), fromId);
+    } catch (e) {
+      return toast(W(`做不出來：${e.message}`, `Couldn't make it: ${e.message}`), { tone: 'bad' });
+    }
   }
   const old = remixes.findIndex(s => s.id === song.id);
   if (old >= 0) remixes.splice(old, 1);
@@ -1618,11 +1609,7 @@ async function makeRemix(base, choice, title, fromId) {
 
 // A clip from a song: pick a section (and a part), hear it, add it to the clips.
 async function clipOf(x) {
-  let song = x.kind ? songOfTrack(x) : x;
-  if (!song && x.kind === 'radio') {
-    toast(W('準備中…', 'Getting it ready…'), { ms: 2500 });
-    song = await bandSong({ seed: x.seed, mood: x.mood, style: x.style }).then(s => ({ ...s, name: x.title })).catch(() => null);
-  }
+  const song = await songFor(x);
   if (!song?.info?.plan?.length) return toast(W('找不到這首歌', "Can't find that song"), { tone: 'bad' });
   const r = song.recipe;
   const kind = r ? kindOfRecipe(r) : 'kit';
@@ -1758,10 +1745,8 @@ function arrange(song) {
 
 const audio = new Audio();
 audio.preload = 'auto';
-let nowPlaying = null;
-let repeat = 'list'; // 'section' while a section is held on repeat; the queue's loop (off, all, one) is lib/queue.mjs's
-let loopAt = null; // { from, to } in seconds: the section looped
-let wantLoop = null; // a section to loop in the song about to play (held from its row)
+let nowPlaying = null; // the song playing from its own file (the radio plays the rest)
+let loopAt = null; // { from, to } in seconds: its section held on repeat
 let P = null; // lib/player.mjs, made in boot
 let home = null;
 let trackMenuOf = () => {};
@@ -1773,16 +1758,11 @@ async function urlOf(song) {
   if (!urls.has(song.id)) urls.set(song.id, URL.createObjectURL(soundOf(lib.get(song.id) || song)));
   return urls.get(song.id);
 }
-// A song to its sound, now (the queue's start() comes here).
-async function playSong(song, at = 0) {
+// A song to its sound, now (the queue's start() comes here): `at` seconds in, or `part` of it on repeat.
+async function playSong(song, at = 0, part = null) {
   quiet({ keep: 'song' });
   const turn = ++songTurn;
-  if (nowPlaying) for (const li of rowsOf(nowPlaying.id)) markRow(li, false);
-  if (nowPlaying?.id !== song.id) {
-    loopAt = wantLoop;
-    repeat = wantLoop ? 'section' : 'list';
-  }
-  wantLoop = null;
+  if (part || nowPlaying?.id !== song.id) loopAt = part;
   nowPlaying = song;
   audio.loop = P.q.loop === 'one' && !loopAt;
   const url = await urlOf(song);
@@ -1795,37 +1775,32 @@ async function playSong(song, at = 0) {
   await audio.play().catch(() => new Promise(r => setTimeout(r, 300)).then(() => audio.play()).catch(() => {}));
   claimSession({ title: song.name, artist: song.info.style ? name(STYLE_NAMES, song.info.style) : W('即興', 'Jam'), album: 'Orbit Beats', play: () => audio.play(), pause: () => audio.pause() });
   P.songStarted(song);
-  paintPlayer();
-  for (const li of rowsOf(song.id)) markRow(li, true);
+}
+// One of its sections on repeat from now, from its start, or no more (null).
+function loopSong(part) {
+  loopAt = part;
+  audio.loop = !part && P.q.loop === 'one';
+  if (part) audio.currentTime = part.from;
 }
 // A song from a row: it plays, and the list it is in goes on after it (the batch, or what 資料庫 shows).
 const remixes = []; // the remixes made this visit (newest first), so the queue can play them
 const songOfTrack = t => lib.get(t.id) || songs.find(s => s.id === t.id) || remixes.find(s => s.id === t.id) || null;
-function playRow(song, at = 0) {
+function playRow(song, at = 0, part = null) {
   const list = (tabNow === 'library' ? lib.shown() : songs).map(x => P.track(x));
   const track = P.track(song);
-  return P.play(track, list.some(x => x.id === track.id) ? Q.listStation(list, track.id) : null, at);
+  return P.play(track, list.some(x => x.id === track.id) ? Q.listStation(list, track.id) : null, at, part);
 }
-// Where a bar starts in a song (its sections at the song's tempo).
-const barTime = (song, bar) => (bar * 4 * 60) / (song.info.bpm || bpm);
-function seekBar(song, bar) {
-  const t = barTime(song, bar);
-  if (repeat === 'section') loopAt = sectionAt(song, t);
-  if (nowPlaying?.id === song.id) {
-    audio.currentTime = t;
-    if (audio.paused) audio.play().catch(() => {});
-  } else {
-    wantLoop = repeat === 'section' ? loopAt : null;
-    playRow(song, t);
-  }
-}
-function toggleSong(song) {
-  if (nowPlaying?.id === song.id) {
-    if (audio.paused) audio.play().catch(() => {});
-    else audio.pause();
-    return;
-  }
-  playRow(song);
+const toggleSong = song => (P.state()?.track?.id === song.id ? P.toggle() : playRow(song));
+// A tap on one of a song's sections (`sec`: { from, to } in seconds): there, playing. While one is held on repeat, the
+// one tapped is instead. (Held: that one on repeat, `hold`.)
+function toSection(song, { from, to }, hold = false) {
+  const s = P.state();
+  const on = s?.track?.id === song.id;
+  const part = hold || (on && s.loop) ? { from, to } : null;
+  if (!on || !s.canSeek) return playRow(song, from, part);
+  if (part) P.loopPart(part);
+  else P.seek(from);
+  if (!s.playing && !s.busy) P.toggle();
 }
 // (Bumped by every stop: a song still loading when something else starts doesn't start after it.)
 let songTurn = 0;
@@ -1835,15 +1810,8 @@ function stopSong() {
 }
 function closePlayer() {
   audio.pause();
-  if (nowPlaying) for (const li of rowsOf(nowPlaying.id)) markRow(li, false);
   nowPlaying = null;
   loopAt = null;
-}
-// The section the song is in at time t: { from, to } in seconds.
-function sectionAt(song, t) {
-  const times = sectionTimes(song.info.plan, song.info.bpm || bpm);
-  const k = sectionIndex(times, t);
-  return k < 0 ? null : { from: times[k].from, to: times[k].to, k };
 }
 // A tap runs tap(); holding for 0.45 s runs hold() (and the tap that follows is dropped).
 function holdable(el, tap, hold) {
@@ -1855,52 +1823,49 @@ function holdable(el, tap, hold) {
   el.addEventListener('click', () => { if (!held) tap(); held = false; });
 }
 // Loop one section: play it from its start and repeat it.
-function loopSection(song, bar) {
-  repeat = 'section';
-  audio.loop = false;
-  seekBar(song, bar);
+function loopSection(song, sec) {
+  toSection(song, sec, true);
   navigator.vibrate?.(15);
   toast(W('重複這一段', 'Repeating this section'), { ms: 1400 });
 }
+// The rows of the song playing (做歌, 資料庫): ▶ or ❚❚, how far it is, the section it's in and the one on repeat.
+let rowOn = null; // the song they're lit for
 let litAt = '';
-function paintSections() {
-  const rows = nowPlaying ? rowsOf(nowPlaying.id) : [];
-  const k = nowPlaying ? sectionAt(nowPlaying, audio.currentTime)?.k ?? -1 : -1;
-  const key = `${nowPlaying?.id}:${k}:${repeat === 'section' ? loopAt?.from : ''}`;
-  if (key === litAt) return;
-  litAt = key;
-  for (const li of document.querySelectorAll('.song .sec.lit, .song .sec.loop')) li.classList.remove('lit', 'loop');
-  for (const li of rows) {
-    const el = li.querySelector(`.sec[data-k="${k}"]`);
-    el?.classList.add('lit');
-    if (repeat === 'section' && loopAt) el?.classList.add('loop');
+function paintRows() {
+  const s = P?.state();
+  const id = s?.track?.id || null;
+  if (id !== rowOn) {
+    for (const li of document.querySelectorAll('.song.now')) markRow(li, false), li.querySelectorAll('.sec.lit, .sec.loop').forEach(x => x.classList.remove('lit', 'loop'));
+    (rowOn = id), (litAt = '');
   }
-}
-function paintPlayer() {
-  const d = audio.duration || nowPlaying?.info?.seconds || 0;
-  const t = audio.currentTime || 0;
-  const pct = d ? Math.min(100, (t / d) * 100) : 0;
-  paintSections();
-  if (nowPlaying) for (const li of rowsOf(nowPlaying.id)) li.querySelector('.plan')?.style.setProperty('--at', `${pct}%`);
+  const rows = id ? rowsOf(id) : [];
+  if (!rows.length) return;
+  const info = songOfTrack(s.track)?.info;
+  const times = info?.plan ? sectionTimes(info.plan, info.bpm || bpm) : [];
+  const k = sectionIndex(times, s.t + 0.03);
+  const held = s.loop ? sectionIndex(times, s.loop.from + 0.01) : -1;
+  const pct = `${s.seconds ? Math.min(100, (s.t / s.seconds) * 100).toFixed(2) : 0}%`;
+  const key = `${k}:${held}`;
+  for (const li of rows) {
+    markRow(li, true);
+    li.querySelector('.plan')?.style.setProperty('--at', pct);
+    if (key !== litAt) for (const el of li.querySelectorAll('.sec')) el.classList.toggle('lit', el.dataset.k === String(k)), el.classList.toggle('loop', el.dataset.k === String(held));
+  }
+  litAt = key;
 }
 // (A section looped is held by the frame, not timeupdate's quarter second.)
 // It runs only while a section loop plays, so an idle page never ticks.
 let watching = 0;
 function watchLoop() {
   watching = 0;
-  if (repeat !== 'section' || !loopAt || audio.paused) return;
+  if (!loopAt || audio.paused) return;
   if (audio.currentTime >= loopAt.to) audio.currentTime = loopAt.from;
   watching = requestAnimationFrame(watchLoop);
 }
 const watchSoon = () => { if (!watching) watching = requestAnimationFrame(watchLoop); };
-for (const ev of ['timeupdate', 'play', 'pause', 'loadedmetadata', 'seeked']) audio.addEventListener(ev, () => {
-  watchSoon();
-  paintPlayer();
-  if (nowPlaying) for (const li of rowsOf(nowPlaying.id)) markRow(li, true);
-});
+for (const ev of ['timeupdate', 'play', 'pause', 'loadedmetadata', 'seeked']) audio.addEventListener(ev, watchSoon);
 audio.addEventListener('ended', () => {
-  paintPlayer();
-  if (repeat === 'section' && loopAt) return void ((audio.currentTime = loopAt.from), audio.play().catch(() => {}));
+  if (loopAt) return void ((audio.currentTime = loopAt.from), audio.play().catch(() => {}));
   P.ended();
 });
 // Another sound took the phone (a video in Orbit Law, another app, a call, Siri): Orbit Beats yields and
@@ -1979,30 +1944,21 @@ function claimSession(o) {
 
 // ---- Keep, share, download ----
 
-// ♡: into 資料庫 (this phone) and your taste (the Pass); again, out of both.
+// ♡: into 資料庫 (this phone) and your taste (the Pass); again, out of both (復原 puts it back as it was).
 const keeping = new Set(); // (being packed: a second tap waits for the first)
 async function keepSong(song, { quiet = false } = {}) {
-  if (lib.has(song.id)) {
-    await deleteSong(song.id).catch(() => {});
-    lib.remove(song.id);
-    // (Out of 資料庫 on every phone with this Pass.)
-    if (kept.songs[song.id]) kept.songs[song.id] = { g: Date.now() };
-    if (song.info.style) kept.taste = liked(kept.taste, song.info.style, -1);
-    keep();
-    refreshHearts(song.id);
-    tasteHint();
-    quiet || toast(W('已從資料庫移除', 'Removed from Library'));
-    return;
-  }
+  if (lib.has(song.id)) return letSong(song.id, quiet);
   if (keeping.has(song.id)) return;
   keeping.add(song.id);
+  // (On the app's own band, its recipe is the song: kept at once, its sound packed after, soundSoon.)
+  const bare = song.recipe?.print === 'radio' && !song.data;
   const slow = setTimeout(() => toast(W('存到資料庫中…', 'Keeping it…'), { ms: 4000 }), 400);
   let rec;
   try {
     // (Kept small: packed by the phone, about a tenth of the WAV; made again whole to export, lib/pack.mjs.)
-    const small = await packSong(song.data || new Uint8Array(await soundOf(song).arrayBuffer()), { built: builtIn(song.recipe) });
+    const small = soundOf(song) ? { sound: soundOf(song), form: formOf(song), sr: song.sr, seconds: song.seconds } : bare ? { sound: null } : await packSong(song.data, { built: builtIn(song.recipe) });
     // (`from`: where it came from, for 資料庫's sections, lib/library.mjs songKind.)
-    rec = { id: song.id, name: song.name, at: Date.now(), info: song.info, recipe: song.recipe, sound: small.sound, form: small.form, sr: small.sr, seconds: small.seconds, from: song.from || songKind(song) };
+    rec = { id: song.id, name: song.name, at: Date.now(), info: song.info, recipe: song.recipe, ...small, from: song.from || songKind(song) };
     await saveSong(rec);
   } catch {
     return toast(W('存不下：手機空間不夠？', "Couldn't keep it: phone storage full?"), { tone: 'bad' });
@@ -2012,16 +1968,42 @@ async function keepSong(song, { quiet = false } = {}) {
   }
   navigator.storage?.persist?.().catch(() => {});
   lib.add(rec);
-  // (Made on the app's own band: its recipe onto the Pass, a few hundred bytes; lib/songsync.mjs.)
-  if (syncable(rec)) kept.songs[rec.id] = songEntry(rec);
+  keptNow(rec);
+  if (soundless(rec)) soundSoon(rec.id);
   // The songs kept, toward the 十首歌 milestone.
   listSongs().then(all => kit.milestone(q, 'beats', all.length), () => {});
-  if (song.info.style) kept.taste = liked(kept.taste, song.info.style, 1);
-  keep();
-  refreshHearts(song.id);
-  tasteHint();
   quiet || toast(W('已存到資料庫', 'Kept in Library'));
 }
+// A song just put into 資料庫 (or back in it): onto the Pass, a little toward your taste, its ♡ lit.
+function keptNow(rec) {
+  // (Made on the app's own band: its recipe onto the Pass, a few hundred bytes; lib/songsync.mjs.)
+  if (syncable(rec)) kept.songs[rec.id] = songEntry(rec);
+  if (rec.info.style) kept.taste = liked(kept.taste, rec.info.style, 1);
+  keep();
+  refreshHearts(rec.id);
+  tasteHint();
+}
+// Out of 資料庫, on every phone with this Pass.
+async function letSong(id, quiet = false) {
+  const rec = lib.get(id);
+  const lists = lib.lists();
+  await deleteSong(id).catch(() => {});
+  lib.remove(id);
+  if (kept.songs[id]) kept.songs[id] = { g: Date.now() };
+  if (rec.info.style) kept.taste = liked(kept.taste, rec.info.style, -1);
+  keep();
+  refreshHearts(id);
+  tasteHint();
+  if (quiet) return;
+  const back = async () => {
+    if (!(await saveSong(rec).then(() => true, () => false))) return toast(W('存不下：手機空間不夠？', "Couldn't keep it: phone storage full?"), { tone: 'bad' });
+    lib.restore(rec, lists);
+    keptNow(rec);
+  };
+  toast(W('已從資料庫移除', 'Removed from Library'), { ms: 5000, action: { label: W('復原', 'Undo'), onTap: back } });
+}
+// ♡ on any song: a row's, or a track's (a radio song, a queued one).
+const keepOf = async x => (lib.has(x.id) ? letSong(x.id) : songFor(x).then(song => song && keepSong(song)));
 // ---- 資料庫 on every phone: the Pass's songs and 清單 (lib/songsync.mjs) ----
 // A song made on the app's own band comes as its recipe; its sound is made
 // here when it's first wanted (played, exported), or behind everything else
@@ -2083,7 +2065,9 @@ function soundFor(rec) {
       rec.id,
       (async () => {
         const r = rec.recipe;
-        const { info, wav } = r.print === 'radio' ? await make.radioWav(r.radio) : await make.song(r, 16);
+        // (The radio's own copy, when it's playing there: nothing made twice.)
+        const had = r.print === 'radio' ? radio?.wavOf(rec.id) : null;
+        const { info, wav } = had ? { info: {}, wav: had } : r.print === 'radio' ? await make.radioWav(r.radio) : await make.song(r, 16);
         const small = await packSong(wav, { built: true });
         const now = lib.get(rec.id);
         const done = { ...(now || rec), info: { ...rec.info, ...info }, sound: small.sound, form: small.form, sr: small.sr, seconds: small.seconds };
@@ -2105,6 +2089,17 @@ async function soundNow(rec) {
     clearTimeout(slow);
     document.querySelector('.q-toast')?.remove();
   }
+}
+// A song just kept on the app's own band: packed as soon as the radio has it whole (most often it's the one playing),
+// else with the rest, when nothing else goes on.
+function soundSoon(id, times = 8) {
+  setTimeout(() => {
+    const rec = lib.get(id);
+    if (!soundless(rec)) return;
+    if (radio?.wavOf(id)) return void soundFor(rec).catch(() => {});
+    if (times && P.state()?.track?.id === id) soundSoon(id, times - 1);
+    else fillSounds().catch(() => {});
+  }, 3000);
 }
 // Every song from the Pass not made yet, one at a time behind everything else
 // (never while a batch is made, 樂器 or 即興 play, or a song plays, or out of sight).
@@ -2130,29 +2125,20 @@ async function fillSounds() {
 // as it's made (its row lists 資料庫's takes), and its toast's 復原 takes it out again.
 let offered = [];
 let offerTimer = 0;
-function offerKeep(song) {
-  offered = offered.filter(s => s.id !== song.id).concat(song);
+function offerKeep(...made) {
+  offered = [...offered.filter(s => !made.some(m => m.id === s.id)), ...made];
   clearTimeout(offerTimer);
   // (A batch counts as one: the count runs till 6 s after its last song is made.)
   const reset = () => (offerTimer = busy ? setTimeout(reset, 6000) : (offered = [], 0));
   offerTimer = setTimeout(reset, 6000);
   const these = [...offered];
-  document.querySelector('.q-toast.offer-keep')?.remove();
-  const t = toast(these.length > 1 ? W(`做好 ${these.length} 首：喜歡的按 ♡ 存到資料庫`, `${these.length} made: ♡ the ones to keep`) : W('做好了：喜歡就按 ♡ 存到資料庫', 'Made: ♡ it to keep it'), { ms: 6000 });
-  t.classList?.add('offer-keep');
-  t.append?.(
-    h('button', {
-      type: 'button',
-      class: 'toast-undo',
-      text: these.length > 1 ? W('全部存', 'Keep all') : W('存', 'Keep'),
-      onclick: async () => {
-        t.remove();
-        offered = [];
-        for (const s of these) if (!lib.has(s.id)) await keepSong({ ...s, from: s.from || 'made' }, { quiet: true });
-        toast(W('已存到資料庫', 'Kept in Library'));
-      }
-    })
-  );
+  const many = these.length > 1;
+  const keepAll = async () => {
+    offered = [];
+    for (const s of these) if (!lib.has(s.id)) await keepSong({ ...s, from: s.from || 'made' }, { quiet: true });
+    toast(W('已存到資料庫', 'Kept in Library'));
+  };
+  toast(many ? W(`做好 ${these.length} 首：喜歡的按 ♡ 存到資料庫`, `${these.length} made: ♡ the ones to keep`) : W('做好了：喜歡就按 ♡ 存到資料庫', 'Made: ♡ it to keep it'), { ms: 6000, action: { label: many ? W('全部存', 'Keep all') : W('存', 'Keep'), onTap: keepAll } });
 }
 let autoKept = [];
 let autoTimer = 0;
@@ -2166,28 +2152,18 @@ async function autoKeep(song) {
     autoKeeping--;
   }
   if (!lib.has(song.id)) return;
-  autoKept.push(song);
+  autoKept.push(song.id);
   clearTimeout(autoTimer);
   // (A batch counts as one: the count runs till 6 s after its last song is kept, however long each takes.)
   const reset = () => (autoTimer = busy || autoKeeping ? setTimeout(reset, 6000) : (autoKept = [], 0));
   autoTimer = setTimeout(reset, 6000);
   const these = [...autoKept];
-  document.querySelector('.q-toast.auto-kept')?.remove();
-  const t = toast(these.length > 1 ? W(`已存 ${these.length} 首到資料庫`, `${these.length} kept in Library`) : W('已存到資料庫', 'Kept in Library'), { ms: 5000 });
-  t.classList?.add('auto-kept');
-  t.append?.(
-    h('button', {
-      type: 'button',
-      class: 'toast-undo',
-      text: W('復原', 'Undo'),
-      onclick: async () => {
-        t.remove();
-        autoKept = [];
-        for (const s of these) if (lib.has(s.id)) await keepSong(s, { quiet: true });
-        toast(W('已復原', 'Undone'));
-      }
-    })
-  );
+  const undo = async () => {
+    autoKept = [];
+    for (const id of these) if (lib.has(id)) await letSong(id, true);
+    toast(W('已復原', 'Undone'));
+  };
+  toast(these.length > 1 ? W(`已存 ${these.length} 首到資料庫`, `${these.length} kept in Library`) : W('已存到資料庫', 'Kept in Library'), { ms: 5000, action: { label: W('復原', 'Undo'), onTap: undo } });
 }
 // A song's WAV to hand over, at full quality: a batch's own; a kept one made
 // again from its recipe (聽's band, 即興's set, or the kit it was made on
@@ -2198,6 +2174,9 @@ async function wavOf(song) {
   const rec = lib.get(song.id) || song;
   if (formOf(rec) === 'wav') return { blob: soundOf(rec), note: '' };
   const kind = kindOf(rec.recipe);
+  // (Playing on the radio, or waiting there: just as it was made.)
+  const had = kind === 'radio' ? radio?.wavOf(song.id) : null;
+  if (had) return { blob: new Blob([had], { type: 'audio/wav' }), note: '' };
   const mine = kind === 'kit' && Boolean(heard) && rec.recipe?.print === print;
   let kept = null;
   if (kind !== 'kit' || mine) {
@@ -2231,8 +2210,8 @@ async function exportWav(song) {
     document.querySelector('.q-toast')?.remove();
   }
 }
-// (Ready at once: a batch's song, or one kept as a WAV.)
-const wavReady = song => Boolean(song.data) || formOf(lib.get(song.id) || song) === 'wav';
+// (Ready at once: a batch's song, one kept as a WAV, or the radio's.)
+const wavReady = song => Boolean(song.data || radio?.wavOf(song.id)) || formOf(lib.get(song.id) || song) === 'wav';
 async function downloadSong(song) {
   const got = await exportWav(song);
   if (!got) return;
@@ -2483,23 +2462,6 @@ let wentOn = null;
     } catch {}
   });
 }
-// ♡ on 聽: the song whole into 資料庫 (made again from its seed), or out again.
-// (A radio song is made whole before it's kept, a few seconds on a phone: 存到資料庫中… stays up till
-// 已存到資料庫 replaces it, and ♡ tapped again meanwhile doesn't make it a second time.)
-const keepingRadio = new Set();
-async function keepRadio(item) {
-  const id = `radio:${item.spec.seed}:${item.spec.mood}:${item.info.style}`;
-  if (keepingRadio.has(id)) return;
-  const there = lib.has(id);
-  if (!there) keepingRadio.add(id), toast(W('存到資料庫中…', 'Keeping it…'), { ms: 60000 });
-  try {
-    await keepSong(there ? { id, info: item.info } : await bandSong({ ...item.spec, style: item.info.style }).then(s => ({ ...s, name: item.title, from: 'radio' })));
-  } catch (e) {
-    toast(W(`存不下來：${e.message}`, `Couldn't keep it: ${e.message}`), { tone: 'bad' });
-  } finally {
-    keepingRadio.delete(id);
-  }
-}
 // A song from the jam's take. Kept: straight into 資料庫 (made from its seed and groove on the built-in set), nothing played,
 // 復原 takes it out again. Otherwise into the batch, played.
 // (Always kept to 資料庫: 即興's own takes row lists it; nothing goes to 做歌's list.)
@@ -2643,7 +2605,7 @@ function helpSheet() {
     closeLabel: W('關閉', 'Close'),
     body: [
       h('div', { class: 'card sheet-card tours' }, cards),
-      h('div', { class: 'card sheet-card' }, [row(W('名詞小辭典', 'Music words'), () => wordsSheet()), row(W('完整說明', 'The full guide'), () => (s.close(), kitQ.openHelp(q)))])
+      h('div', { class: 'card sheet-card' }, [row(W('名詞小辭典', 'Music words'), () => wordsSheet()), row(W('完整說明', 'The full guide'), () => (s.close(), kitQ.openHelp(q))), row(W('聲音來源', 'Sound credits'), () => creditsSheet())])
     ]
   });
 }
@@ -2670,8 +2632,6 @@ async function boot() {
     quick: maker(new URL('./lib/maker.worker.mjs', import.meta.url), { read }),
     quiet: () => quiet({ keep: 'radio' }),
     title: seed => songTitle(seed),
-    keep: item => keepRadio(item),
-    kept: id => lib.has(id),
     session: o => claimSession(o),
     meta: o => sessionMeta(o),
     taste,
@@ -2684,8 +2644,11 @@ async function boot() {
     radio,
     audio,
     songOf: songOfTrack,
+    // (Kept with its sound, or made of your pieces: from its file. The rest the radio plays from their recipes.)
+    hasSound: song => Boolean(song.data || song.url) || !soundless(song),
     playSong,
-    makeSong: t => bandSong({ seed: t.seed, mood: t.mood, style: t.style }).then(x => ({ ...x, name: t.title })),
+    loopSong,
+    songLoop: () => loopAt,
     nowSong: () => nowPlaying,
     quiet: () => quiet({ keep: 'radio' }),
     closeSong: closePlayer,
@@ -2701,32 +2664,19 @@ async function boot() {
       }
     })()
   });
+  P.on(what => (what === 'time' || what === 'state' || what === 'song') && paintRows());
+  // (A kept song from the Pass, playing from its recipe: its sound kept too, now that it's made.)
+  P.on(what => what === 'song' && soundless(lib.get(P.state()?.track?.id)) && soundSoon(P.state().track.id));
   // (The page closed while it played, iOS's doing: that song back, paused where it was.)
   if (wentOn) P.hold(wentOn.track, wentOn.at);
   const core = {
     kept: t => Boolean(t && lib.has(t.id)),
-    toggleKeep: async t => {
-      if (t.kind === 'radio') return keepRadio({ id: t.id, title: t.title, spec: { seed: t.seed, mood: t.mood }, info: { style: t.style, bpm: t.bpm, key: t.key } });
-      const song = songOfTrack(t);
-      if (song) return keepSong(song);
-    },
-    share: async t => {
-      let song = songOfTrack(t);
-      if (!song && t.kind === 'radio') {
-        toast(W('做好再分享…', 'Getting it ready…'), { ms: 1500 });
-        song = await bandSong({ seed: t.seed, mood: t.mood, style: t.style }).then(x => ({ ...x, name: t.title })).catch(() => null);
-      }
-      if (song) shareSong(song);
-    },
+    toggleKeep: t => keepOf(t),
+    share: t => songFor(t).then(song => song && shareSong(song)),
     remix: t => remixOf(t),
     clip: t => clipOf(t),
     inLibrary: t => Boolean(t && lib.has(t.id)),
-    remove: t => {
-      const song = lib.get(t.id);
-      if (song) keepSong(song);
-    },
-    sleep: anchor => radio.sleepMenu(anchor),
-    sleeping: () => radio.sleeping(),
+    remove: t => lib.has(t.id) && letSong(t.id),
     // (A song of the radio's band, its own or kept: played as a level.)
     game: t => (Number.isFinite(t?.seed) && t.style ? game?.open({ seed: t.seed, mood: t.mood || 'all', style: t.style, title: t.title, bpm: t.bpm, key: t.key }) : null),
     // (Every song's ⋯ is the one sheet, songSheet.)
@@ -2737,7 +2687,7 @@ async function boot() {
     audio: audioCtx,
     quiet: () => quiet(),
     title: songTitle,
-    keep: item => keepRadio(item),
+    keep: t => keepOf(t),
     kept: id => lib.has(id),
     // (Its records with Beats' copy on the Pass: every phone's records one, Jay 11-29.)
     records: g => {
@@ -2775,15 +2725,6 @@ async function boot() {
   });
   // (A new kind of screen: 首頁's rows again, 適合現在 one banner or two.)
   kit.onScreen(() => (home?.refresh?.(), tabNow === 'create' && hubDraw(), tabNow === 'library' && lib.draw()));
-  // (The loop button leaves a section on repeat.)
-  let loopWas = P.q.loop;
-  P.on(w => {
-    if (w !== 'queue' || P.q.loop === loopWas) return;
-    loopWas = P.q.loop;
-    repeat = 'list';
-    loopAt = null;
-    audio.loop = P.q.loop === 'one' && Boolean(nowPlaying);
-  });
   studio = mountStudio($('panel-studio'), {
     tempo: () => (pieces.length ? bpm : settings.studioBpm),
     setTempo: v => ((settings.studioBpm = v), save()),

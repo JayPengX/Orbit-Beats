@@ -47,6 +47,15 @@ const some = (list, ok) => { const l = list.filter(ok); return l.length ? l : li
 
 // ---- What a song is, before it's made ----
 
+// What was chosen of a song besides its seed, mood and genre (a remix, a length asked for), or null; a song from a queue's
+// track or 最近播放's entry (what was chosen is its `ask` there); and its name wherever songs are told apart.
+export const askOf = ({ seed, mood, style, v, ...rest }) => { const ask = Object.fromEntries(Object.entries(rest).filter(e => e[1] != null).sort(([a], [b]) => (a < b ? -1 : 1))); return Object.keys(ask).length ? ask : null; };
+export const trackSpec = t => ({ seed: t.seed, mood: t.mood || 'all', style: t.style, ...t.ask });
+export function specKey(spec) {
+  const ask = askOf(spec), key = `${spec.seed}:${spec.mood || 'all'}:${spec.style}`;
+  return ask ? `${key}:${[...JSON.stringify(ask)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36)}` : key;
+}
+export const radioId = spec => `radio:${specKey(spec)}`;
 // A song: { seed, mood, style } and what a remix chose of it (bpm, seconds, shift, band, hook, mute, fade).
 // -> { style, bpm, bars, seconds, plan: [[section, bars]], key: { tonic, minor }, band, hook, loop }, or null: one from
 // before the writer, known only by what was kept of it.
@@ -65,6 +74,15 @@ export function songOf(spec) {
 // Its sections by the names every screen knows. (A song that opens on its riff, or on a break, opens on an intro.)
 const PLAIN = { tease: 'intro', cold: 'break', riff: 'break', turn: 'break', groove: 'verse', build: 'pre', drop: 'hook', end: 'outro' };
 const planOf = sections => sections.map(({ kind, bars }, i) => [i || kind === 'verse' || kind === 'hook' ? PLAIN[kind] || kind : 'intro', bars]);
+
+// The stretch of a new song made alone, to play while the rest is: its opening (eight bars, never into its last section), or
+// eight bars from the bar line of `at` seconds in it. In beats; `ends`: it reaches the song's last bar.
+const STRETCH = 32;
+export function stretchOf({ plan, bars, bpm }, at = 0) {
+  const from = 4 * Math.max(0, Math.min(bars - 2, Math.floor((at * bpm) / 240 + 0.02)));
+  const until = from ? Math.min(from + STRETCH, 4 * bars) : Math.max(8, Math.min(STRETCH, 4 * (bars - plan.at(-1)[1])));
+  return { from, until, ends: until >= 4 * bars };
+}
 
 // ---- The next song ----
 

@@ -524,8 +524,11 @@ html[data-look='native'] .bt-way-value {
    app's colour, then the other sets as an even 3 × 2 of taps. The other ways in as the kit's rows,
    each saying what it does; your songs as rows. Wide: 即興 on the left, the rest beside it. */
 html[data-look='native'] .cr-page {
-  row-gap: var(--q-s-4);
   padding-top: var(--q-s-2);
+}
+/* (Over the kit's own .q-cols, which has no gap between its rows.) */
+html[data-look='native'] .cr-page.q-cols {
+  row-gap: var(--q-s-4);
 }
 html[data-look='native'] .cr-col {
   display: flex;

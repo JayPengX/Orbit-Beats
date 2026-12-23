@@ -227,27 +227,38 @@ export function frameAt(bases, when, fr, end) {
   const i = Math.max(0, bases.findLastIndex(b => b <= when));
   return Math.min(bases[i] + Math.max(0, Math.ceil((when - bases[i]) / fr)) * fr, bases[i + 1] ?? end, end);
 }
+// Something else to come in at mark `i` than what's laid down from there: the stretch before it is laid again from its
+// last whole frame, so what comes next now comes in on the very sample. (`t`: { marks, bases, ts, fr, time }.)
+// -> { at (s, on the stream), item, from (s, in it) } | null: nothing before it, or it's about to begin.
+export function endAt(t, i, now) {
+  const was = t.marks[i - 1], m = t.marks[i];
+  if (!was?.item.pcm || m.t < now + 0.6) return null;
+  const at = frameAt(t.bases, Math.max(0, m.t * t.ts - t.fr + 1), t.fr, t.time) / t.ts;
+  return at < was.t ? null : { at, item: was.item, from: was.from + (at - was.t) };
+}
 
 // The order the songs go onto the tape, sample by sample: each song from its
 // start to its end; at the outro, with nothing made to follow, back to the
 // last hook (its bar line) until something is. A frame can hold the end of
 // one song and the start of the next: no gap at all.
-//   take(n, next) -> { pcm: Int16Array (n samples, stereo), marks: [{ at, item, from }] }
+//   take(n, ready, next) -> { pcm: Int16Array (n samples, stereo), marks: [{ at, item, from }] }
 //   (next(): the song to follow, or null if none is made yet; marks: where
 //   on the stretch a song starts or jumps, `from` the song's sample there.)
-// (A song that comes in after its own opening, already played (lib/radio.mjs radioIntro): from `start` seconds.)
+// (A song that comes in after its own opening, already played: from `start` seconds. One with a section held on
+// repeat, `loop: { from, to }` in seconds: round that, whatever waits; `last`: once more to its end, then what waits.)
 export function tapeFeed(sr) {
   const startOf = it => (it?.start ? Math.round(it.start * sr) : 0);
   // (Where a song gives way to the next: a song with its ring after it (`ring`, seconds) ends at its `seconds`, the
   // last hit's ring then played under the next one's start; any other at its last sample.)
-  const endOf = it => (it.ring > 0 && it.seconds > 0 ? Math.min(it.pcm.length / 2, Math.round(it.seconds * sr)) : it.pcm.length / 2);
+  // (A stretch of a song made alone, `quick`: at its `length`.)
+  const endOf = it => (it.quick && it.length ? Math.min(it.pcm.length / 2, Math.round(it.length * sr)) : it.ring > 0 && it.seconds > 0 ? Math.min(it.pcm.length / 2, Math.round(it.seconds * sr)) : it.pcm.length / 2);
   let item = null; // { pcm, hold: { from, to } (seconds), seconds, ring, ... }
   let pos = 0;
   let fresh = false;
   // (V21, Jay 2026-11-10: a tapped song came in with a loud crash. The last hit's ring was mixed into the start of
   // whichever song was made next, so a song tapped or skipped to began on the old one's crash. Now the ring is mixed
   // here, only where a song really runs into the next; a tap or ⏭ crossfades the two over 0.15 s.)
-  let under = null; // { pcm, pos, end, fade (samples: a crossfade, 0: the ring as it is), at (into the next take) }
+  let under = null; // { pcm, pos, end, fade (samples: a crossfade, 0: the ring as it is), done (of the fade) }
   const mix = (out, from) => {
     const u = under;
     if (!u) return;
@@ -290,7 +301,7 @@ export function tapeFeed(sr) {
       item = to;
       pos = from;
       fresh = true;
-      under = away?.item?.pcm ? { pcm: away.item.pcm, pos: away.at, end: away.item.pcm.length / 2, fade: Math.round(0.15 * sr), done: 0, at: 0 } : null;
+      under = away?.item?.pcm ? { pcm: away.item.pcm, pos: away.at, end: away.item.pcm.length / 2, fade: Math.round(0.15 * sr), done: 0 } : null;
     },
     // n samples on; ready(): is a song made to follow; next(): that song, taken.
     take(n, ready, next) {
@@ -298,6 +309,8 @@ export function tapeFeed(sr) {
       const marks = [];
       let o = 0;
       let ringAt = under ? 0 : -1;
+      // (What sounds on under what comes next: mixed in at the end, or before another takes its place.)
+      const lay = u => (ringAt >= 0 && mix(pcm.subarray(0, o * 2), ringAt), (under = u), (ringAt = o));
       if (item && fresh) marks.push({ at: 0, item, from: pos });
       fresh = false;
       while (o < n) {
@@ -308,25 +321,27 @@ export function tapeFeed(sr) {
           marks.push({ at: o, item, from: pos });
         }
         const len = endOf(item);
-        const from = item.hold ? Math.round(item.hold.from * sr) : 0;
-        const to = item.hold ? Math.round(item.hold.to * sr) : len;
-        // (At the outro and nothing to follow: back to the hook, from its bar line.)
-        const end = to > from && pos < to && !ready() ? to : len;
+        const at = s => Math.min(len, Math.round(s * sr));
+        // (Where it goes round, if it does: its section on repeat; at the outro with nothing to follow, the last hook.)
+        const loop = item.loop && pos < at(item.loop.to) ? item.loop : null;
+        const round = loop?.last && ready() ? null : loop || (item.hold && pos < at(item.hold.to) && !ready() ? item.hold : null);
+        const end = round ? at(round.to) : loop ? at(loop.to) : len;
         const m = Math.max(0, Math.min(n - o, end - pos));
         pcm.set(item.pcm.subarray(pos * 2, (pos + m) * 2), o * 2);
         o += m;
         pos += m;
         if (pos < end) continue;
-        const after = end === len ? next() : null;
+        const after = round ? null : next();
+        const past = { pcm: item.pcm, pos: end, end: item.pcm.length / 2, done: 0 };
         if (after) {
-          // (Its ring under the next one's start.)
-          if (len < item.pcm.length / 2) {
-            if (ringAt >= 0) mix(pcm.subarray(0, o * 2), ringAt);
-            under = { pcm: item.pcm, pos: len, end: item.pcm.length / 2, fade: 0, done: 0 };
-            ringAt = o;
-          }
+          // (Its ring under the next one's start; a stretch, faded across into its own song.)
+          if (past.pos < past.end) lay({ ...past, fade: item.quick && !item.ends ? Math.round(0.1 * sr) : 0 });
           (item = after), (pos = startOf(after));
-        } else pos = end === len && !(to > from) ? 0 : from;
+        } else {
+          // (Round again: what would have come next eased out under it, no click.)
+          if (past.pos < past.end) lay({ ...past, fade: Math.round(0.02 * sr) });
+          pos = round ? at(round.from) : item.hold ? at(item.hold.from) : 0;
+        }
         marks.push({ at: o, item, from: pos });
       }
       if (ringAt >= 0) mix(pcm, ringAt);

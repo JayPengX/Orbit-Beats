@@ -1185,7 +1185,7 @@ export function mountGame(host, api) {
             type: 'button',
             html: `${icon('heart')}<span>${W('收藏這首歌', 'Keep this song')}</span>`,
             onclick: e => {
-              api.keep({ id: `radio:${it.seed}:${it.mood}:${it.style}`, title: it.title, spec: { seed: it.seed, mood: it.mood }, info: { style: it.style, bpm: it.bpm, key: it.key } });
+              api.keep({ ...it, id: `radio:${it.seed}:${it.mood}:${it.style}`, kind: 'radio' });
               e.currentTarget.innerHTML = `${icon('heart-fill')}<span>${W('已收藏', 'Kept')}</span>`;
               e.currentTarget.disabled = true;
             }

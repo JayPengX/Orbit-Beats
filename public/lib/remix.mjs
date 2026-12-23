@@ -3,7 +3,7 @@
 // Imported by the song maker's worker (lib/make.mjs): no DOM, and no names/lang/icons/ui.
 
 import { STYLE_ORDER } from '../engine.mjs';
-import { isOld, newSeed, partsOf, seedFrom, songOf } from './radio.mjs';
+import { isOld, newSeed, partsOf, seedFrom, songOf, trackSpec } from './radio.mjs';
 import { SONGS, tempoOf } from './writer.mjs';
 import { recast, specOf } from './jamset.mjs';
 import { askedPlan, clampLength } from './length.mjs';
@@ -103,8 +103,8 @@ export const canOf = r => { const kind = kindOfRecipe(r); return (isOld(r?.[kind
 export function baseOf(recipe, info = {}) {
   return { recipe, bpm: info.bpm || 0, seconds: info.seconds || 0, style: info.style || null, key: info.key || null };
 }
-// A radio song's recipe from just what a track says (seed, mood, groove, tempo, length, key).
-export const radioBase = t => baseOf({ print: 'radio', radio: { seed: t.seed, mood: t.mood || 'all', style: t.style } }, t);
+// A radio song's recipe from just what a track says (seed, mood, groove, what was chosen of it; tempo, length, key).
+export const radioBase = t => baseOf({ print: 'radio', radio: trackSpec(t) }, t);
 // A song of the user's own pieces, remade on the built-in band when those aren't loaded:
 // its groove and length kept, its seed (so its key and chords are its own band's).
 export function bandBase(recipe, info = {}, fresh = 1) {

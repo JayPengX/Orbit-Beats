@@ -4,7 +4,7 @@
 // queue and returns a new one; the player (app.js) does the playing.
 //
 // An item is a small plain object: { id, kind: 'radio' | 'song', title, … }.
-// A radio song is made again from its spec (seed, mood, style), a song from
+// A radio song is made again from its spec (seed, mood, style, and what was chosen of it, `ask`), a song from
 // the library or the batch is found by its id: no audio is kept here.
 export const LOOPS = ['off', 'all', 'one'];
 export const HISTORY_MAX = 50;
@@ -15,7 +15,7 @@ export const BACK_WITHIN = 3; // seconds: back before this goes to the song befo
 export const newQueue = () => ({ history: [], now: null, upNext: [], again: [], station: null, loop: 'off', shuffle: false, autoplay: false });
 
 // What is kept of an item: ids and a few words, never sound.
-const KEEP_FIELDS = ['id', 'kind', 'title', 'seed', 'mood', 'style', 'bpm', 'key', 'seconds', 'sub'];
+const KEEP_FIELDS = ['id', 'kind', 'own', 'title', 'seed', 'mood', 'style', 'ask', 'bpm', 'key', 'seconds', 'sub'];
 export const slim = it => it && Object.fromEntries(KEEP_FIELDS.filter(k => it[k] != null).map(k => [k, it[k]]));
 
 const pushHistory = (history, it) => (it && history.at(-1)?.id !== it.id ? [...history, it].slice(-HISTORY_MAX) : history);
@@ -89,6 +89,8 @@ export const cycleLoop = q => setLoop(q, LOOPS[(LOOPS.indexOf(q.loop) + 1) % LOO
 
 // The station is the radio again (or a list, or none).
 export const setStation = (q, station) => ({ ...q, station });
+// Over to a station of the radio's: what played goes to history, and its first song is on its way.
+export const tuneIn = (q, id) => ({ ...q, history: pushHistory(q.history, q.now), now: null, again: [], station: { kind: 'radio', id } });
 export const listStation = (items, id) => {
   const index = items.findIndex(x => x.id === id);
   return items.length && index >= 0 ? { kind: 'list', items, index } : null;
@@ -127,26 +129,30 @@ export function back(q, elapsed = 0) {
 }
 
 // The songs after the user's queue, for the sheet: the list a song was started from.
-// (The radio's own are asked of the radio.)
+// (The radio's own are asked of the radio.) On repeat: round once, the one playing last.
 export function stationNext(q, n = 8) {
   const st = q.station;
   if (st?.kind !== 'list') return [];
-  const out = st.items.slice(st.index + 1, st.index + 1 + n);
-  if (q.loop === 'all' && out.length < n) out.push(...st.items.slice(0, n - out.length).filter(x => x.id !== q.now?.id));
-  return out;
+  return [...st.items.slice(st.index + 1), ...(q.loop === 'all' ? st.items.slice(0, st.index + 1) : [])].slice(0, n);
 }
 
 // ---- Kept on the phone: small JSON, ids and words ----
 export const QUEUE_KEY = 'orbit-beats-queue.v1';
 export const KEEP_HISTORY = 30;
-export const toText = q => JSON.stringify({ v: 1, history: q.history.slice(-KEEP_HISTORY).map(slim), upNext: q.upNext.map(slim), loop: q.loop, autoplay: q.autoplay });
+export const KEEP_LIST = 100;
+// (What follows the one playing too, so a song gone back to goes on as it would have: the station, or the list from that song on.)
+const slimStation = st => (st?.kind === 'list' ? { kind: 'list', items: st.items.slice(st.index, st.index + KEEP_LIST).map(slim) } : st?.kind === 'radio' ? { kind: 'radio', id: st.id } : null);
+export const toText = q => JSON.stringify({ v: 1, history: q.history.slice(-KEEP_HISTORY).map(slim), upNext: q.upNext.map(slim), station: slimStation(q.station), loop: q.loop, autoplay: q.autoplay });
 const okItem = it => it && typeof it.id === 'string' && (it.kind === 'radio' || it.kind === 'song') && typeof it.title === 'string' && (it.kind !== 'radio' || (Number.isFinite(it.seed) && typeof it.style === 'string' && typeof it.mood === 'string'));
 // Read back: only well-formed items. A bad read is an empty queue. Nothing is "now" after a restart.
 export function fromText(text) {
   try {
     const v = JSON.parse(text);
     const list = a => (Array.isArray(a) ? a.filter(okItem) : []);
-    return { ...newQueue(), history: list(v.history).slice(-KEEP_HISTORY), upNext: list(v.upNext).slice(0, QUEUE_MAX), loop: LOOPS.includes(v.loop) ? v.loop : 'off', autoplay: v.autoplay === true };
+    const st = v.station;
+    const items = st?.kind === 'list' ? list(st.items).slice(0, KEEP_LIST) : [];
+    const station = items.length ? { kind: 'list', items, index: 0 } : st?.kind === 'radio' && typeof st.id === 'string' ? { kind: 'radio', id: st.id } : null;
+    return { ...newQueue(), history: list(v.history).slice(-KEEP_HISTORY), upNext: list(v.upNext).slice(0, QUEUE_MAX), station, loop: LOOPS.includes(v.loop) ? v.loop : 'off', autoplay: v.autoplay === true };
   } catch {
     return newQueue();
   }

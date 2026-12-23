@@ -10,7 +10,7 @@ import * as kit from '#kit/orbit.mjs';
 import { icon } from './icons.mjs';
 import { genreSheet } from './genres.mjs';
 import { W, en } from './lang.mjs';
-import { MOODS, stationStyles, songOf } from './radio.mjs';
+import { MOODS, songOf, stationStyles, trackSpec } from './radio.mjs';
 import { sectionTimes, sectionIndex } from './sections.mjs';
 import { SECTION_NAMES, name } from './names.mjs';
 import { stationFilter, stationName, homeRows, dailyPicks, dayKey, nowStation } from './stations.mjs';
@@ -47,7 +47,7 @@ export function tapTrack(api, t) {
   return api.openNow ? api.openNow() : null;
 }
 // A song's parts: a kept song's own; a radio song's from its seed (one from before 2026-12: once it's made).
-const planOf = (t, kept) => (t?.kind === 'song' ? kept(t)?.info?.plan : t?.plan || songOf(t)?.plan) || null;
+const planOf = (t, kept) => (t && (kept(t)?.info?.plan || t.plan || (t.kind === 'radio' && songOf(trackSpec(t))?.plan))) || null;
 
 const PICKS_KEY = 'orbit-beats-picks';
 const SHOW = 3;

@@ -1,13 +1,14 @@
 // The player's screens: the mini bar over the tab bar, Now Playing (a full
 // screen sheet), the queue sheet and a song's ⋯ menu. They draw lib/player.mjs's
 // state; the sound is not here.
-import { h, sheet, tickText } from './ui.mjs';
+import { h, menu, sheet, tickText } from './ui.mjs';
 import { icon } from './icons.mjs';
 import { STYLE_NAMES, name } from './names.mjs';
 import { W } from './lang.mjs';
 import { coverOfTrack } from './player.mjs';
 import { speedKey } from './length.mjs';
 import { TEMPOS, stationName } from './stations.mjs';
+import { SLEEP_CHOICES } from './listen.mjs';
 
 const STYLES_FOR_HOLES = ['lofi', 'house', 'jazz', 'citypop', 'hiphop'];
 
@@ -45,7 +46,10 @@ export function onLong(el, fn) {
   el.addEventListener('click', e => held && (e.stopImmediatePropagation(), e.preventDefault(), (held = false)), true);
 }
 
-// core: { menu(track, anchor, o) (the ⋯ sheet), kept(track), toggleKeep(track), clip(track)?, sleep(anchor), sleeping() }
+// (A song not made yet: a moment.)
+const waiting = s => (s.source === 'song' ? W('準備中…', 'Getting it ready…') : W('調頻中…', 'Tuning in…'));
+
+// core: { menu(track, anchor, o) (the ⋯ sheet), kept(track), toggleKeep(track), clip(track)? }
 export function mountPlayerView(P, core, { mini, npHost = document.body }) {
   const q = sel => mini.querySelector(sel);
 
@@ -65,7 +69,7 @@ export function mountPlayerView(P, core, { mini, npHost = document.body }) {
     document.body.classList.toggle('playing', !mini.hidden);
     if (mini.hidden) return;
     const title = s.track ? s.track.title : W('電台', 'Radio');
-    const sub = s.busy && !s.track ? W('調頻中…', 'Tuning in…') : s.busy ? W('調頻中…', 'Tuning in…') : subOf(s.track);
+    const sub = s.busy ? waiting(s) : subOf(s.track);
     const key = `${s.track?.id}|${title}|${sub}|${s.playing}|${s.busy}`;
     if (key !== shown) {
       shown = key;
@@ -106,7 +110,7 @@ export function mountPlayerView(P, core, { mini, npHost = document.body }) {
     const play = btn('np-play', W('播放', 'Play'), () => P.toggle());
     const fwd = btn('np-skip', W('下一首', 'Forward'), () => P.forward());
     const loop = btn('np-ico', LOOP_LABEL.off, () => (P.cycleLoop(), paint()));
-    const sleep = btn('np-ico np-sleep', W('睡眠定時', 'Sleep timer'), e => core.sleep(e.currentTarget));
+    const sleep = btn('np-ico np-sleep', W('睡眠定時', 'Sleep timer'), e => sleepMenu(e.currentTarget));
     const queue = btn('np-ico', W('播放佇列', 'Queue'), () => queueSheet());
     const cut = btn('np-ico', W('取出片段', 'Take a clip'), () => P.state()?.track && core.clip?.(P.state().track));
     cut.innerHTML = icon('cut');
@@ -212,7 +216,7 @@ export function mountPlayerView(P, core, { mini, npHost = document.body }) {
     const t = s.track;
     const playing = s.playing || s.busy;
     if (!time) {
-      const key = `${t?.id}|${s.cover?.length}|${playing}|${P.q.loop}|${core.kept(t)}|${core.sleeping()}|${s.source}`;
+      const key = `${t?.id}|${s.cover?.length}|${playing}|${P.q.loop}|${core.kept(t)}|${P.sleeping()}|${s.source}|${s.busy}`;
       if (key !== npKey) {
         npKey = key;
         // Transport and library changes must not restart the artwork transition.
@@ -224,7 +228,7 @@ export function mountPlayerView(P, core, { mini, npHost = document.body }) {
           }
         }
         els.title.textContent = t ? t.title : W('電台', 'Radio');
-        els.sub.textContent = s.busy ? W('調頻中…', 'Tuning in…') : subOf(t);
+        els.sub.textContent = s.busy ? waiting(s) : subOf(t);
         np.classList.toggle('paused', !playing);
         els.play.innerHTML = icon(playing ? 'pause' : 'play');
         els.play.setAttribute('aria-label', playing ? W('暫停', 'Pause') : W('播放', 'Play'));
@@ -238,9 +242,8 @@ export function mountPlayerView(P, core, { mini, npHost = document.body }) {
         els.loop.classList.toggle('on', loop !== 'off');
         els.loop.setAttribute('aria-label', LOOP_LABEL[loop]);
         els.loop.setAttribute('aria-pressed', String(loop !== 'off'));
-        els.sleep.hidden = s.source !== 'radio';
-        els.sleep.classList.toggle('on', Boolean(core.sleeping()));
-        els.sleep.dataset.left = core.sleeping();
+        els.sleep.classList.toggle('on', Boolean(P.sleeping()));
+        els.sleep.dataset.left = P.sleeping() === 'song' ? W('這首', 'Song') : P.sleeping();
         els.bar.classList.toggle('still', !s.canSeek);
       }
     }
@@ -250,6 +253,18 @@ export function mountPlayerView(P, core, { mini, npHost = document.body }) {
     tickText(els.t0, clock(s.t));
     tickText(els.t1, s.seconds ? `-${clock(s.seconds - s.t)}` : '');
     els.bar.setAttribute('aria-valuenow', String(Math.round(s.t)));
+  }
+
+  // 睡眠定時: when the music stops by itself, on the ☾.
+  function sleepMenu(anchor) {
+    const on = P.sleepChoice();
+    const left = P.sleeping();
+    const label = c => (c === 'song' ? W('這首結束', 'End of song') : W(`${c} 分鐘`, `${c} min`));
+    menu(
+      anchor,
+      [...SLEEP_CHOICES.map(c => ({ label: label(c), check: c === on, onClick: () => P.sleep(c) })), ...(on ? ['divider', { label: W('關閉', 'Off'), icon: 'close', onClick: () => P.sleep(null) }] : [])],
+      { header: { title: W('睡眠定時', 'Sleep timer'), sub: !on ? '' : left === 'song' ? W('這首結束後停止', 'Stops after this song') : W(`剩 ${left}`, `${left} left`) }, scrim: true }
+    ).el.classList.add('radio-menu');
   }
 
   // ---- The queue ----
@@ -272,11 +287,11 @@ export function mountPlayerView(P, core, { mini, npHost = document.body }) {
       const list = h('ul', { class: 'qlist' }, up.map((t, i) => row(t, { grip: true, index: i, onRemove: () => P.remove(i) })));
       grips(list);
       const radioQ = P.q.station?.kind === 'radio';
-      // (The radio makes two ahead; the rest of the five are the station's, not made yet.)
-      const holes = radioQ ? Math.max(0, 5 - up.length - after.length) : 0;
+      // (The radio makes two ahead; the rest of the five are the station's, not made yet. 自動播放: they come after the list's last.)
+      const holes = radioQ || (P.q.autoplay && P.q.loop === 'off') ? Math.max(0, 5 - up.length - after.length) : 0;
       const hole = i => {
-        const t = { id: `ph:${i}`, kind: 'radio', seed: 7000 + i * 977, mood: s?.station && !/:/.test(s.station) ? s.station : 'all', style: STYLES_FOR_HOLES[i % STYLES_FOR_HOLES.length] };
-        return h('li', { class: 'qrow ph', 'aria-hidden': 'true' }, [h('span', { class: 'qcover', style: `background-image:url("${coverOfTrack(t)}")` }), h('div', { class: 'qtext' }, [h('b', { text: W(`電台 · ${stationName(s?.station || 'all')}`, `Radio · ${stationName(s?.station || 'all')}`) }), h('i', { class: 'qbar' })])]);
+        const t = { id: `ph:${i}`, kind: 'radio', seed: 7000 + i * 977, mood: /:/.test(P.tuned()) ? 'all' : P.tuned(), style: STYLES_FOR_HOLES[i % STYLES_FOR_HOLES.length] };
+        return h('li', { class: 'qrow ph', 'aria-hidden': 'true' }, [h('span', { class: 'qcover', style: `background-image:url("${coverOfTrack(t)}")` }), h('div', { class: 'qtext' }, [h('b', { text: W(`電台 · ${stationName(P.tuned())}`, `Radio · ${stationName(P.tuned())}`) }), h('i', { class: 'qbar' })])]);
       };
       const pill = (cls, ico, label, on, fn) => h('button', { class: `qpill${on ? ' on' : ''}`, type: 'button', 'aria-pressed': String(on), onclick: fn, html: `${icon(ico)}<span>${label}</span>` });
       const loop = P.q.loop;

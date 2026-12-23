@@ -8,12 +8,13 @@
 // once while the song is made. On this phone only,
 // never sent anywhere; a song made by an older engine (RADIO_V) is made again.
 import { packPcm, keptAudio } from './pack.mjs';
+import { specKey } from './radio.mjs';
 
 const DB = 'orbit-beats-heard';
 const STORE = 'songs';
 const KEEP = { heard: 8, ready: 6, opening: 40 };
 const STRETCH = 1 << 16; // samples converted between breaths
-export const heardKey = e => `${e.seed}:${e.mood || 'all'}:${e.style}`;
+export const heardKey = specKey;
 function open() {
   return new Promise((resolve, reject) => {
     if (typeof indexedDB === 'undefined') return reject(new Error('no IndexedDB'));

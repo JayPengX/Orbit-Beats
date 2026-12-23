@@ -12,7 +12,7 @@
 
 import { makeSong, renderEvents, encodeWav, zipParts, loopBeats } from '../engine.mjs';
 import { midiFile, songTracks } from './midi.mjs';
-import { ASKS, RADIO_SR, RADIO_V, cutOf, holdOf, isOld, songOf } from './radio.mjs';
+import { ASKS, RADIO_SR, RADIO_V, cutOf, holdOf, isOld, radioId, songOf, stretchOf } from './radio.mjs';
 import { writeSong } from './writer.mjs';
 import { playScore } from './band.mjs';
 import { dropTapes, isStereo, needsOf, seamed, tapePath, useTapes } from './tapes.mjs';
@@ -62,7 +62,6 @@ const fromBefore = r => Boolean(r && ((r.print === 'radio' && r.radio && isOld(r
 
 // ---- The radio's songs ----
 
-export const radioId = ({ seed, mood, style }) => `radio:${seed}:${mood}:${style}`;
 // What a song is without making it: { style, bpm, key, seconds, plan }.
 export async function facts(spec) {
   if (!isOld(spec.seed)) return songOf(spec);
@@ -83,11 +82,11 @@ async function played(spec, { from = 0, until = Infinity, part = 'all', stems = 
   if (spec.fade && until === Infinity) faded(audio, info);
   return { audio, score, info: { ...info, mood, radio: { seed, mood, style, ...asked, v: RADIO_V }, ...(until === Infinity && { seconds: audio.L.length / RADIO_SR }) } };
 }
-// An ending that fades away: its last section down to nothing by its last bar's end.
-function faded(audio, info) {
-  const end = Math.min(audio.L.length, cutOf(info, RADIO_SR)), from = Math.round(end - ((info.plan.at(-1)[1] * 240) / info.bpm) * RADIO_SR);
+// An ending that fades away: its last section down to nothing by its last bar's end. (`off`: this audio starts that many samples into the song.)
+function faded(audio, info, off = 0) {
+  const cut = cutOf(info, RADIO_SR) - off, from = Math.round(cut - ((info.plan.at(-1)[1] * 240) / info.bpm) * RADIO_SR), end = Math.min(audio.L.length, cut);
   for (const t of [audio, ...Object.values(audio.stems || {})]) {
-    for (const x of [t.L, t.R]) for (let i = from; i < end; i++) x[i] *= Math.cos(((i - from) / (end - from)) * (Math.PI / 2)) ** 2;
+    for (const x of [t.L, t.R]) for (let i = Math.max(0, from); i < end; i++) x[i] *= Math.cos(((i - from) / (cut - from)) * (Math.PI / 2)) ** 2;
     t.L = t.L.subarray(0, end); t.R = t.R.subarray(0, end);
   }
 }
@@ -111,13 +110,18 @@ export async function radio(spec, after = null, as = 'wav') {
   return { id: radioId(info.radio), info, ...wavOut({ sr, L, R }, as), seconds: cut / sr, ring: (L.length - cut) / sr, hold: holdOf(info) };
 }
 // A song's first eight bars, to play while the rest is made: the very start of the song, so the one runs into the other.
-// -> { id, info, wav | blob, seconds (the song's), hold, length, quick: true }
-const OPENING = 32;   // beats
-export async function radioStart(spec, as = 'wav') {
+// Or eight bars from `at` seconds in it (a tap on one of its sections), from that place's bar line.
+// -> { id, info, wav | blob, seconds (the song's), hold, from (s, where in the song it starts), length, quick: true, ends (it's the song's end), ring }
+//    (Its sound goes on past `length`: the song's last ring, or a moment to fade across into the whole song with.)
+export async function radioStart(spec, as = 'wav', at = 0) {
   if (isOld(spec.seed)) return old('radioStart', [spec, as], true);
-  const song = songOf(spec), last = 4 * (song.bars - song.plan.at(-1)[1]), { audio, info } = await played(spec, { until: Math.max(8, Math.min(OPENING, last)), first: true }), length = audio.L.length / audio.sr;
+  const song = songOf(spec), { from, until, ends } = stretchOf(song, at), beat = 60 / song.bpm, start = from * beat;
+  // (From the middle of it: the same notes, but its chorus and its tape's wow are elsewhere in their turn than the whole song's: a tenth of a second more, for the fade.)
+  const { audio, info } = await played(spec, { from, until: from && !ends ? until + 0.1 / beat : until, first: true });
+  if (spec.fade) faded(audio, info, Math.round(start * RADIO_SR));
+  const all = audio.L.length / RADIO_SR, length = Math.min(all, ends ? cutOf(info, RADIO_SR) / RADIO_SR - start : (until - from) * beat);
   // (Gone round only if the song still isn't made: from its second half, never back to its first notes.)
-  return { id: radioId(info.radio), info, ...wavOut(audio, as), seconds: song.seconds, hold: { from: length / 2, to: length }, length, quick: true };
+  return { id: radioId(info.radio), info, ...wavOut(audio, as), seconds: song.seconds, hold: { from: length / 2, to: length }, from: start, length, quick: true, ends, ring: ends ? all - length : 0 };
 }
 // A radio song whole, to keep (歌單) or to list (簡單's 隨機做一批). -> { info, wav }
 export async function radioWav(spec) {
