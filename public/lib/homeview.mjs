@@ -47,7 +47,7 @@ export function tapTrack(api, t) {
   return api.openNow ? api.openNow() : null;
 }
 // A song's parts: a kept song's own; a radio song's from its seed (one from before 2026-12: once it's made).
-const planOf = (t, songs) => (t?.kind === 'song' ? songs().find(s => s.id === t.id)?.info?.plan : t?.plan || songOf(t)?.plan) || null;
+const planOf = (t, kept) => (t?.kind === 'song' ? kept(t)?.info?.plan : t?.plan || songOf(t)?.plan) || null;
 
 const PICKS_KEY = 'orbit-beats-picks';
 const SHOW = 3;
@@ -104,7 +104,7 @@ export function wayTilesOf(items) {
   );
 }
 
-// api: { P, radio, taste() -> { style: n }, trackMenu(track, anchor, { np }), openNow(), songs(), go(tab, run), game() }
+// api: { P, radio, taste() -> { style: n }, trackMenu(track, anchor, { np }), openNow(), songs(), songOf(track) -> the song itself, kept or made just now, go(tab, run), game() }
 export function mountHome(panel, api) {
   const { P, radio } = api;
   const taste = () => api.taste();
@@ -178,7 +178,7 @@ export function mountHome(panel, api) {
     play.innerHTML = icon(playing ? 'pause' : 'play');
     play.setAttribute('aria-label', playing ? W('暫停', 'Pause') : W('播放', 'Play'));
     next.hidden = !live;
-    const plan = planOf(t, api.songs);
+    const plan = planOf(t, api.songOf);
     const key = `${t.id}|${live}|${Boolean(plan)}`;
     if (key !== cardKey) {
       cardKey = key;

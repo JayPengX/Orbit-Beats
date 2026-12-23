@@ -12,6 +12,7 @@ import { listsOf, makeList, renameList, deleteList, addTo, removeFrom, dropSong,
 import { STYLE_NAMES, name } from './names.mjs';
 import { W, en, lang } from './lang.mjs';
 import { icon } from './icons.mjs';
+import { clock } from './length.mjs';
 
 export const ORDERS = ['new', 'name', 'long', 'style'];
 // Where a kept song came from: 'radio' (kept from 聽), 'made' (做歌, 簡單's batches), 'remix' (重新混音), 'jam' (即興).
@@ -88,8 +89,7 @@ export function mosaicOf(songs) {
   const s = songs.slice(0, 4);
   return s.length >= 4 ? s : s.slice(0, 1);
 }
-const timeText = s => `${Math.floor(s / 60)}:${String(Math.floor(s) % 60).padStart(2, '0')}`;
-const subText = song => [song.info?.style ? name(STYLE_NAMES, song.info.style) : W('即興', 'Jam'), song.info?.seconds ? timeText(song.info.seconds) : ''].filter(Boolean).join(' · ');
+const subText = song => [song.info?.style ? name(STYLE_NAMES, song.info.style) : W('即興', 'Jam'), song.info?.seconds ? clock(song.info.seconds) : ''].filter(Boolean).join(' · ');
 
 // d: { panel, row(song, listId), play(song), goMake(), zip(list), cover(song) -> url, songMenu(song, anchor),
 //      recent() -> [{ track, cover, sub }] (the radio's, to keep), keepTrack(track), playTrack(track), goListen(),

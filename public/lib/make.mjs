@@ -18,6 +18,7 @@ import { playScore } from './band.mjs';
 import { dropTapes, isStereo, needsOf, seamed, tapePath, useTapes } from './tapes.mjs';
 import { retime, clipSpan, partOf } from './remix.mjs';
 import { BAND_ROLES, setOf } from './jamset.mjs';
+import { laneOf } from './gridbook.mjs';
 import { takenApart } from './jamband.mjs';
 import { fromOffsets } from './jam.mjs';
 import { chartsOf, soundsOf } from './game.mjs';
@@ -218,7 +219,8 @@ export async function clip(recipe, k, part = 'all') {
 
 // ---- 即興's built-in band (lib/jamset.mjs, lib/jamband.mjs) ----
 
-const SHAKER = { layers: [{ rec: 'perc.shaker1', eq: [['hp', 3500, 0, 0.7]] }], db: 0, pan: -0.35 };
+const hit = (rec, db, hz) => ({ layers: [{ rec, ...(hz ? { eq: [['hp', hz, 0, 0.7]] } : {}) }], db });
+const SHAKER = { ...hit('perc.shaker1', 0, 3500), pan: -0.35 };
 let board = null;   // the last set made: { id, sp, pieces, marks }
 // A set's pieces, 16-bit (made once; the take's song uses the same). -> { sp, pieces: [{ L, R }], roles, sr, marks }
 export async function jamBand(set) {
@@ -282,4 +284,43 @@ async function take(recipe) {
   }
   master(out, sr);
   return { audio: out, info: { ...info, key: sp.key, style: sp.style, seconds: n / sr } };
+}
+
+// ---- 樂器's drums (lib/studio.mjs) ----
+
+// The grid's lanes a genre's kit has no sound for: one from another kit. (What isn't here either, 樂器 makes itself.)
+const SPARE = {
+  rim: hit('punk.side', -9), open: hit('brk.open', -13, 4000), ride: hit('brk.ride', -13), crash: hit('punk.crash', -12, 400), tom: hit('brk.tomM', -4), shaker: hit('perc.shaker1', -18, 3500),
+  conga: hit('perc.conga2', -10), bongo: hit('perc.bongo1', -10), clave: hit('perc.claves1', -14, 400), tamb: hit('perc.tamb1', -17, 3000)
+};
+// How a kit 'house/<band>' sounds on the grid: each of its drums as the band's own channel plays it, room and all, normal
+// and soft, a normal kick reaching 0.7. -> { sr, lanes: { kick: { hard, soft }, … } }, 16-bit
+export async function gridKit(id) {
+  const [style, band] = id.split('/'), song = writeSong({ seed: 1, style, band }), beat = 60 / song.bpm, sounds = new Map(), channel = {};
+  for (const p of song.parts) if (p.play === 'drums') for (const q of p.notes) channel[q.s] ||= p;
+  // (Its own drums first, then the break's; of its toms the high one.)
+  const ORDER = 'ksxhozpqrctmf', rank = s => (s.length > 1 ? 99 : ORDER.indexOf(s));
+  for (const s of Object.keys(channel).sort((a, b) => rank(a) - rank(b))) { const lane = laneOf(style, s); if (lane && !sounds.has(lane)) sounds.set(lane, { s, part: channel[s] }); }
+  const plain = { group: 'drums', play: 'drums', key: 'spare.0', id: 'spare', db: 0, tail: 3 }, spare = Object.entries(SPARE).filter(([lane]) => !sounds.has(lane));
+  for (const [lane, { db }] of spare) sounds.set(lane, { s: `+${lane}`, part: { ...plain, id: `spare-${lane}`, key: `spare-${lane}.0`, db } });
+  // One after another on one tape, each with room to ring.
+  const HARD = 0.86, SOFT = 0.52, slots = [], parts = new Map();
+  let at = 1;
+  for (const [lane, { s, part }] of sounds) for (const [how, v] of [['hard', HARD], ['soft', SOFT]]) {
+    const secs = lane === 'crash' ? 2.6 : lane === 'ride' || lane === 'open' ? 1.4 : 0.9;
+    if (!parts.has(part.key)) parts.set(part.key, { ...part, vol: null, notes: [] });
+    parts.get(part.key).notes.push({ t: at, s, v }); slots.push({ lane, how, v, at, secs }); at += Math.ceil(secs / beat) + 1;
+  }
+  const score = { ...song, beats: at + 2, sections: [], kicks: [], parts: [...parts.values()], groups: Object.fromEntries(Object.entries(song.groups || {}).map(([k, { lp, ...g }]) => [k, g])), kit: { ...song.kit, ...Object.fromEntries(spare.map(([lane, x]) => [`+${lane}`, { ...x, db: 0 }])) } };
+  await inHand([score], { first: true });
+  const tape = playScore(score, RADIO_SR, { until: at }), lanes = {};
+  const cut = slots.map(({ lane, how, v, at: t, secs }) => {
+    const a = Math.round(t * beat * RADIO_SR), x = new Float32Array(Math.round(secs * RADIO_SR)), ease = Math.round(0.15 * RADIO_SR);
+    // (The grid sets how loud a soft one is itself.)
+    for (let i = 0; i < x.length; i++) x[i] = (((tape.L[a + i] || 0) + (tape.R[a + i] || 0)) / 2) * (HARD / v) ** 1.45 * Math.min(1, (x.length - i) / ease);
+    return { lane, how, x };
+  });
+  const kick = cut.find(c => c.lane === 'kick' && c.how === 'hard')?.x || cut[0].x, g = (0.7 * 32767) / Math.max(1e-6, kick.reduce((a, v) => Math.max(a, Math.abs(v)), 0));
+  for (const { lane, how, x } of cut) (lanes[lane] ||= {})[how] = Int16Array.from(x, v => Math.max(-32768, Math.min(32767, Math.round(v * g))));
+  return { sr: RADIO_SR, lanes };
 }

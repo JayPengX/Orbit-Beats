@@ -17,10 +17,9 @@ import { coverSvg, coverUrl } from './cover.mjs';
 import { clock } from './length.mjs';
 import { SET_STYLES, BAND_ROLES, BEATS, FAMILY, bandPads, specOf, setOf, diceSet } from './jamset.mjs';
 import { newSeed } from './radio.mjs';
-import { ROLE_NAMES, STYLE_NAMES, name } from './names.mjs';
+import { ROLE_NAMES, STYLE_NAMES, keyName, name } from './names.mjs';
 import { W } from './lang.mjs';
 import { icon } from './icons.mjs';
-import { speedText } from './playerview.mjs';
 import { info, hintOf } from './help.mjs';
 import { genreSheet } from './genres.mjs';
 
@@ -44,8 +43,6 @@ const DRUM_TILES = [
 ];
 const HIT_PADS = [11, 14, 15, 17];
 const HIT_KIND = { 11: 'kick', 14: 'clap', 15: 'hat', 17: 'fill' }; // each hit its own colour
-// The two bass lines, by how they play.
-const CHARACTER = { 6: ['副歌貝斯', 'Hook bass'], 7: ['簡單貝斯', 'Simple bass'] };
 // The drums column's loops: 基本 is the verse's beat and hats, 熱鬧 the hook's, with open hats or a shaker over them.
 const DRUM_TILE_LOOPS = { basic: [BEATS.verse, 8], busy: [BEATS.hook, 9, 10] };
 const DRUM_LOOPS = Object.values(DRUM_TILE_LOOPS).flat();
@@ -289,13 +286,14 @@ export function mountJam(panel, api) {
     }
     setBacking();
     paintGroove();
-    note.replaceChildren(h('span', { text: speedText(bpm) }));
+    // (To play along: how fast it goes, and a set's key.)
+    note.replaceChildren(h('span', { text: [`${Math.round(bpm)} BPM`, cur.band ? keyName(sp.key) : ''].filter(Boolean).join(' · ') }));
   }
   // 簡單's board: a column a part of the band (one lit at a time), then the hits as round pads.
   function drawBoard() {
     const byI = Object.fromEntries(pads.map(p => [p.i, p]));
-    const tile = (fam, key, big, { two = false, ids = [] } = {}) => {
-      const b = h('button', { class: 'jam-tile', type: 'button', 'data-t': key, 'data-fam': fam, 'aria-label': big }, [h('i', { class: 'glow', 'aria-hidden': 'true' }), h('b', { text: big }), two ? h('em', { class: 'two', 'aria-hidden': 'true', text: '2' }) : null, h('i', { class: 'lvl', 'aria-hidden': 'true' })]);
+    const tile = (fam, key, big) => {
+      const b = h('button', { class: 'jam-tile', type: 'button', 'data-t': key, 'data-fam': fam, 'aria-label': big }, [h('i', { class: 'glow', 'aria-hidden': 'true' }), h('b', { text: big }), h('i', { class: 'lvl', 'aria-hidden': 'true' })]);
       return b;
     };
     const heads = COLS.map(([fam, label]) => h('span', { class: 'col-head', 'data-fam': fam }, [h('i'), h('span', { text: W(...label) })]));
@@ -313,11 +311,10 @@ export function mountJam(panel, api) {
         continue;
       }
       const [p1, p2] = idx.map(i => byI[i]);
-      // (A pad with no instrument of its own to name: its character, not "貝斯 2".)
-      const text = p => (p.sub ? W(...p.sub) : CHARACTER[p.i] ? W(...CHARACTER[p.i]) : W(...p.name));
-      const same = text(p1) === text(p2);
+      // (Its instrument; two on one instrument, or the bass lines: what each plays.)
+      const alike = !p1.sub || !p2.sub || W(...p1.sub) === W(...p2.sub);
       [p1, p2].forEach((p, k) => {
-        const t = tile(fam, String(p.i), text(p), { two: k === 1 && same });
+        const t = tile(fam, String(p.i), W(...(alike ? p.name : p.sub)));
         hits.set(p.i, t);
         paintPad(p.i);
         (k ? second : first).push(t);

@@ -8,7 +8,8 @@
 // few bars without the thing and with it, played on the app's instruments.
 import { h } from './ui.mjs';
 import { icon } from './icons.mjs';
-import { emptyDrums, emptyNotes, melody } from './synth.mjs';
+import { OCTAVE, emptyDrums, emptyNotes, scaleRows } from './synth.mjs';
+import { kitFor } from './gridbook.mjs';
 import { lang, W } from './lang.mjs';
 
 export const TERMS = {
@@ -128,7 +129,7 @@ export const info = id => h('button', { class: 'info-btn', type: 'button', 'data
 const AM = { tonic: 9, minor: true };
 // One bar of drums: kick, snare, and hats on the 8ths (or every 16th).
 function beat({ hats = 8, sub = false, swing = 0, accents = false } = {}) {
-  const c = emptyDrums(1);
+  const c = { ...emptyDrums(1), kit: kitFor('kpop') };
   c.swing = swing;
   for (const s of [0, 10]) c.steps.kick[s] = 1;
   for (const s of [4, 12]) c.steps.snare[s] = 1;
@@ -141,13 +142,20 @@ function chords(on) {
   c.notes = [57, 53, 55, 52].map((midi, k) => ({ step: k * 4, midi, len: 4, ...(on ? { chord: true } : {}) }));
   return c;
 }
+// A tune by the key's steps, [16th, step up from the home note, how long].
+function tuneIn(key, inst, notes) {
+  const rows = scaleRows(key.tonic, key.minor, OCTAVE[inst], 8);
+  return { ...emptyNotes(inst, 1, key), notes: notes.map(([step, row, len]) => ({ step, midi: rows[row], len })) };
+}
+const RIFF = [[0, 4, 2], [3, 4, 2], [6, 6, 2], [8, 4, 2], [10, 2, 2], [12, 3, 2], [14, 2, 2]];
+const HOME = [[0, 0, 2], [2, 2, 2], [4, 4, 4], [8, 5, 2], [10, 4, 2], [12, 2, 4]];
 export const EXAMPLES = {
   bpm: { off: ['慢：80', 'Slow: 80'], on: ['快：140', 'Fast: 140'], play: on => ({ clips: [beat()], bpm: on ? 140 : 80 }) },
   swing: { off: ['不搖擺', 'Straight'], on: ['搖擺', 'Swung'], play: on => ({ clips: [beat({ hats: 16, swing: on ? 0.45 : 0 })], bpm: 90 }) },
-  riff: { off: ['只有鼓', 'Drums only'], on: ['加上 Riff', 'With a riff'], play: on => ({ clips: [beat(), ...(on ? [melody(AM, 'pluck', 4, 1)] : [])], bpm: 96 }) },
+  riff: { off: ['只有鼓', 'Drums only'], on: ['加上 Riff', 'With a riff'], play: on => ({ clips: [beat(), ...(on ? [tuneIn(AM, 'pluck', RIFF)] : [])], bpm: 96 }) },
   hat: { off: ['沒有 Hi-hat', 'No hats'], on: ['有 Hi-hat', 'With hats'], play: on => ({ clips: [beat({ hats: on ? 16 : 0 })], bpm: 96 }) },
   sub: { off: ['沒有 808', 'No 808'], on: ['有 808', 'With an 808'], play: on => ({ clips: [beat({ sub: on })], bpm: 80 }) },
   chord: { off: ['單音', 'One note'], on: ['和弦', 'Chords'], play: on => ({ clips: [chords(on)], bpm: 90 }) },
-  key: { off: ['小調', 'Minor'], on: ['大調', 'Major'], play: on => ({ clips: [melody({ tonic: 9, minor: !on }, 'keys', 7, 1)], bpm: 100 }) },
+  key: { off: ['小調', 'Minor'], on: ['大調', 'Major'], play: on => ({ clips: [tuneIn({ tonic: 9, minor: !on }, 'keys', HOME)], bpm: 100 }) },
   velocity: { off: ['一樣重', 'All the same'], on: ['有輕有重', 'Soft and hard'], play: on => ({ clips: [beat({ hats: 16, accents: on })], bpm: 96 }) }
 };

@@ -9,21 +9,22 @@
 // offline; the Orbit Pass keeps the settings, each kit's tempo and roles
 // and the styles you keep (your taste); the sound never leaves the phone.
 import './testing.mjs';
-import { recordings } from './lib/sampleload.mjs';
+import { recordings, setKits, soundsOf } from './lib/sampleload.mjs';
+import { withKit } from './lib/samples.mjs';
 import { orbitSession, storedAccount, topActions, installGate, watchUpdates, keepOffline, tabBar, ask } from '#kit/orbit.mjs';
 import * as kit from '#kit/orbit.mjs';
 import { passSync } from '#kit/pass-sync.mjs';
 import { h, sheet, menu, toast, toggle, empty } from './lib/ui.mjs';
 import * as ui from './lib/ui.mjs';
 import { sectionTimes, sectionIndex, labelFits } from './lib/sections.mjs';
-import { SECTIONS, ROLES, NOTE_NAMES, keyOf, pieceChroma, parseWav, analyzeRecording, guessRole, batch, encodeWav, zipParts, demoRecording } from './engine.mjs';
+import { SECTIONS, ROLES, keyOf, pieceChroma, parseWav, analyzeRecording, guessRole, batch, encodeWav, zipParts, demoRecording } from './engine.mjs';
 import { atRate, splitAll, baseName, planAll, unplanned, beatTempo, cutWay } from './lib/sources.mjs';
 import { fingerprint, decode, encode, merge, mergeGame, keptSettings, settingsOf, DEFAULTS, kitEntry, saveLast, loadLast, liked, saveSong, listSongs, deleteSong, getSong, swapSong, dropTemps, tempId, renameSong, forgetLast, saveNamed, deleteNamed, listNamed, renameNamed } from './lib/kits.mjs';
 import { songsPlan, songEntry, syncable, soundless, listsChanged, listsPlan } from './lib/songsync.mjs';
 import { dropPieces, snapOf, rolesBack, undoStack, namedKit, kitFrom, freeName } from './lib/kitops.mjs';
 import { voice, renderClip, DRUM_NAMES, INSTRUMENT_ROLE, INSTRUMENT_NAMES } from './lib/synth.mjs';
 import { MIX, mixOf, STEMS } from './lib/mix.mjs';
-import { STYLE_NAMES, STYLE_ORDER, SECTION_NAMES, ROLE_NAMES, BUS_NAMES, name } from './lib/names.mjs';
+import { STYLE_NAMES, STYLE_ORDER, SECTION_NAMES, ROLE_NAMES, BUS_NAMES, keyName, name } from './lib/names.mjs';
 import { tapper } from './lib/tap.mjs';
 import { download, shareFile, fileName } from './lib/download.mjs';
 import { toFile, toText, fromText } from './lib/project.mjs';
@@ -56,7 +57,6 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const MAX_SONGS = 30;
 // A key as words: "A 小調", "E♭ major".
-const keyName = k => (k ? `${NOTE_NAMES[k.tonic]} ${k.minor ? W('小調', 'minor') : W('大調', 'major')}` : '');
 // Each song's title, from its seed: two words that go together (霓虹夜行, Neon Drive), or now
 // and then a whole phrase (別說晚安, Don't Say Goodnight). Over two thousand in all.
 const TITLE_A = [
@@ -1198,7 +1198,7 @@ function addClip(clip) {
     made.push({ src: { name: `♪ ${W('鼓組', 'Drums')} ${n}`, ...renderClip(clip, rate, tempo), whole: true }, role: 'beat' });
     const used = d => (clip.steps[d] || []).some(Boolean);
     const shot = (d, role, midi = 36) => {
-      const x = voice(d, midi, rate);
+      const x = withKit(clip.kit, () => voice(d, midi, rate));
       made.push({ src: { name: `♪ ${name(DRUM_NAMES, d)} ${n}`, sr: rate, L: x, R: x }, role });
     };
     if (used('kick')) shot('kick', 'kick');
@@ -1245,7 +1245,6 @@ function insertMade(made, tempo, had) {
 
 $('legend').innerHTML = SECTIONS.map(s => `<span><i style="background:var(--${s})"></i>${esc(name(SECTION_NAMES, s))}</span>`).join('');
 
-const timeText = s => `${Math.floor(s / 60)}:${String(Math.floor(s) % 60).padStart(2, '0')}`;
 // A song's id: its kit and how it was made (the same song made again is the same song).
 // (A remix's speed, opened from its file, its own: else the song it came from, already listed, played instead.)
 const recipeId = r => `${r.jam ? `${r.print}:jam:${r.at}` : `${r.print}:${r.seed}:${r.detail ?? ''}:${r.style ?? ''}:${r.plan ? r.plan.map(x => x.join('')).join('.') : ''}:${r.mix?.on === false ? 'raw' : 'mix'}`}${r.speed && r.speed !== 1 ? `:x${Math.round(r.speed * 1000) / 1000}` : ''}`;
@@ -1288,7 +1287,7 @@ function gameRecords() {
 function songRow(song, { lib: inLib = false, list = null } = {}) {
   const li = h('li', { class: 'song', 'data-id': song.id });
   const info = song.info;
-  const what = [timeText(info.seconds), info.style ? name(STYLE_NAMES, info.style) : W('即興', 'Jam'), info.bpm ? speedText(info.bpm) : '', simple() ? '' : keyName(info.key)].filter(Boolean);
+  const what = [clock(info.seconds), info.style ? name(STYLE_NAMES, info.style) : W('即興', 'Jam'), info.bpm ? speedText(info.bpm) : '', simple() ? '' : keyName(info.key)].filter(Boolean);
   const plan = info.plan.map(([t]) => name(SECTION_NAMES, t)).join(', ');
   const play = h('span', { class: 'play' }, [h('img', { class: 'sc', alt: '', src: coverOfTrack(P.track(song)), width: 52, height: 52, loading: 'lazy' }), h('span', { class: 'si', html: ICON.play })]);
   const main = h('button', { class: 'main', type: 'button', 'aria-label': W(`播放 ${song.name}`, `Play ${song.name}`), onclick: () => toggleSong(song) }, [play, h('span', { class: 'what' }, [h('span', { class: 'name', text: song.name }), h('span', { class: 'info' }, what.map(w => h('span', { text: w })))])]);
@@ -1556,7 +1555,7 @@ function songSheet(x, anchor, { np = false, list = null, after = () => {} } = {}
   const items = groups.filter(g => g.length).flatMap((g, i) => (i ? ['divider', ...g] : g));
   const secs = song?.info?.seconds || t.seconds;
   const st = song?.info?.style || t.style;
-  const sub = [secs ? timeText(secs) : '', st ? name(STYLE_NAMES, st) : W('即興', 'Jam')].filter(Boolean).join(' · ');
+  const sub = [secs ? clock(secs) : '', st ? name(STYLE_NAMES, st) : W('即興', 'Jam')].filter(Boolean).join(' · ');
   menu(anchor, items, { header: { cover: coverOfTrack(t), title: t.title, sub }, scrim: true });
 }
 const songMenu = (song, anchor, inLib, list = null) => songSheet(song, anchor, { list });
@@ -2446,6 +2445,8 @@ $('zip').onclick = () => zipOf(songs, 'Orbit Beats.zip');
 let studio = null;
 let jam = null;
 let jamMake = null;
+const bandMaker = () => (jamMake ||= maker(new URL('./lib/maker.worker.mjs', import.meta.url), { read }));
+setKits(id => bandMaker().gridKit(id));
 let radio = null;
 // Out of sight: the workers nobody is using let go of the recorded instruments they hold, and the notes
 // made from them (50 to 100 MB each after a while; each is handed what it needs again at its next call).
@@ -2543,20 +2544,21 @@ function stopExample() {
   example = null;
 }
 // An example's few bars on the instruments: its clips summed, played twice.
-function exampleBuffer(ex, on) {
+function exampleBuffer({ clips, bpm: tempo }) {
   const c = audioCtx();
-  const { clips, bpm: tempo } = ex.play(on);
   const parts = clips.map(x => renderClip(x, c.sampleRate, tempo).L);
   const n = Math.max(...parts.map(L => L.length));
   const ab = c.createBuffer(1, n * 2, c.sampleRate);
   const out = ab.getChannelData(0);
-  for (const L of parts) for (let i = 0; i < L.length; i++) out[i] = out[i + n] = out[i] + L[i];
+  for (const L of parts) for (let i = 0; i < L.length; i++) out[i] = out[i + n] = out[i] + L[i] / parts.length ** 0.5;
   return ab;
 }
 function explain(id) {
   const t = term(id);
   if (!t) return;
   const ex = EXAMPLES[id];
+  // (Its instruments are brought in while the words are read.)
+  if (ex) soundsOf([false, true].flatMap(on => ex.play(on).clips));
   const listen = ex
     ? h(
         'div',
@@ -2566,7 +2568,7 @@ function explain(id) {
             class: 'q-btn tinted',
             type: 'button',
             html: `${icon('play')}<span>${esc(W(...(on ? ex.on : ex.off)))}</span>`,
-            onclick: e => {
+            onclick: async e => {
               const btn = e.currentTarget;
               const again = example?.btn === btn;
               stopExample();
@@ -2574,12 +2576,15 @@ function explain(id) {
               quiet();
               const c = audioCtx();
               const src = c.createBufferSource();
-              src.buffer = exampleBuffer(ex, on);
-              src.connect(c.destination);
-              src.onended = () => example?.src === src && stopExample();
-              src.start();
+              const mine = (example = { src, btn });
               btn.classList.add('on');
-              example = { src, btn };
+              const what = ex.play(on);
+              await soundsOf(what.clips, 1500);
+              if (example !== mine) return;
+              src.buffer = exampleBuffer(what);
+              src.connect(c.destination);
+              src.onended = () => example === mine && stopExample();
+              src.start();
             }
           })
         )
@@ -2760,6 +2765,7 @@ async function boot() {
     trackMenu: view.trackMenu,
     openNow: view.openNow,
     songs: () => lib.all(),
+    songOf: songOfTrack,
     go: (id, run) => {
       showTab(id);
       if (!run) return;
@@ -2803,7 +2809,7 @@ async function boot() {
     quiet: () => quiet({ keep: 'jam' }),
     styles: () => cfg().styles,
     // (The built-in set made in a worker of its own: not queued behind 聽's songs.)
-    band: set => (jamMake ||= maker(new URL('./lib/maker.worker.mjs', import.meta.url), { read })).jamBand(set),
+    band: set => bandMaker().jamBand(set),
     simple,
     take: (hits, beats, band) => jamSong(hits, beats, band),
     takes: () =>

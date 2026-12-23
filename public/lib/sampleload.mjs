@@ -2,8 +2,8 @@
 // (sw.js keeps it, so it's there offline after the first time) and decoded
 // at 32 kHz as 16-bit samples, for whoever plays it: the worker making a
 // song (it asks for what that song plays, lib/maker.mjs), and 樂器's own
-// instruments (loadBank). One that can't be fetched or read is null: a
-// sound the band makes itself plays instead.
+// instruments and kits (loadBank, loadKit). One that can't be fetched or read
+// is null: a sound the band makes itself plays instead.
 //
 //   recordings(files, { first, gone, each }) -> { path: { x } | { L, R } | null }
 //     files: [path, 1 for both sides], a path under samples/ ('v3/bass/36-3-1.m4a')
@@ -11,10 +11,11 @@
 //     gone(): whoever asked no longer wants it: what hasn't started is left
 //     each(path, sound): as each comes
 
-import { SAMPLED, sampleNotes, sampleUrl, useBanks } from './samples.mjs';
+import { notesOf, useBanks } from './samples.mjs';
+import { OCTAVE } from './synth.mjs';
 
 const RATE = 32000;
-const HERE = new URL('../', import.meta.url).href, BASE = `${HERE}samples/`;
+const BASE = new URL('../samples/', import.meta.url).href;
 
 // ---- One thing at a time ----
 
@@ -104,20 +105,22 @@ export async function recordings(files, { first = false, gone = () => false, eac
   return Object.fromEntries(got);
 }
 
-// ---- 樂器's instruments (lib/samples.mjs), played on the page itself ----
+// ---- 樂器's instruments and kits (lib/samples.mjs), played on the page itself ----
 
-// All of an instrument's notes, once. -> { inst, sr, notes: [{ midi, x }] } | null
+// What isn't here yet is made (lib/synth.mjs); what couldn't be had is asked for again the next time.
 const banks = new Map(), SECONDS = 3.2;
-export function loadBank(inst) {
-  if (!SAMPLED[inst]) return Promise.resolve(null);
-  if (!banks.has(inst)) {
-    const notes = sampleNotes(inst), path = m => sampleUrl(HERE, inst, m).slice(BASE.length);
-    banks.set(inst, recordings(notes.map(m => [path(m), 0]), { first: true }).then(got => {
-      if (notes.some(m => !got[path(m)])) return banks.delete(inst), null;
-      const bank = { inst, sr: RATE, notes: notes.map(midi => ({ midi, x: got[path(midi)].x.slice(0, SECONDS * RATE) })) };
-      useBanks({ [inst]: bank });
-      return bank;
-    }));
-  }
-  return banks.get(inst);
-}
+const once = (id, get) => { if (!banks.has(id)) banks.set(id, get().then(list => (list ? (useBanks(list), true) : (banks.delete(id), false)), () => (banks.delete(id), false))); return banks.get(id); };
+// An instrument's notes around where the grid plays it. -> true once its recordings are in
+export const loadBank = inst => {
+  const files = notesOf(inst, (OCTAVE[inst] ?? 60) - 12, (OCTAVE[inst] ?? 60) + 32);
+  return files.length ? once(inst, async () => {
+    const got = await recordings(files.map(f => [f.path, 0]), { first: true });
+    return files.every(f => got[f.path]) && [{ inst, sr: RATE, notes: files.map(({ midi, path }) => ({ midi, x: got[path].x.slice(0, SECONDS * RATE) })) }];
+  }) : Promise.resolve(false);
+};
+// A genre's kit, mixed by the song maker. (`setKits(id => lib/make.mjs gridKit)`: the page says which.)
+let mixed = async () => null;
+export const setKits = f => (mixed = f);
+export const loadKit = id => (id ? once(`kit:${id}`, async () => { const k = await mixed(id); return k && Object.entries(k.lanes).map(([lane, takes]) => ({ inst: `drum:${id}:${lane}`, sr: k.sr, takes })); }) : Promise.resolve(false));
+// All that some clips play, waited for so long at most.
+export const soundsOf = (clips, limit = 6000) => Promise.race([Promise.all(clips.map(c => (c.kind === 'drums' ? loadKit(c.kit) : loadBank(c.inst)))), new Promise(ok => setTimeout(ok, limit))]);

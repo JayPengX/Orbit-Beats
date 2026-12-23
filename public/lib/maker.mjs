@@ -96,6 +96,6 @@ export function maker(url, { limit = 90000, read = async () => ({}) } = {}) {
     restart, reset, letGo,
     busy: () => waiting.size > 0,
     setKit: k => ((last = k), call('setKit', k)),
-    ...Object.fromEntries(['song', 'stems', 'midi', 'radio', 'radioStart', 'radioWav', 'facts', 'game', 'clip', 'jamBand', 'cuts'].map(fn => [fn, ask(fn)]))
+    ...Object.fromEntries(['song', 'stems', 'midi', 'radio', 'radioStart', 'radioWav', 'facts', 'game', 'clip', 'jamBand', 'gridKit', 'cuts'].map(fn => [fn, ask(fn)]))
   };
 }

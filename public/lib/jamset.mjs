@@ -37,10 +37,13 @@ const OPEN = new Set(['kpop', 'house', 'trap', 'synthwave', 'chiptune', 'dnb', '
 
 // What a part is played on, as people say it.
 const ON = { rhodes: 'rhodes', wurli: 'keys', fm: 'keys', cp80: 'keys', felt: 'piano', piano: 'piano', clean: 'guitar', nylon2: 'nylon', tranh: 'guzheng', erhu2: 'erhu', flute2: 'flute', vibes2: 'vibes', ens: 'strings', upright: 'upright', bass: 'bass' };
-const SAID = { synth: ['合成器', 'Synth'], chime: ['鐘聲', 'Bells'], low: ['808', '808'], guitar: ['電吉他', 'Electric guitar'] };
+const SAID = { synth: ['合成器', 'Synth'], chime: ['鐘聲', 'Bells'], low: ['808', '808'], guitar: ['電吉他', 'Electric guitar'], whistle: ['口哨', 'Whistle'] };
+// (Sounds made here in a real instrument's likeness.)
+const LIKE = { 'house/organ': { chords: 'organ' }, 'jazz/guitar': { chords: 'organ' }, 'kpop/air': { lead: 'whistle' }, 'dembow/marimba': { riff: 'marimba', soft: 'marimba' } };
 export function instrumentOf(style, band, id) {
   const spec = SONGS[style].BANDS.find(b => b.id === band)?.parts[id], one = Array.isArray(spec) ? spec[0] : spec;
-  return !one ? null : one.play === 'tape' ? INSTRUMENT_NAMES[ON[one.inst]] || SAID.synth : SAID[one.play] || SAID.synth;
+  const like = LIKE[`${style}/${band}`]?.[id];
+  return !one ? null : like ? INSTRUMENT_NAMES[like] || SAID[like] : one.play === 'tape' ? INSTRUMENT_NAMES[ON[one.inst]] || SAID.synth : SAID[one.play] || SAID.synth;
 }
 // Whether the band's bass is an 808 (a kick with a long note of its own).
 const is808 = (style, band) => { const b = SONGS[style].BANDS.find(x => x.id === band)?.parts.bass; return Boolean((Array.isArray(b) ? b[0] : b)?.p?.drop); };
@@ -49,7 +52,7 @@ const is808 = (style, band) => { const b = SONGS[style].BANDS.find(x => x.id ===
 export function specOf(set) {
   const { seed, style } = setOf(set), song = songOf({ seed, style }), who = castOf(style), on = id => instrumentOf(style, song.band, id);
   const bars = SONGS[style].BOOK.loops.find(l => l.id === song.loop).chords.reduce((a, c) => a + c.bars, 0);
-  return { seed, style, bpm: song.bpm, key: song.key, band: song.band, bars: bars > 4 ? 8 : 4, open: OPEN.has(style), low: is808(style, song.band), names: { chords: on(who.chords[0]), figure: on(who.figure[0]), tune: on(who.tune[0]), other: on(who.other[0]) } };
+  return { seed, style, bpm: song.bpm, key: song.key, band: song.band, bars: bars > 4 ? 8 : 4, open: OPEN.has(style), low: is808(style, song.band), held: who.figure[0] === 'pad', names: { chords: on(who.chords[0]), figure: on(who.figure[0]), tune: on(who.tune[0]), other: on(who.other[0]) } };
 }
 // A set made whole: one kept on the phone from before the new band is the new one of its number; a wrong one, the first groove's.
 export function setOf(x) {
@@ -72,14 +75,14 @@ const LAYOUT = [
   { i: 16, fam: 'drum', name: () => ['滾奏', 'Roll'] },
   { i: 17, fam: 'drum', name: () => ['過門', 'Fill'] },
   { i: 10, fam: 'hat', loop: 4, name: sp => (sp.open ? DRUM_NAMES.open : DRUM_NAMES.shaker) },
-  { i: 8, fam: 'hat', loop: 16, group: 'hat', name: () => ['鈸 1', 'Hats 1'] },
-  { i: 9, fam: 'hat', loop: 16, group: 'hat', name: () => ['鈸 2', 'Hats 2'] },
-  { i: 6, fam: 'bass', loop: 'round', group: 'bass', name: () => ['貝斯 1', 'Bass 1'] },
-  { i: 7, fam: 'bass', loop: 'round', group: 'bass', name: () => ['貝斯 2', 'Bass 2'] },
-  { i: 0, fam: 'chords', loop: 'round', group: 'chords', name: () => ['和弦 1', 'Chords 1'], on: 'chords' },
-  { i: 1, fam: 'chords', loop: 'round', group: 'chords', name: () => ['和弦 2', 'Chords 2'], on: 'figure' },
-  { i: 2, fam: 'melody', loop: 32, group: 'melody', name: () => ['旋律 1', 'Melody 1'], on: 'tune' },
-  { i: 3, fam: 'melody', loop: 32, group: 'melody', name: () => ['旋律 2', 'Melody 2'], on: 'other' }
+  { i: 8, fam: 'hat', loop: 16, group: 'hat', name: () => ['主歌鈸', 'Verse hats'] },
+  { i: 9, fam: 'hat', loop: 16, group: 'hat', name: () => ['副歌鈸', 'Hook hats'] },
+  { i: 6, fam: 'bass', loop: 'round', group: 'bass', name: () => ['副歌貝斯', 'Hook bass'] },
+  { i: 7, fam: 'bass', loop: 'round', group: 'bass', name: () => ['主歌貝斯', 'Verse bass'] },
+  { i: 0, fam: 'chords', loop: 'round', group: 'chords', name: () => ['副歌和弦', 'Hook chords'], on: 'chords' },
+  { i: 1, fam: 'chords', loop: 'round', group: 'chords', name: sp => (sp.held ? ['長音', 'Held chords'] : ['點綴', 'Riff']), on: 'figure' },
+  { i: 2, fam: 'melody', loop: 32, group: 'melody', name: () => ['副歌旋律', 'Hook tune'], on: 'tune' },
+  { i: 3, fam: 'melody', loop: 32, group: 'melody', name: () => ['第二旋律', 'Second tune'], on: 'other' }
 ];
 // The pads of a set: [{ i, role, loop, beats, fam, name: [zh, en], sub: [zh, en] | null, group, phase }], and its two
 // beats, `hidden`: loops the drums' switch starts, not pads.

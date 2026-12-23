@@ -11,15 +11,21 @@
 // chain of them (串接, A A B A) that plays, goes into the kit and out as MIDI
 // in order. Swing, undo, the
 // first bar copied over the rest, a tempo tapped in, the clip as MIDI, and a
-// shelf of clips kept (收藏). What's on the grid and the shelf are kept on
-// this phone (localStorage), so they're there the next time.
+// shelf of clips kept (收藏). A beat is one of the genre's own (lib/gridbook.mjs),
+// at its tempo and on its own kit (its clip's `kit`: lib/make.mjs gridKit); the
+// instruments are recorded ones once they're here (lib/sampleload.mjs). What's
+// on the grid and the shelf are kept on this phone (localStorage), so they're
+// there the next time.
 import { h, segmented, toast, menu } from './ui.mjs';
 import { NOTE_NAMES } from '../engine.mjs';
-import { DRUM_SETS, ALL_DRUMS, DRUM_NAMES, INSTRUMENTS, INSTRUMENT_NAMES, OCTAVE, NOTE_LEN, STEPS, BAR_CHOICES, GROOVE_STYLES, LEVELS, emptyDrums, emptyNotes, drumPattern, melody, scaleRows, voice, clipEmpty, clipOf, stepHits, swingOf, copyFirstBar, resizeClip, chainClips } from './synth.mjs';
+import { DRUM_SETS, ALL_DRUMS, DRUM_NAMES, INSTRUMENTS, INSTRUMENT_NAMES, OCTAVE, NOTE_LEN, STEPS, BAR_CHOICES, LEVELS, emptyDrums, emptyNotes, scaleRows, voice, clipEmpty, clipOf, stepHits, swingOf, copyFirstBar, resizeClip, chainClips } from './synth.mjs';
+import { GROOVE_STYLES, beatOf, kitFor, paceOf, tuneOf } from './gridbook.mjs';
+import { soundsOf } from './sampleload.mjs';
+import { withKit } from './samples.mjs';
 import { midiFile, clipTracks } from './midi.mjs';
 import { tapper } from './tap.mjs';
 import { download, fileName } from './download.mjs';
-import { STYLE_NAMES, STYLE_ORDER, name } from './names.mjs';
+import { STYLE_NAMES, name } from './names.mjs';
 import { chipsOf, readRecent, noteRecent, genreSheet } from './genres.mjs';
 import { W } from './lang.mjs';
 import { icon } from './icons.mjs';
@@ -78,14 +84,14 @@ export function liveNotes() {
 export const MOST_PATS = 4;
 export const MOST_CHAIN = 8;
 export const PAT_NAMES = ['A', 'B', 'C', 'D'];
-// The grid's lanes: the drums the patterns use and the kit's core (kick,
+// The grid's lanes: the set's drums the patterns use and the kit's core (kick,
 // snare, hat), in the set's order; every one with 更多鼓, or when nothing
-// of the set is in use.
+// of the set is in use; then any other drum that plays, so what is heard is
+// always there to see.
 export const CORE_DRUMS = ['kick', 'snare', 'hat'];
 export function shownLanes(lanes, clips, all = false) {
-  if (all) return [...lanes];
-  const used = lanes.filter(d => CORE_DRUMS.includes(d) || clips.some(c => c?.steps?.[d]?.some(Boolean)));
-  return used.length ? used : [...lanes];
+  const plays = d => clips.some(c => c?.steps?.[d]?.some(Boolean)), used = lanes.filter(d => CORE_DRUMS.includes(d) || plays(d));
+  return [...(all || !used.length ? lanes : used), ...ALL_DRUMS.filter(d => !lanes.includes(d) && plays(d))];
 }
 // 🎲's groove: any but the one now (r in [0, 1)).
 export function otherGroove(now, r = Math.random()) {
@@ -110,7 +116,7 @@ export function bankOf(b, kind, bars) {
     .map(c => (c.bars === bars ? c : resizeClip(c, bars)));
   if (!pats.length) return null;
   const [first] = pats;
-  for (const c of pats) Object.assign(c, kind === 'drums' ? { swing: first.swing, shuffle: first.shuffle, pitch: first.pitch } : { swing: first.swing, shuffle: first.shuffle, inst: first.inst, key: first.key });
+  for (const c of pats) Object.assign(c, kind === 'drums' ? { swing: first.swing, shuffle: first.shuffle, pitch: first.pitch, ...(first.kit ? { kit: first.kit } : {}) } : { swing: first.swing, shuffle: first.shuffle, inst: first.inst, key: first.key });
   const at = Number.isInteger(raw.at) && raw.at >= 0 && raw.at < pats.length ? raw.at : 0;
   const chain = (Array.isArray(raw.chain) ? raw.chain : []).filter(i => Number.isInteger(i) && i >= 0 && i < pats.length).slice(0, MOST_CHAIN);
   return { pats, at, chain: pats.length > 1 && chain.length ? chain : [0] };
@@ -137,11 +143,12 @@ export function stateOf(s) {
     mode: s.mode === 'notes' ? 'notes' : 'drums',
     set: DRUM_SETS[s.set] ? s.set : 'kit',
     bars,
-    groove: GROOVE_STYLES.includes(s.groove) ? s.groove : 'trap',
+    groove: GROOVE_STYLES.includes(s.groove) ? s.groove : 'kpop',
     inst: INSTRUMENTS.includes(s.inst) ? s.inst : 'keys',
     key: s.key && Number.isInteger(s.key.tonic) ? { tonic: s.key.tonic % 12, minor: Boolean(s.key.minor) } : null,
     chord: Boolean(s.chord),
     loop: s.loop === 'chain' ? 'chain' : 'pat',
+    own: Boolean(s.own),
     drums,
     notes
   };
@@ -172,12 +179,13 @@ export const otherPart = st => {
 export const LEVEL_NAMES = { 3: ['輕', 'Soft'], 1: ['中', 'Normal'], 2: ['重', 'Accent'] };
 
 export function mountStudio(panel, api) {
-  const st = stateOf(read(KEY)) || stateOf(read(OLD_KEY)) || { mode: 'drums', set: 'kit', bars: 1, groove: 'trap', inst: 'keys', key: null, chord: false, loop: 'pat', drums: { pats: [emptyDrums(1)], at: 0, chain: [0] }, notes: { pats: [emptyNotes('keys', 1)], at: 0, chain: [0] } };
+  const st = stateOf(read(KEY)) || stateOf(read(OLD_KEY)) || { mode: 'drums', set: 'kit', bars: 2, groove: 'kpop', inst: 'keys', key: null, chord: false, loop: 'pat', own: false, drums: { pats: [emptyDrums(2)], at: 0, chain: [0] }, notes: { pats: [emptyNotes('keys', 2)], at: 0, chain: [0] } };
   let shelf = (Array.isArray(read(SHELF)) ? read(SHELF) : []).map(x => x && { name: String(x.name || ''), at: x.at || 0, clip: clipOf(x.clip) }).filter(x => x?.clip);
   let seed = Math.floor(Math.random() * 1e6);
   const undo = [];
   let chained = null;
-  const keep = () => ((chained = null), write(KEY, st));
+  let open = false; // (its sounds brought in once 樂器 has been on the screen)
+  const keep = () => ((chained = null), write(KEY, st), open && bring());
   // Before a change: the patterns as they were, for 復原.
   const mark = () => {
     undo.push(JSON.stringify(bank()));
@@ -187,7 +195,8 @@ export function mountStudio(panel, api) {
   // The key the notes are in: yours, else the kit's (heard from its riffs), else A minor.
   const keyNow = () => st.key || api.key() || { tonic: 9, minor: true };
   const lanes = () => DRUM_SETS[st.set] || DRUM_SETS.kit;
-  const rows = () => (st.mode === 'drums' ? lanes() : scaleRows(keyNow().tonic, keyNow().minor, OCTAVE[st.inst] ?? 60, 8).reverse());
+  // (A drum's row stays the same one whichever are shown: the set's, then every other.)
+  const rows = () => (st.mode === 'drums' ? [...lanes(), ...ALL_DRUMS.filter(d => !lanes().includes(d))] : scaleRows(keyNow().tonic, keyNow().minor, OCTAVE[st.inst] ?? 60, 8).reverse());
   const bank = () => (st.mode === 'drums' ? st.drums : st.notes);
   const clip = () => bank().pats[bank().at];
   const setClip = c => (bank().pats[bank().at] = c);
@@ -310,10 +319,9 @@ export function mountStudio(panel, api) {
     const chip = (id, label, pressed, go) => h('button', { class: 'chip', type: 'button', 'data-id': id, 'aria-pressed': String(pressed), text: label, onclick: go });
     if (drums) {
       // The few last used, then 更多 (the sheet of every groove by mood).
-      const all = STYLE_ORDER.filter(s => GROOVE_STYLES.includes(s));
       chips.replaceChildren(
-        ...chipsOf(st.groove, readRecent(), all, 5).map(id => chip(id, name(STYLE_NAMES, id), id === st.groove, () => setGroove(id))),
-        h('button', { class: 'chip st-morechip', type: 'button', html: `<span>${W('更多', 'More')}</span>${icon('chevron')}`, onclick: () => genreSheet({ selected: st.groove, styles: all, onPick: id => (noteRecent(id), setGroove(id), drawControls(), showChip()) }) })
+        ...chipsOf(st.groove, readRecent(), GROOVE_STYLES, 5).map(id => chip(id, name(STYLE_NAMES, id), id === st.groove, () => setGroove(id))),
+        h('button', { class: 'chip st-morechip', type: 'button', html: `<span>${W('更多', 'More')}</span>${icon('chevron')}`, onclick: () => genreSheet({ selected: st.groove, styles: GROOVE_STYLES, onPick: id => (noteRecent(id), setGroove(id), drawControls(), showChip()) }) })
       );
     } else chips.replaceChildren(...INSTRUMENTS.map(id => chip(id, name(INSTRUMENT_NAMES, id), id === st.inst, () => setInst(id))));
     fitFew();
@@ -368,8 +376,7 @@ export function mountStudio(panel, api) {
   // rest behind 更多鼓) or a note of the key (high to low), its name over it,
   // and the bar shown as 16 steps across, four to a beat.
   function lanesNow() {
-    if (st.mode === 'notes') return rows();
-    return shownLanes(lanes(), bank().pats, more);
+    return st.mode === 'notes' ? rows() : shownLanes(lanes(), bank().pats, more);
   }
   const laneName = (i, n, m) => (easy() ? solName(i, n) : `${solName(i, n)} · ${noteName(m, keyNow())}`);
   function drawGrid() {
@@ -396,7 +403,7 @@ export function mountStudio(panel, api) {
       ]);
     });
     grid.replaceChildren(head, ...lanesEls);
-    const hidden = drums ? lanes().length - shown.length : 0;
+    const hidden = drums ? lanes().filter(d => !shown.includes(d)).length : 0;
     moreBtn.hidden = !drums || (!more && !hidden);
     moreBtn.innerHTML = `${icon(more ? 'up' : 'plus')}<span>${more ? W('收起', 'Fewer drums') : W(`更多鼓 ${hidden}`, `More drums ${hidden}`)}</span>`;
     paintCells();
@@ -484,22 +491,27 @@ export function mountStudio(panel, api) {
     keep();
     draw();
   }
-  // A groove's chip: a beat written in it, playing (its own chip again: another one).
+  // A groove's chip: one of the genre's beats, playing (its own chip again: another one).
   function setGroove(g) {
     st.groove = g;
+    atPace();
     autoWrite();
+  }
+  // How fast its songs go, unless the pieces say, or 進階 has set a tempo by hand.
+  function atPace() {
+    if (api.hasKit() || (st.own && !easy())) return;
+    st.own = false;
+    api.setTempo(paceOf(st.groove));
   }
   // 🎲: drums, a beat in another groove; notes, another melody in the key.
   dice.onclick = () => {
-    if (st.mode === 'drums') st.groove = otherGroove(st.groove);
+    if (st.mode === 'drums') return setGroove(otherGroove(st.groove)), showChip();
     autoWrite();
-    showChip();
   };
   tonicSel.addEventListener('change', () => setKey({ tonic: +tonicSel.value, minor: keyNow().minor }));
   const setTempo = v => {
-    if (v >= 60 && v <= 200) api.setTempo(Math.round(v));
+    if (v >= 60 && v <= 200) api.setTempo(Math.round(v)), (st.own = true), keep();
     tempoIn.value = api.tempo();
-    buffers.clear();
   };
   tempoIn.addEventListener('change', () => setTempo(Math.round(+tempoIn.value)));
   const taps = tapper();
@@ -507,10 +519,10 @@ export function mountStudio(panel, api) {
     const t = taps.tap();
     if (t) setTempo(Math.min(200, Math.max(60, t)));
   };
-  // (Swing and the 808's pitch are the patterns' together.)
+  // (Swing, the 808's pitch and the kit are the patterns' together.)
   const sameSound = () => {
     const c = clip();
-    for (const x of bank().pats) Object.assign(x, c.kind === 'drums' ? { swing: c.swing, shuffle: c.shuffle, pitch: c.pitch } : { swing: c.swing, shuffle: c.shuffle });
+    for (const x of bank().pats) Object.assign(x, c.kind === 'drums' ? { swing: c.swing, shuffle: c.shuffle, pitch: c.pitch, kit: c.kit } : { swing: c.swing, shuffle: c.shuffle });
   };
   swingIn.addEventListener('input', () => {
     clip().swing = +swingIn.value;
@@ -606,11 +618,11 @@ export function mountStudio(panel, api) {
     e.preventDefault();
     if (!held) levelMenu(b);
   });
-  // 自動編: a clip written in the groove (or the key), played (`play`) as it loops.
+  // 自動編: a clip from the songbook, in the groove (or the key), played (`play`) as it loops.
+  const written = mode => (mode === 'drums' ? beatOf(st.groove, ++seed, st.bars) : tuneOf(keyNow(), st.inst, ++seed, st.bars, st.groove));
   function autoWrite(play = true) {
     mark();
-    seed += 1;
-    setClip(st.mode === 'drums' ? drumPattern(st.groove, seed, st.bars) : melody(keyNow(), st.inst, seed, st.bars));
+    setClip(written(st.mode));
     sameSound();
     keep();
     draw();
@@ -619,7 +631,7 @@ export function mountStudio(panel, api) {
   clearBtn.onclick = () => {
     mark();
     const was = clip();
-    setClip(st.mode === 'drums' ? { ...emptyDrums(st.bars), swing: was.swing, pitch: was.pitch } : { ...emptyNotes(st.inst, st.bars, keyNow()), swing: was.swing });
+    setClip(st.mode === 'drums' ? { ...emptyDrums(st.bars), swing: was.swing, pitch: was.pitch, kit: was.kit } : { ...emptyNotes(st.inst, st.bars, keyNow()), swing: was.swing });
     keep();
     drawControls();
     paintCells();
@@ -707,16 +719,20 @@ export function mountStudio(panel, api) {
     const t = toast(text, { ms: 5000 });
     t.append(h('button', { type: 'button', class: 'toast-undo', text: W('復原', 'Undo'), onclick: () => (t.remove(), back()) }));
   }
-  function addClip(c) {
+  // (With the kit it is heard on, once that and its instrument are here.)
+  const asPiece = async c => { const one = JSON.parse(JSON.stringify(c.kind === 'drums' ? { ...c, kit: kitOf(c) } : c)); await soundsOf([one]); return api.add(one); };
+  async function addClip(c) {
     stop();
-    const n = api.add(JSON.parse(JSON.stringify(c)));
+    const n = await asPiece(c);
     toast(W(`已加進 ${n} 個片段（在「做歌」）`, `Added ${n} piece${n === 1 ? '' : 's'} (in Make)`));
     drawControls();
   }
   // 做成歌: every part with something in it goes in as a piece, then 做歌 makes the batch.
-  addBtn.onclick = () => {
+  addBtn.onclick = async () => {
     stop();
-    for (const b of [st.drums, st.notes]) if (!b.chain.every(i => clipEmpty(b.pats[i]))) api.add(JSON.parse(JSON.stringify(chainOf(b))));
+    addBtn.disabled = true;
+    for (const b of [st.drums, st.notes]) if (!b.chain.every(i => clipEmpty(b.pats[i]))) await asPiece(chainOf(b));
+    addBtn.disabled = false;
     api.goMake({ run: true });
   };
   moreAct.onclick = () =>
@@ -782,27 +798,45 @@ export function mountStudio(panel, api) {
   }
 
   // ---- Sound: each hit or note made once (at the phone's rate), then scheduled ----
+  // What the two parts play, brought in as they change; till it is here, and offline, sounds made on the spot. (A beat from
+  // before the kits, or one started from nothing, is on the groove's own.)
+  const kitOf = c => c.kit || kitFor(st.groove);
   const buffers = new Map();
-  function buffer(inst, midi, len) {
-    const c = api.audio();
-    const hold = ALL_DRUMS.includes(inst) ? 0.25 : ((len || 1) / 4) * (60 / api.tempo());
-    const key = `${inst}|${midi}|${hold}|${c.sampleRate}`;
+  let got = '';
+  function bring() {
+    const drums = st.drums.pats[st.drums.at], notes = st.notes.pats[st.notes.at], want = `${kitOf(drums)} ${notes.inst}`;
+    if (got === want) return;
+    got = want;
+    soundsOf([{ kind: 'drums', kit: kitOf(drums) }, notes], 60000).then(() => got === want && buffers.clear());
+  }
+  function buffer({ inst, midi, len, vel }, kit) {
+    const c = api.audio(), drum = ALL_DRUMS.includes(inst), hold = drum ? 0.25 : ((len || 1) / 4) * (60 / api.tempo()), key = `${drum ? kit : ''}|${inst}|${midi}|${hold}|${vel}`;
     if (!buffers.has(key)) {
-      const x = voice(inst, midi, c.sampleRate, hold);
-      const b = c.createBuffer(1, x.length, c.sampleRate);
+      if (buffers.size > 300) buffers.clear();
+      const x = withKit(drum ? kit : null, () => voice(inst, midi, c.sampleRate, hold, vel)), b = c.createBuffer(1, x.length, c.sampleRate);
       b.copyToChannel(x, 0);
       buffers.set(key, b);
     }
     return buffers.get(key);
   }
+  // Everything out through one curve, straight as far as 0.75 of full and then rounding off, so a full beat under a tune never crackles.
+  let out = null;
+  function bus(c) {
+    if (out?.context === c) return out;
+    const half = c.createGain(), shape = c.createWaveShaper(), N = 2049;
+    half.gain.value = 0.4;
+    shape.curve = Float32Array.from({ length: N }, (_, i) => { const x = ((2 * i) / (N - 1) - 1) * 2.5 * 0.8, y = Math.abs(x); return Math.sign(x) * (y <= 0.75 ? y : 0.75 + 0.23 * Math.tanh((y - 0.75) / 0.23)); });
+    half.connect(shape).connect(c.destination);
+    return (out = half);
+  }
   const live = liveNotes(); // the play's notes, let go at ■
-  function fire(inst, midi, len, when, gain = 1, played = false) {
+  function fire(hit, kit, when, level = 1, played = false) {
     const c = api.audio();
     const src = c.createBufferSource();
-    src.buffer = buffer(inst, midi, len);
+    src.buffer = buffer(hit, kit);
     const g = c.createGain();
-    g.gain.value = gain;
-    src.connect(g).connect(c.destination);
+    g.gain.value = hit.gain * level;
+    src.connect(g).connect(bus(c));
     src.start(when);
     if (played) live.add(src, g);
   }
@@ -811,7 +845,7 @@ export function mountStudio(panel, api) {
     if (playing && !force) return;
     const c = clip();
     const one = st.mode === 'drums' ? { ...emptyDrums(1), pitch: c.pitch, steps: { [r]: [lv] } } : { ...c, notes: [{ step: 0, midi: r, len: NOTE_LEN[st.inst] || 2, chord: st.chord, lv }] };
-    for (const x of stepHits(one, 0)) fire(x.inst, x.midi, x.len, 0, x.gain);
+    for (const x of stepHits(one, 0)) fire(x, kitOf(c), 0);
   }
   let playing = false;
   let timer = 0;
@@ -859,13 +893,13 @@ export function mountStudio(panel, api) {
     while (nextTime < c.currentTime + api.ahead(0.12)) {
       const s = nextStep % n;
       const at = nextTime + swingOf(cl, s) * per;
-      for (const x of stepHits(cl, s)) fire(x.inst, x.midi, x.len, at, x.gain, true);
+      for (const x of stepHits(cl, s)) fire(x, kitOf(cl), at, 1, true);
       // (The other part plays under it, a little softer, so the beat and the tune are always heard together.)
       const oc = otherPart(st);
       if (oc) {
         const o = s % (STEPS * oc.bars);
         const at2 = nextTime + swingOf(oc, o) * per;
-        for (const x of stepHits(oc, o)) fire(x.inst, x.midi, x.len, at2, x.gain * 0.6, true);
+        for (const x of stepHits(oc, o)) fire(x, kitOf(oc), at2, 0.6, true);
       }
       queue.push([nextTime, s]);
       nextTime += per;
@@ -907,8 +941,8 @@ export function mountStudio(panel, api) {
       // (Both parts written, so the first ▶ is a beat with a tune.)
       for (const [mode, b] of [['drums', st.drums], ['notes', st.notes]]) {
         if (!b.chain.every(i => clipEmpty(b.pats[i]))) continue;
-        seed += 1;
-        b.pats[b.at] = mode === 'drums' ? drumPattern(st.groove, seed, st.bars) : melody(keyNow(), st.inst, seed, st.bars);
+        if (mode === 'drums') atPace();
+        b.pats[b.at] = written(mode);
       }
       sameSound();
       keep();
@@ -918,7 +952,9 @@ export function mountStudio(panel, api) {
   draw();
   return {
     shown: () => {
+      open = true;
       fresh();
+      bring();
       showChip(false);
     },
     hidden: () => stop(),

@@ -1,6 +1,7 @@
 // The words for the engine's ids, both languages ([zh, en]), for every
 // screen (做歌, 樂器, 即興, 歌單) from one place.
 import { en } from './lang.mjs';
+import { NOTE_NAMES } from '../engine.mjs';
 
 export const STYLE_NAMES = {
   four: ['四拍', '4-on-floor'], hiphop: ['嘻哈', 'Hip-hop'], trap: ['Trap', 'Trap'], half: ['半速', 'Half-time'], broken: ['碎拍', 'Breakbeat'], house: ['House', 'House'],
@@ -40,3 +41,5 @@ export const BAND_NAMES = {
 
 // An id in the reader's language (the id itself when it has no words).
 export const name = (table, k) => (table[k] ? table[k][en ? 1 : 0] : k);
+// A key in words: { tonic (0 to 11), minor } -> "A 小調" / "A minor".
+export const keyName = k => (k ? `${NOTE_NAMES[k.tonic]} ${k.minor ? (en ? 'minor' : '小調') : en ? 'major' : '大調'}` : '');

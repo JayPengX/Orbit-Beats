@@ -1,5 +1,6 @@
-// Orbit Beats' own instruments (樂器): drums and notes made here, no
-// samples, so anyone can make clips with nothing to record. A clip is a
+// Orbit Beats' own instruments (樂器): drums and notes made here (or played
+// from recordings, once lib/samples.mjs has them), so anyone can make clips
+// with nothing to record. A clip is a
 // bar, two or four on a 16th-note grid; rendered, it's a piece like any
 // other (its role set: a drum loop 過門, a bass line 貝斯, a melody Riff),
 // split into the kit and arranged into songs the same way. No DOM: the page
@@ -8,11 +9,10 @@
 //
 //   voice(inst, midi, sr, hold, vel, variant) -> Float32Array (one hit or note, ringing out; vel 0..1 how hard, variant 0|1 which take)
 //   renderClip(clip, sr, bpm) -> { sr, L, R } (exactly its bars long)
-//   drumPattern(style, seed, bars), melody(key, inst, seed, bars) (自動編: a start written for you)
+//   (A start written for you, 自動編: lib/gridbook.mjs.)
 
-import { makeRng, SHUFFLE } from '../engine.mjs';
 import { NOTE_VOICES, DRUM_VOICES, RELEASE, PEAK, noiseOf, bandpass } from './voices.mjs';
-import { bankOf, bankGen, playSample, SAMPLED, drumBank, playDrum, kitPlaying } from './samples.mjs';
+import { bankOf, drumBank, playDrum, playSample, withKit } from './samples.mjs';
 
 // The drums, left to right as the grid shows them: the kit, the
 // percussion beside it, the world's hand drums and bells, and the other
@@ -58,7 +58,7 @@ export const OCTAVE = {
 const LONG = { pad: 8, strings: 8, choir: 8, organ: 4, vox: 4, sax: 4, flute: 4, erhu: 4, harmonica: 4, accordion: 4, supersaw: 4 };
 export const NOTE_LEN = Object.fromEntries(INSTRUMENTS.map(i => [i, LONG[i] || 2]));
 // The instruments that hold chords when written for you.
-const CHORDAL = new Set(['pad', 'strings', 'organ', 'choir', 'accordion']);
+export const CHORDAL = new Set(['pad', 'strings', 'organ', 'choir', 'accordion']);
 
 const hz = m => 440 * 2 ** ((m - 69) / 12);
 const TAU = 2 * Math.PI;
@@ -70,45 +70,12 @@ const TAU = 2 * Math.PI;
 // its own noise, phase and a few cents' pitch, so a repeated note is never
 // bit for bit the last one.
 export function voice(inst, midi = 36, sr = 48000, hold = 0.25, vel = 0.7, variant = 0) {
-  // (A recorded instrument, when its notes are here: lib/samples.mjs.)
-  const bank = SAMPLED[inst] && bankOf(inst);
-  if (bank) {
-    const x = playSample(bank, midi, sr, hold, vel, variant, RELEASE[inst] ?? 0.3);
-    if (x) return asLoud(x, inst, sr);
-  }
-  // (A drum of the kit the song plays, recorded: lib/samples.mjs DRUM_KITS.)
-  const kit = drumBank(inst);
-  if (kit) {
-    const x = playDrum(kit, sr, vel, variant);
-    if (x) return asLoudDrum(x, kit, inst, sr);
-  }
-  return made(inst, midi, sr, hold, vel, variant);
-}
-// A recorded kit's hits brought to the made drum's loudness, all by one gain
-// (its normal hit's first 0.12 s against the made one's), so soft stays softer than hard.
-const DRUM_GAIN = new Map();
-function asLoudDrum(x, bank, inst, sr) {
-  const k = `${bank.inst}|${sr}`;
-  if (!DRUM_GAIN.has(k)) {
-    const rms = y => {
-      const n = Math.min(y.length, Math.round(0.12 * sr));
-      let e = 0;
-      for (let i = 0; i < n; i++) e += y[i] * y[i];
-      return Math.sqrt(e / Math.max(1, n));
-    };
-    const normal = playDrum(bank, sr, 0.7, 0);
-    const r = normal ? rms(normal) : 0;
-    DRUM_GAIN.set(k, r > 1e-6 ? rms(made(inst, 36, sr, 0.25, 0.7, 0)) / r : 0);
-  }
-  const g = DRUM_GAIN.get(k);
-  let top = 0;
-  for (let i = 0; i < x.length; i++) top = Math.max(top, Math.abs(x[i] * g));
-  const h = top > 0.95 ? (0.95 / top) * g : g;
-  for (let i = 0; i < x.length; i++) x[i] *= h;
-  return x;
+  // (Recorded, when it is here: a drum of the kit that's on, or an instrument's note.)
+  const drum = drumBank(inst), bank = bankOf(inst), x = drum ? playDrum(drum, sr, vel) : bank && playSample(bank, midi, sr, hold, vel, variant, RELEASE[inst] ?? 0.3);
+  return drum ? x : x ? asLoud(x, inst, sr) : made(inst, midi, sr, hold, vel, variant);
 }
 // A recorded note brought to the made voice's loudness (its first 0.4 s, as the made one's middle C),
-// so the mix and every level set for the made one hold; never over full scale.
+// so the grid's levels hold for both; never over full scale.
 const LOUD = new Map();
 const rmsOf = (x, sr) => {
   const n = Math.min(x.length, Math.round(0.4 * sr));
@@ -310,7 +277,7 @@ export function clipOf(c) {
   const swing = Number.isFinite(c.swing) ? Math.min(0.6, Math.max(0, c.swing)) : 0;
   const shuffle = Number.isFinite(c.shuffle) && c.shuffle > 0 ? { shuffle: Math.min(0.8, c.shuffle) } : {};
   if (c.kind === 'drums') {
-    const out = { ...emptyDrums(bars), ...shuffle };
+    const out = { ...emptyDrums(bars), ...shuffle, ...(typeof c.kit === 'string' && /^[a-z]+\/[a-z0-9]+$/i.test(c.kit) ? { kit: c.kit } : {}) };
     out.swing = swing;
     out.pitch = Number.isInteger(c.pitch) && c.pitch >= 24 && c.pitch <= 48 ? c.pitch : 33;
     for (const d of ALL_DRUMS) {
@@ -344,11 +311,10 @@ export function chordOf(midi, key) {
   return [midi, up(2), up(4)];
 }
 
-// What sounds on step s of a clip: [{ inst, midi, len (16ths), gain }],
-// and how late the step is played (a 16th's share: its swing).
-// (`vel`, how hard it is struck, only for renderClip: a soft hit is darker, an accent brighter.)
+// What sounds on step s of a clip: [{ inst, midi, len (16ths), gain, vel }]
+// (`vel`, how hard it is struck: a soft hit is darker, an accent brighter).
 const VELOCITY = [0.7, 0.7, 1, 0.38];
-function hitList(clip, s) {
+export function stepHits(clip, s) {
   const out = [];
   if (clip.kind === 'drums') {
     for (const d of ALL_DRUMS) {
@@ -360,35 +326,11 @@ function hitList(clip, s) {
     }
   } else
     for (const n of clip.notes)
-      if (n.step === s) for (const m of n.chord ? chordOf(n.midi, clip.key) : [n.midi]) out.push({ inst: clip.inst, midi: m, len: n.len || 1, gain: (n.chord ? 0.62 : 1) * levelGain(n.lv || 1) * (n.g ?? 1), vel: VELOCITY[n.lv || 1] ?? 0.7, ...(n.dt ? { dt: n.dt } : {}) });
+      if (n.step === s) for (const m of n.chord ? chordOf(n.midi, clip.key) : [n.midi]) out.push({ inst: clip.inst, midi: m, len: n.len || 1, gain: (n.chord ? 0.62 : 1) * levelGain(n.lv || 1), vel: VELOCITY[n.lv || 1] ?? 0.7 });
   return out;
 }
-export const stepHits = (clip, s) => hitList(clip, s).map(({ vel, ...h }) => h);
-// (A swung clip, `shuffle`: its off-beat eighths late too, by that share of a 16th, as engine.mjs's SHUFFLE.)
+// How late a step is played, a 16th's share: `swing` its off 16ths, `shuffle` its off eighths.
 export const swingOf = (clip, s) => (s % 2 ? clip.swing || 0 : 0) + (s % 4 === 2 ? clip.shuffle || 0 : 0);
-
-// A clip's own chance for its step, note and part: the same each time it's rendered. -> [0, 1)
-const rand01 = (s, midi, k, salt) => {
-  let x = Math.imul(s + 1, 0x9e3779b1) ^ Math.imul(midi + 7, 0x85ebca6b) ^ Math.imul(k + 3, 0xc2b2ae35) ^ Math.imul(salt, 0x27d4eb2f);
-  x ^= x >>> 15;
-  x = Math.imul(x, 0x2c1b3c6d);
-  x ^= x >>> 12;
-  return (x >>> 0) / 4294967296;
-};
-// How hard each 16th of a beat is played: the beat, the 16th after, the off-beat, the 16th before the next.
-const ACCENT = [1.05, 0.86, 0.95, 0.84];
-// How far apart a chord's notes come in (seconds each), lowest first: a strum, a roll, the rest a breath apart.
-const STRUM = { guitar: 0.016, nylon: 0.02, distgtr: 0.008, banjo: 0.014, harp: 0.03, guzheng: 0.024, steel: 0.012, sitar: 0.02, piano: 0.008, keys: 0.007, rhodes: 0.009, vibes: 0.01, marimba: 0.012, kalimba: 0.012, clav: 0.004, organ: 0.002, strings: 0.012, choir: 0.012, brass: 0.006, pad: 0.004, supersaw: 0.002 };
-// The notes rendered lately (a note is the same each time it is asked for the same way: its pitch, length,
-// how hard and which take).
-const VOICES = new Map();
-let voiceSamples = 0;
-const VOICE_BUDGET = 12e6;   // (samples kept: about 48 MB; a song's own notes are a few hundred)
-// The notes rendered lately let go (lib/make.mjs letGo: a worker out of sight, between songs).
-export function forgetVoices() {
-  VOICES.clear();
-  voiceSamples = 0;
-}
 // A clip as a piece: exactly its bars long (a loop of them), with a phone
 // mic's faint noise floor all through, so splitting keeps it whole.
 // A note that comes again in the clip takes the other of its two takes, so a repeat is never bit for bit the last.
@@ -396,49 +338,34 @@ export function renderClip(clip, sr = 48000, bpm = 120) {
   const B = (60 / bpm) * sr;
   const n = Math.round(clip.bars * 4 * B);
   const L = new Float32Array(n);
-  const cache = VOICES;
-  if (voiceSamples > VOICE_BUDGET) {
-    cache.clear();
-    voiceSamples = 0;
-  }
+  const cache = new Map();
   const seen = new Map();
   const drums = clip.kind === 'drums';
   const ring = Math.min(n, Math.round(1.5 * sr));
   for (let s = 0; s < STEPS * clip.bars; s++) {
     const a = Math.round(((s + swingOf(clip, s)) / 4) * B);
-    const hits = hitList(clip, s);
-    hits.forEach(({ inst, midi, len, gain, vel: v0, dt }, k) => {
+    for (const { inst, midi, len, gain, vel } of stepHits(clip, s)) {
       const hold = drums ? 0.25 : (len / 4) * (60 / bpm);
-      // (Played, not programmed: each note a few ms off the grid and a little harder or softer, the beat leaned on and
-      // the 16ths between let go, a chord's notes strummed or rolled from the lowest. The same clip always plays the same.)
-      // (`feel`: the band's clips (lib/radio.mjs); one programmed in 樂器 plays exactly as it was set.)
-      const feel = clip.feel === true;
-      const r1 = feel ? rand01(s, midi, k, 1) : 0.5, r2 = feel ? rand01(s, midi, k, 2) : 0.5;
-      const lean = feel ? ACCENT[s % 4] * (s % STEPS === 0 ? 1.06 : 1) : 1;
-      const vel = feel ? Math.round(Math.min(1, v0 * lean * (0.9 + 0.2 * r2)) * 20) / 20 : v0;
-      const late = feel ? ((r1 - 0.5) * 2 * (drums ? 0.003 : BASSES.has(inst) ? 0.004 : 0.007) + (hits.length > 1 && !drums ? k * (STRUM[inst] ?? 0.006) : 0)) * sr : 0;
       const again = `${inst}|${midi}|${hold}|${vel}`;
       const take = (seen.get(again) || 0) % 2;
       seen.set(again, take + 1);
-      const key = `${sr}|${bankGen()}|${kitPlaying()}|${again}|${take}`;
-      if (!cache.has(key)) {
-        const v = voice(inst, midi, sr, hold, vel, take);
-        cache.set(key, v);
-        voiceSamples += v.length;
-      }
+      const key = `${again}|${take}`;
+      if (!cache.has(key)) cache.set(key, withKit(clip.kit, () => voice(inst, midi, sr, hold, vel, take)));
       const x = cache.get(key);
-      const g = feel ? gain * lean * (0.92 + 0.16 * r2) : gain;
       // (A note still ringing at the loop's end goes on from its start, as it would into the next time round: never
       // cut off, and at the same level across the line, so going round is seamless; it fades over the next 1.5 s.)
-      for (let i = 0, j = Math.max(0, a + Math.round((dt || 0) * sr + late)); i < x.length; i++, j++) {
-        if (j < n) L[j] += x[i] * g;
-        else if (j - n < ring) L[j - n] += x[i] * g * (1 - (j - n) / ring);
+      for (let i = 0, j = a; i < x.length; i++, j++) {
+        if (j < n) L[j] += x[i] * gain;
+        else if (j - n < ring) L[j - n] += x[i] * gain * (1 - (j - n) / ring);
         else break;
       }
-    });
+    }
   }
   const floor = noiseOf(n);
-  for (let i = 0; i < n; i++) L[i] += 2.5e-4 * floor();
+  let top = 0;
+  for (let i = 0; i < n; i++) top = Math.max(top, Math.abs((L[i] += 2.5e-4 * floor())));
+  // (Never over full scale: the whole of it a little lower, not its peaks cut off.)
+  if (top > 0.98) for (let i = 0; i < n; i++) L[i] *= 0.98 / top;
   // (No easing at the loop's end: a dip there clicked each time round, every four bars.)
   return { sr, L, R: L };
 }
@@ -489,118 +416,4 @@ export function scaleRows(tonic = 9, minor = true, base = 60, count = 8) {
   const out = [];
   for (let k = 0; out.length < count; k++) out.push(root + 12 * Math.floor(k / 7) + steps[k % 7]);
   return out;
-}
-
-// Each groove's drums over a bar, as the engine plays them (engine.mjs's
-// GROOVES): the 16ths each drum hits, with a little chance in it.
-const GROOVES = {
-  four: { kick: [0, 4, 8, 12], clap: [4, 12], hat: [2, 6, 10, 14] },
-  hiphop: { kick: [0, 7, 10], snare: [4, 12], hat: [0, 2, 4, 6, 8, 10, 12, 14] },
-  trap: { sub: [0, 11], kick: [6], clap: [8], hat: [0, 2, 4, 6, 8, 10, 12, 13, 14, 15] },
-  half: { kick: [0, 11], snare: [8], hat: [0, 4, 8, 12] },
-  broken: { kick: [0, 6, 10], snare: [4, 13], hat: [2, 6, 9, 14] },
-  house: { kick: [0, 4, 8, 12], clap: [4, 12], open: [2, 6, 10, 14], hat: [0, 4, 8, 12] },
-  dembow: { kick: [0, 4, 8, 12], snare: [3, 6, 11, 14], hat: [2, 10] },
-  afro: { kick: [0, 6, 10], snare: [4, 12], rim: [3, 7, 13], shaker: [2, 7, 9, 13] },
-  drill: { sub: [0, 6], kick: [11], snare: [8, 15], hat: [0, 3, 6, 9, 12, 15] },
-  boombap: { kick: [0, 7, 10], snare: [4, 12], hat: [2, 6, 10, 14] },
-  jersey: { kick: [0, 4, 8, 11, 14], clap: [4, 12], hat: [2, 6, 10] },
-  amapiano: { kick: [0, 4, 8, 12], sub: [3, 9, 14], rim: [12], shaker: [1, 3, 5, 7, 9, 11, 13, 15] },
-  lofi: { kick: [0, 10], snare: [4, 12], hat: [0, 2, 4, 6, 8, 10, 12, 14] },
-  funk: { kick: [0, 3, 10], snare: [4, 12], rim: [7, 13], hat: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] },
-  garage: { kick: [0, 11], snare: [4, 12], hat: [2, 6, 10, 14], shaker: [1, 3, 5, 7, 9, 11, 13, 15] },
-  dnb: { kick: [0, 5, 8, 13], snare: [2, 6, 10, 14], hat: [0, 2, 4, 6, 8, 10, 12, 14] },
-  reggae: { kick: [8], rim: [8], hat: [2, 6, 10, 14] },
-  phonk: { sub: [0, 10], kick: [7], snare: [4, 12], cowbell: [0, 3, 6, 10, 12], hat: [0, 2, 4, 6, 8, 10, 12, 13, 14, 15] },
-  baile: { kick: [0, 3, 8, 11], snare: [6, 14], hat: [2, 4, 10, 12] },
-  techno: { kick: [0, 4, 8, 12], clap: [4, 12], open: [2, 6, 10, 14], hat: [1, 3, 5, 7, 9, 11, 13, 15] },
-  jazz: { kick: [0], brush: [4, 12], ride: [0, 4, 6, 8, 12, 14], hat: [4, 12] },
-  bossa: { kick: [0, 6, 8, 14], rim: [0, 3, 6, 10, 12], shaker: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] },
-  samba: { kick: [0, 8], tom: [4, 12], timbale: [2, 3, 7, 10, 13, 14], shaker: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] },
-  salsa: { kick: [6], clave: [0, 3, 6, 10, 12], cowbell: [0, 4, 8, 12], conga: [6, 7, 14, 15] },
-  rock: { rkick: [0, 8, 10], rsnare: [4, 12], hat: [0, 2, 4, 6, 8, 10, 12, 14] },
-  punk: { rkick: [0, 6, 8], rsnare: [4, 12], hat: [0, 2, 4, 6, 8, 10, 12, 14], crash: [0] },
-  metal: { rkick: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], rsnare: [8], ride: [0, 4, 8, 12], crash: [0] },
-  citypop: { kick: [0, 6, 8, 11], snare: [4, 12], hat: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], open: [14] },
-  kpop: { kick: [0, 4, 8, 12, 14], clap: [4, 12], hat: [2, 6, 10, 12, 13, 14, 15] },
-  synthwave: { kick: [0, 8, 11], rsnare: [4, 12], hat: [2, 6, 10, 14], tom: [13, 15] },
-  disco: { kick: [0, 4, 8, 12], snare: [4, 12], open: [2, 6, 10, 14], hat: [1, 5, 9, 13] },
-  gospel: { kick: [0, 6, 8], rsnare: [4, 12], hat: [0, 2, 4, 6, 8, 10, 12, 14], tamb: [4, 12] },
-  neosoul: { kick: [0, 7, 10], snare: [4, 12], rim: [11], hat: [0, 2, 4, 6, 8, 10, 12, 14] },
-  ballad: { kick: [0, 6], snare: [8], hat: [0, 4, 8, 12] },
-  ambient: { kick: [0], shaker: [4, 10, 12], gong: [0] },
-  cinematic: { kick: [0, 8], tom: [3, 6, 11, 14], rsnare: [12], gong: [0] },
-  chiptune: { chipk: [0, 6, 10], chipn: [4, 12], chiph: [0, 2, 3, 4, 6, 8, 10, 11, 12, 14] },
-  kizomba: { kick: [0, 6, 8], snare: [4, 12], rim: [2, 3, 10, 11, 15], shaker: [0, 2, 4, 6, 8, 10, 12, 14] },
-  highlife: { kick: [0, 6, 10], snare: [4, 12], agogo: [0, 2, 5, 7, 10, 13, 15], shaker: [1, 3, 5, 7, 9, 11, 13, 15] },
-  cumbia: { kick: [0, 8], conga: [6, 14], guiro: [0, 2, 3, 4, 6, 7, 8, 10, 11, 12, 14, 15] },
-  bhangra: { dhol: [0, 3, 8, 11], clap: [4, 6, 12, 14], tamb: [0, 2, 4, 6, 8, 10, 12, 14] },
-  dubstep: { kick: [0, 13], snare: [8], hat: [0, 2, 4, 6, 8, 10, 12, 14], sub: [0] },
-  footwork: { kick: [0, 3, 6, 10, 13], clap: [4, 12], hat: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], sub: [9] },
-  jungle: { kick: [0, 2, 10, 11], snare: [4, 7, 12, 15], hat: [0, 2, 4, 6, 8, 10, 12, 14] },
-  trance: { kick: [0, 4, 8, 12], clap: [4, 12], open: [2, 6, 10, 14], hat: [3, 7, 11, 15] },
-  hardstyle: { hardkick: [0, 4, 8, 12], clap: [4, 12], sub: [2, 6, 10, 14], open: [2, 6, 10, 14] },
-  chinese: { kick: [0, 3, 10], snare: [4, 12], perc: [14], hat: [0, 4, 8, 12] },
-  blues: { kick: [0, 6, 8, 14], snare: [4, 12], hat: [0, 2, 4, 6, 8, 10, 12, 14] },
-  country: { kick: [0, 8], snare: [4, 12], hat: [0, 2, 4, 6, 8, 10, 12, 14], tamb: [4, 12] }
-};
-// (A groove on another kit's kick: its downbeat accent and extra kick there; its hat roll on its own hat.)
-const KICK_OF = g => (g.rkick ? 'rkick' : g.chipk ? 'chipk' : g.hardkick ? 'hardkick' : g.dhol ? 'dhol' : 'kick');
-const ROLL_OF = { jazz: 'ride', chiptune: 'chiph', ambient: 'shaker', cinematic: 'tom', bhangra: 'tamb', cumbia: 'guiro', salsa: 'clave' };
-export const GROOVE_STYLES = Object.keys(GROOVES);
-export function drumPattern(style = 'trap', seed = 1, bars = 1) {
-  const rng = makeRng(seed);
-  const g = GROOVES[style] || GROOVES.trap;
-  const clip = emptyDrums(bars);
-  for (let b = 0; b < bars; b++)
-    for (const [d, hits] of Object.entries(g))
-      for (const s of hits) if (rng.random() < 0.94) clip.steps[d][b * STEPS + s] = 1;
-  // The downbeat's kick a little harder; a bar's own touch: a ghost hit, or a hat roll at the end of the last bar.
-  const kick = clip.steps[KICK_OF(g)];
-  for (let b = 0; b < bars; b++) if (kick[b * STEPS]) kick[b * STEPS] = 2;
-  const last = (bars - 1) * STEPS;
-  if (rng.random() < 0.5) for (const s of [13, 14, 15]) clip.steps[ROLL_OF[style] || 'hat'][last + s] = 1;
-  if (rng.random() < 0.4) kick[last + rng.choice([3, 7, 14])] = 1;
-  clip.pitch = rng.choice([31, 33, 34, 36]);
-  clip.swing = ['lofi', 'boombap', 'garage', 'hiphop', 'neosoul'].includes(style) ? 0.25 : 0;
-  if (SHUFFLE[style]) clip.shuffle = SHUFFLE[style];
-  return clip;
-}
-
-// A melody in the key: a phrase of the scale's steps that leans to the
-// chord tones (the 1st, 3rd and 5th), on a rhythm with space in it, its
-// second half answering the first; a bass line on the roots, lower and
-// fewer notes; a pad, strings or organ holding chords. -> a notes clip.
-export function melody({ tonic = 9, minor = true } = {}, inst = 'keys', seed = 1, bars = 1) {
-  const rng = makeRng(seed);
-  const rows = scaleRows(tonic, minor, OCTAVE[inst] ?? 60, 8);
-  const clip = emptyNotes(inst, bars, { tonic, minor });
-  const bass = INSTRUMENT_ROLE[inst] === 'bass';
-  const held = CHORDAL.has(inst);
-  const rhythms = bass
-    ? [[0, 3, 6, 8, 11, 14], [0, 6, 8, 10], [0, 3, 8, 11], [0, 7, 8, 14]]
-    : held
-      ? [[0, 8], [0]]
-      : [[0, 3, 6, 8, 10, 12], [0, 2, 6, 8, 11, 14], [0, 4, 6, 10, 12], [0, 3, 4, 8, 11, 12, 14]];
-  const rhythm = rng.choice(rhythms);
-  const chord = [0, 2, 4, 7];
-  let at = rng.choice(chord);
-  const first = [];
-  for (let k = 0; k < rhythm.length; k++) {
-    // A step or a leap to a chord tone; a bass on its roots and fifths; chords on the scale's strong degrees.
-    if (bass) at = rng.choice([0, 0, 0, 4, 7, 3]);
-    else if (held) at = rng.choice([0, 3, 4, 5]);
-    else if (rng.random() < 0.6) at = Math.max(0, Math.min(7, at + rng.choice([-1, 1, -2, 2])));
-    else at = rng.choice(chord);
-    const next = rhythm[k + 1] ?? 16;
-    first.push({ step: rhythm[k], row: at, len: Math.max(1, Math.min(held ? 8 : 4, next - rhythm[k])) });
-  }
-  for (let b = 0; b < bars; b++)
-    for (const [k, x] of first.entries()) {
-      // The answer: the last note home (to the root) on the last bar.
-      const home = b === bars - 1 && k === first.length - 1;
-      const row = home ? 0 : b % 2 && k >= first.length / 2 ? Math.max(0, Math.min(7, x.row + rng.choice([-1, 1]))) : x.row;
-      clip.notes.push({ step: b * STEPS + x.step, midi: rows[row], len: x.len, ...(held ? { chord: true } : {}) });
-    }
-  return clip;
 }

@@ -4,6 +4,7 @@
 // hear; a long chord or note is a hold. Four lanes, four levels; judged by the
 // ear's windows, scored to 1,000,000. No DOM (lib/gameview.mjs draws it).
 
+import { makeRng } from '../engine.mjs';
 import { moodStyles, seedFrom } from './radio.mjs';
 
 export const LANES = 4;
@@ -205,12 +206,16 @@ export function hashOf(s) {
   for (let i = 0; i < s.length; i++) x = Math.imul(x ^ s.charCodeAt(i), 0x01000193) >>> 0;
   return x;
 }
-// A song for a day, the same for everyone: its number and one of the mood's genres. -> { seed, mood, style }
-const songFor = (text, mood) => { const h = hashOf(text), styles = moodStyles(mood); return { seed: seedFrom(h), mood, style: styles[hashOf(`${text}:style`) % styles.length] }; };
-// The day's challenge.
-export const dailyOf = day => songFor(`game:${day}`, 'all');
-// A mood's songs for the day, `n` of them.
-export const setOf = (day, mood, n = 6) => Array.from({ length: n }, (_, i) => songFor(`game:${day}:${mood}:${i}`, mood));
+// A day's songs of a mood, the same for everyone: its genres in that day's order, each once before one comes back.
+// (隨機 leaves out the two slowest, with the least to tap: they're in 放鬆.) -> [{ seed, mood, style }]
+const SLOW = new Set(['ambient', 'ballad']);
+const songsFor = (text, mood, n) => {
+  const styles = moodStyles(mood).filter(s => mood !== 'all' || !SLOW.has(s)), order = makeRng(hashOf(text)).sample(styles.length, styles.length);
+  return Array.from({ length: n }, (_, i) => ({ seed: seedFrom(hashOf(`${text}:${i}`)), mood, style: styles[order[i % order.length]] }));
+};
+// The day's challenge, and a mood's songs for the day, `n` of them (隨機's: the ones after the challenge).
+export const dailyOf = day => songsFor(`game:${day}`, 'all', 1)[0];
+export const setOf = (day, mood, n = 6) => (mood === 'all' ? songsFor(`game:${day}`, 'all', n + 1).slice(1) : songsFor(`game:${day}:${mood}`, mood, n));
 // The key a song's best is kept under, a level each.
 export const bestKey = (spec, level) => `${spec.seed}:${spec.mood || 'all'}:${spec.style || ''}:${level}`;
 // What's kept with a new round in it: the best of each song and level (and when), how many rounds,

@@ -3,8 +3,8 @@
 import { h, sheet, toast } from './ui.mjs';
 import { icon } from './icons.mjs';
 import { W } from './lang.mjs';
-import { STYLE_NAMES, SECTION_NAMES, BAND_NAMES, name } from './names.mjs';
-import { STYLE_ORDER, NOTE_NAMES } from '../engine.mjs';
+import { STYLE_NAMES, SECTION_NAMES, BAND_NAMES, keyName, name } from './names.mjs';
+import { STYLE_ORDER } from '../engine.mjs';
 import { SPEED, bandsOf, bpmAfter, canOf, kindOfRecipe, lengthAfter, remix, remixNow, remixed } from './remix.mjs';
 import { isOld, partsOf } from './radio.mjs';
 import { clock } from './length.mjs';
@@ -78,7 +78,7 @@ export function remixSheet({ base, note = '', pick }) {
       parts.push(row(W('長度', 'Length'), stepper(clock(radio ? to.seconds : lengthAfter(from.seconds, st.length)), moves(-1) && set(() => st.length--), moves(1) && set(() => st.length++))));
     }
     if (can.key && to.key) {
-      const label = `${NOTE_NAMES[to.key.tonic]} ${to.key.minor ? W('小調', 'minor') : W('大調', 'major')}`;
+      const label = keyName(to.key);
       parts.push(row(W('調', 'Key'), stepper(label, st.shift > -6 && set(() => st.shift--), st.shift < 6 && set(() => st.shift++))));
     }
     if (radio && !isOld(seed)) {
