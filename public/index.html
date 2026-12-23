@@ -81,7 +81,7 @@ body {
 }
 /* Room at the foot for the tab bar, and the player over it when a song plays. */
 main { padding: 8px 16px calc(112px + env(safe-area-inset-bottom)); }
-body.playing main { padding-bottom: calc(184px + env(safe-area-inset-bottom)); }
+body.playing main { padding-bottom: calc(184px + env(safe-area-inset-bottom) + var(--q-net-h, 0px)); }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 .tab-panel[hidden] { display: none; }
@@ -701,7 +701,9 @@ body.lv-simple #pieces .piece .drop { width: 28px; height: 28px; }
 html:has(body.np-open .np.in), body.np-open:has(.np.in) { overflow: hidden; overscroll-behavior: none; }
 body.np-open .q-toast { bottom: auto; top: calc(max(10px, env(safe-area-inset-top)) + 52px); }
 /* (Above the mini player while it's up: both sat at the tab bar's top, the toast over the song, 11-12.) */
-body:has(#player:not([hidden])):not(.np-open) .q-toast { translate: 0 -68px; }
+body:has(#player:not([hidden])):not(.np-open, .own-sound, .bt-now-seen) .q-toast { translate: 0 -68px; }
+/* (Over the full player and the rhythm game the capsule lay on ▶ and the lanes; nothing there needs a connection.) */
+body:is(.np-open, .gm-open) .q-net { display: none; }
 .np { position: fixed; inset: 0; z-index: 80; display: flex; flex-direction: column; align-items: center; padding: max(10px, env(safe-area-inset-top)) 24px calc(16px + env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain; background: #1c1c1e; color: #fff; --text: #fff; --text-2: rgba(255,255,255,.72); --text-3: rgba(255,255,255,.5); --fill: rgba(255,255,255,.18); --fill-2: rgba(255,255,255,.32); transform: translateY(100%); transition: transform .34s cubic-bezier(.2, .8, .2, 1); }
 .np.in { transform: none; }
 .np[hidden] { display: none; }
@@ -909,7 +911,7 @@ body.lv-simple .len-row .sheet-line { margin-bottom: 0; }
 
 /* 樂器 or 即興 playing: one ▶ on screen (the mini player waits). */
 body.own-sound .player { display: none; }
-body.own-sound main, body.own-sound.playing main { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
+body.own-sound main, body.own-sound.playing main { padding-bottom: calc(112px + env(safe-area-inset-bottom) + var(--q-net-h, 0px)); }
 
 /* The ? sheet: the four screens as rows. */
 .tours { padding: 4px 16px; }
@@ -1131,7 +1133,7 @@ html.q-tabrail .q-appbar .q-appbar-inner:has(.subnav:not([hidden])) .q-brand > :
   <div id="panel-library" class="tab-panel" role="tabpanel" hidden></div>
 </main>
 
-<div class="player" id="player" hidden>
+<div class="player" id="player" data-q-fab hidden>
   <button class="mp-main" type="button" aria-label="正在播放" data-en-label="Now playing"><img class="mp-cover" alt=""><span class="mp-text"><b class="mp-title"></b><small class="mp-sub"></small></span></button>
   <button class="mp-btn mp-play" type="button" aria-label="播放" data-en-label="Play"></button>
   <button class="mp-btn mp-next" type="button" aria-label="下一首" data-en-label="Next"></button>
