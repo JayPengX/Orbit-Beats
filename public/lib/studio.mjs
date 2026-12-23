@@ -718,18 +718,22 @@ export function mountStudio(panel, api) {
   // A toast with 復原 for about 5 seconds.
   const undoToast = (text, back) => toast(text, { ms: 5000, action: { label: W('復原', 'Undo'), onTap: back } });
   // (With the kit it is heard on, once that and its instrument are here.)
-  const asPiece = async c => { const one = JSON.parse(JSON.stringify(c.kind === 'drums' ? { ...c, kit: kitOf(c) } : c)); await soundsOf([one]); return api.add(one); };
+  const withKit = c => JSON.parse(JSON.stringify(c.kind === 'drums' ? { ...c, kit: kitOf(c) } : c));
   async function addClip(c) {
     stop();
-    const n = await asPiece(c);
+    const one = withKit(c);
+    await soundsOf([one]);
+    const n = api.add(one);
     toast(W(`已加進 ${n} 個片段（在「做歌」）`, `Added ${n} piece${n === 1 ? '' : 's'} (in Make)`));
     drawControls();
   }
-  // 做成歌: every part with something in it goes in as a piece, then 做歌 makes the batch.
+  // 做成歌: every part with something in it goes in as a piece (in place of what the last 做成歌 put there), then 做歌 makes the batch.
   addBtn.onclick = async () => {
     stop();
     addBtn.disabled = true;
-    for (const b of [st.drums, st.notes]) if (!b.chain.every(i => clipEmpty(b.pats[i]))) await asPiece(chainOf(b));
+    const all = [st.drums, st.notes].filter(b => !b.chain.every(i => clipEmpty(b.pats[i]))).map(b => withKit(chainOf(b)));
+    await soundsOf(all);
+    api.addSong(all);
     addBtn.disabled = false;
     api.goMake({ run: true });
   };

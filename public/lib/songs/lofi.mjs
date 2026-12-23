@@ -57,7 +57,7 @@ const FORMS = [
 export function write(R, ask) {
   const pick = R.choice, B = BOOK, pace = R.int(...B.bpm), bpm = ask.bpm ?? pace, { hook, loop, lead } = pair(B, ask, pick), band = bandOf(BANDS, ask, pick), mid = pick(B.breaks), groove = GROOVES[pick(band.beats)], swing = 0.2 + 0.06 * R.random();
   const form = laid(pick(FORMS), bpm, ask), bars = form.at(-1).at + form.at(-1).bars, top = Math.max(...lead.map(q => q.m)), key = R.int(73 - top, 79 - top) + (ask.shift || 0);
-  const P = page(R, { bpm, swing }), H = hands(P, { R, LO: 36 - key }), comps = [pick(B.comps), pick(B.comps)], riff = pick(B.riffs), low = [pick(B.bass), pick(B.bass)], fill = S => H.bar(S.at + S.bars - 1, pick(FILLS.hiphop), { v: 0.8 });
+  const P = page(R, { bpm, swing }, ask), H = hands(P, { R, LO: 36 - key }), comps = [pick(B.comps), pick(B.comps)], riff = pick(B.riffs), low = [pick(B.bass), pick(B.bass)], fill = S => { P.turn(S.at + S.bars - 1); H.bar(S.at + S.bars - 1, pick(FILLS.hiphop), { v: 0.8 }); };
   if (ask.facts) return told(bpm, key, form, band, hook, loop);
 
   form.forEach((S, i) => {

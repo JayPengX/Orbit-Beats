@@ -73,11 +73,11 @@ const FORMS = [
 export function write(R, ask) {
   const pick = R.choice, B = BOOK, { hook, loop, lead } = pair(B, ask, pick), { own, band } = bandsOf(BANDS, ask, pick), pace = R.int(...own.bpm), bpm = ask.bpm ?? pace, pre = pick(B.pres), mid = pick(B.breaks), talk = second(B.verses, loop, ask.verse, pick), beats = [GROOVES[pick(band.verse)], GROOVES[pick(band.hook)]];
   const form = laid(formOf(FORMS, pace, pick), bpm, ask), bars = form.at(-1).at + form.at(-1).bars, top = Math.max(...lead.map(q => q.m)), key = R.int(74 - top, 80 - top) + (ask.shift || 0);
-  const P = page(R, { bpm }), H = hands(P, { R, LO: 36 - key }), arps = [pick(B.arps), pick(B.arps)], comp = pick(B.comps), low = [pick(B.basses.slice(0, 2)), pick(B.basses.slice(1))];
+  const P = page(R, { bpm }, ask), H = hands(P, { R, LO: 36 - key }), arps = [pick(B.arps), pick(B.arps)], comp = pick(B.comps), low = [pick(B.basses.slice(0, 2)), pick(B.basses.slice(1))];
   if (ask.facts) return told(bpm, key, form, band, hook, loop);
 
   form.forEach((S, i) => {
-    const next = form[i + 1], end = (S.at + S.bars) * 16, c = chordsOver(loop, S.bars), into = () => H.bar(S.at + S.bars - 1, pick(FILLS.soft), { v: 0.9 });
+    const next = form[i + 1], end = (S.at + S.bars) * 16, c = chordsOver(loop, S.bars), into = () => { P.turn(S.at + S.bars - 1); H.bar(S.at + S.bars - 1, pick(FILLS.soft), { v: 0.9 }); };
     if (S.kind === 'intro' || S.kind === 'tease') {
       H.riff(S, c, arps[0], { v: 0.7, least: 3 }); H.roots(S, c, { id: 'left', v: 0.66 });
       if (S.kind === 'tease') H.sing('soft', S.at, lead.filter(q => q.s < 64), 0.74);

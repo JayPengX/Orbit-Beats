@@ -60,7 +60,7 @@ const FORMS = [
 ];
 export function write(R, ask) {
   const pick = R.choice, B = BOOK, pace = R.int(...B.bpm), bpm = ask.bpm ?? pace, { hook, loop, lead } = pair(B, ask, pick), band = bandOf(BANDS, ask, pick), form = laid(pick(FORMS), bpm, ask), bars = form.at(-1).at + form.at(-1).bars;
-  const top = Math.max(...lead.map(q => q.m)), key = R.int(Math.max(-4, 76 - top), Math.min(5, 83 - top)) + (ask.shift || 0), P = page(R, { bpm }), comp = [pick(B.comps), pick(B.comps)], low = [pick(B.bass), pick(B.bass)], riffs = [pick(B.riffs), pick(B.riffs)], brk = pick(B.breaks), kickLine = pick(B.step.k), LO = 28 - key;
+  const top = Math.max(...lead.map(q => q.m)), key = R.int(Math.max(-4, 76 - top), Math.min(5, 83 - top)) + (ask.shift || 0), P = page(R, { bpm }, ask), comp = [pick(B.comps), pick(B.comps)], low = [pick(B.bass), pick(B.bass)], riffs = [pick(B.riffs), pick(B.riffs)], brk = pick(B.breaks), kickLine = pick(B.step.k), LO = 28 - key;
   const step = (S, from, n, v = 1) => { marks(kickLine, n, hits((s, c) => P.hit('kick', (S.at + from) * 16 + s, 'k', HARD[c] * v))); marks(B.step.s, n, hits((s, c) => P.hit('snare', (S.at + from) * 16 + s, 's', HARD[c] * v))); };
   // The drummer over the machine: his hats, ride and ghost notes; his kick and snare too when he plays alone.
   const live = (S, name, from, n, { alone = false, v = 1 } = {}) => { for (let b = 0; b < n; b++) bar(S.at + from + b, GROOVES[name][b % 4], alone, v); };
@@ -71,7 +71,7 @@ export function write(R, ask) {
   const riff = (S, chords, from, n, v, k = 0) => marks(riffs[k], n, (s, c) => { const q = under(chords, from * 16 + s), i = +c; P.note('riff', (S.at + from) * 16 + s, 2.4, i < 4 ? q.notes[i] : q.notes[i - 4] + 12, v * (s % 4 ? 0.86 : 1)); });
   const bass = (S, chords, pattern, from, n, ids, v = 0.9) => marks(pattern, n, (s, c, len) => { const k = from * 16 + s, q = under(chords, k), next = under(chords, (k + 16 - (k % 16)) % (S.bars * 16)) || q, r = deep(q.bass, LO), m = c === 'O' ? r + 12 : c === '5' ? r + 7 : c === 'n' && next.bass !== q.bass ? stepUnder(deep(next.bass, LO), 0) : r; for (const id of ids) P.note(id, S.at * 16 + k, len, m, v, { gap: 0.02, ...(c === 'O' ? { from: -12 } : {}) }); });
   const bells = (id, bar, v, up = 0) => { for (const q of lead) P.note(id, bar * 16 + q.s, q.n, q.m + up, v * (q.s % 16 === 0 ? 1 : 0.93)); };
-  const fill = at => bar(at, pick(FILLS.broken), true);
+  const fill = at => { P.turn(at); bar(at, pick(FILLS.broken), true); };
   if (ask.facts) return told(bpm, key, form, band, hook, loop);
 
   form.forEach((S, i) => {
@@ -82,6 +82,7 @@ export function write(R, ask) {
       P.hit('fx', end - LEAD.rise, 'rise', 0.8); if (next?.kind === 'drop') fill(S.at + S.bars - 1); P.hit('fx', end - LEAD.suck, 'suck', 0.8);
     } else if (S.kind === 'build') {
       pad(S, c, 0, S.bars, 0.62); rhodes(S, c, 0, S.bars, 0.72); riff(S, c, 0, S.bars, 0.72); hats(S, 0, S.bars - 1, 0.8);
+      for (let b = 0; b < S.bars; b++) P.turn(S.at + b, 'build');
       for (let s = 0; s < 124; s += s < 64 ? 8 : s < 96 ? 4 : s < 112 ? 2 : 1) P.hit('snare', S.at * 16 + s, 's', 0.3 + 0.5 * (s / 124));
       P.hit('fx', end - LEAD.rise, 'rise', 0.95);
     } else if (S.kind === 'drop') {

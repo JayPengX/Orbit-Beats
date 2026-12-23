@@ -78,7 +78,7 @@ const FORMS = [
 export function write(R, ask) {
   const pick = R.choice, B = BOOK, beat = pick(B.beats), pace = R.int(...beat.bpm), bpm = ask.bpm ?? pace, { hook, loop, lead } = pair(B, ask, pick), band = bandOf(BANDS, ask, pick), mid = pick(B.breaks), talk = second(B.verses, loop, ask.verse, pick);
   const form = laid(formOf(FORMS, pace, pick), bpm, ask), bars = form.at(-1).at + form.at(-1).bars, top = Math.max(...lead.map(q => q.m)), key = R.int(75 - top, 81 - top) + (ask.shift || 0);
-  const P = page(R, { bpm }), H = hands(P, { R, LO: 33 - key }), arps = [pick(B.arps), pick(B.arps)], comps = [pick(B.comps), pick(B.comps)], low = [pick(beat.basses), pick(beat.basses)];
+  const P = page(R, { bpm }, ask), H = hands(P, { R, LO: 33 - key }), arps = [pick(B.arps), pick(B.arps)], comps = [pick(B.comps), pick(B.comps)], low = [pick(beat.basses), pick(beat.basses)];
   P.sweep('music', [0, 700], [form[0].bars - 1, 6000], [form[0].bars, 15000]);
   if (ask.facts) return told(bpm, key, form, band, hook, loop);
 

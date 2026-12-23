@@ -1,6 +1,16 @@
 // Taking pieces out of the kit, undoing it, and kits kept by name. No DOM, no
 // IndexedDB here: the tests run it (lib/kits.mjs keeps the named kits).
 
+// What a source is besides its sound: kept whole, the clip it was made from on the instruments (做歌 writes a real song on it,
+// lib/own.mjs), one of a beat's drums on its own (`part`), put here by 做成歌 (`auto`: the next one takes its place).
+export const asideOf = x => ({ ...(x.whole && { whole: true }), ...(x.clip && { clip: x.clip }), ...(x.part && { part: true }), ...(x.auto && { auto: true }) });
+// The clips of a kit made on the instruments alone, the oldest first (one set to 不用 left out); null with a recording in it.
+export function clipsIn(sources, pieces, roles) {
+  if (!sources.length || !sources.every(s => s.clip || s.part)) return null;
+  const l = sources.filter((s, i) => s.clip && pieces.some((p, k) => p.src === i && roles[k] !== 'off')).map(s => s.clip);
+  return l.length ? l : null;
+}
+
 // The kit without some pieces. Pieces come from splitting the sources, so what
 // is left is rebuilt as sources of its own (one per piece, still named after the
 // file it came from); the roles set by hand follow their pieces to new numbers.
@@ -11,7 +21,7 @@ export function dropPieces({ pieces, sources, roles, edited }, drop) {
     const p = pieces[i];
     const s = sources[p.src] || {};
     // (Each already a piece: kept whole, never cut again.)
-    return { name: s.name || '', sr: s.sr, L: p.L, R: p.R, whole: true };
+    return { name: s.name || '', sr: s.sr, L: p.L, R: p.R, ...asideOf(s), whole: true };
   });
   return { sources: left, roles: keep.map(i => roles[i]), edited: new Set(keep.flatMap((i, n) => (edited.has(i) ? [n] : []))) };
 }
@@ -62,12 +72,12 @@ export function namedKit({ id, name, at = Date.now(), sources, roles, edited, bp
     bpm,
     count,
     roles: set,
-    sources: sources.map(x => ({ name: x.name, sr: x.sr, L: x.L, R: x.R === x.L ? null : x.R, ...(x.whole ? { whole: true } : {}) }))
+    sources: sources.map(x => ({ name: x.name, sr: x.sr, L: x.L, R: x.R === x.L ? null : x.R, ...asideOf(x) }))
   };
 }
 // A kept kit as the page can open it: sources, tempo and { piece number: role } set by hand.
 export const kitFrom = kept => ({
-  sources: kept.sources.map(x => ({ name: x.name, sr: x.sr, L: x.L, R: x.R || x.L, ...(x.whole ? { whole: true } : {}) })),
+  sources: kept.sources.map(x => ({ name: x.name, sr: x.sr, L: x.L, R: x.R || x.L, ...asideOf(x) })),
   bpm: kept.bpm,
   set: kept.roles || {}
 });

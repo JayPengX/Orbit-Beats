@@ -11,6 +11,7 @@
 import { makeRng, STYLE_ORDER } from '../engine.mjs';
 import { SONGS, factsOf, tempoOf } from './writer.mjs';
 import { titleAt } from './titles.mjs';
+import { planOf } from './arrange.mjs';
 
 export const RADIO_SR = 32000;
 export const NEW = 1e9;
@@ -57,11 +58,12 @@ export function specKey(spec) {
   return ask ? `${key}:${[...JSON.stringify(ask)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36)}` : key;
 }
 export const radioId = spec => `radio:${specKey(spec)}`;
-// A song: { seed, mood, style } and what a remix chose of it (bpm, seconds, shift, band, hook, mute, fade).
+// A song: { seed, mood, style } and what a remix chose of it (bpm, seconds, shift, band, hook, mute, fade), or your own
+// pieces in it (`own`, lib/own.mjs), or its sections in your order (`plan`, lib/arrange.mjs).
 // -> { style, bpm, bars, seconds, plan: [[section, bars]], key: { tonic, minor }, band, hook, loop }, or null: one from
 // before the writer, known only by what was kept of it.
 const looked = new Map();
-export const ASKS = ['bpm', 'seconds', 'shift', 'band', 'hook'];
+export const ASKS = ['bpm', 'seconds', 'shift', 'band', 'hook', 'own', 'plan'];
 export function songOf(spec) {
   if (!spec || isOld(spec.seed) || !SONGS[spec.style]) return null;
   const { seed, style } = spec, ask = Object.fromEntries(ASKS.filter(k => spec[k] != null).map(k => [k, spec[k]])), k = JSON.stringify([seed, style, ask]);
@@ -72,10 +74,6 @@ export function songOf(spec) {
   }
   return looked.get(k);
 }
-// Its sections by the names every screen knows. (A song that opens on its riff, or on a break, opens on an intro.)
-const PLAIN = { tease: 'intro', cold: 'break', riff: 'break', turn: 'break', groove: 'verse', build: 'pre', drop: 'hook', end: 'outro' };
-const planOf = sections => sections.map(({ kind, bars }, i) => [i || ['verse', 'hook', 'drop'].includes(kind) ? PLAIN[kind] || kind : 'intro', bars]);
-
 // The stretch of a new song made alone, to play while the rest is: its opening (eight bars, never into its last section), or
 // eight bars from the bar line of `at` seconds in it. In beats; `ends`: it reaches the song's last bar.
 const STRETCH = 32;

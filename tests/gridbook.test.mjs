@@ -1,7 +1,8 @@
 // What 樂器 writes for you (lib/gridbook.mjs): a genre's own beat and tune, out of the songs' pages, on the grid's steps and rows.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GROOVE_STYLES, beatOf, kitFor, laneOf, paceOf, tuneOf } from '../public/lib/gridbook.mjs';
+import { GROOVE_STYLES, beatOf, kitFor, paceOf, tuneOf } from '../public/lib/gridbook.mjs';
+import { laneOf } from '../public/lib/lanes.mjs';
 import { ALL_DRUMS, BAR_CHOICES, CHORDAL, INSTRUMENTS, OCTAVE, SCALES, clipEmpty, clipOf, renderClip } from '../public/lib/synth.mjs';
 import { STYLE_ORDER, analyzeRecording, splitPieces } from '../public/engine.mjs';
 import { SONGS } from '../public/lib/writer.mjs';

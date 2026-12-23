@@ -7,6 +7,7 @@
 // songs, lists } (songs and lists: 資料庫's songs made on the app's own band, as recipes, and 清單; lib/songsync.mjs).
 
 import { STYLES, STYLE_ORDER } from '../engine.mjs';
+import { asideOf } from './kitops.mjs';
 import { mixOf } from './mix.mjs';
 import { levelOk } from './easy.mjs';
 import { stationId } from './stations.mjs';
@@ -79,7 +80,7 @@ export function fingerprint(sources) {
 // and timing picked (with when). The newest GAME_KEEP songs' bests.
 const GAME_KEEP = 300;
 const LEVEL_OK = /:(easy|normal|hard|expert)$/;
-const askOk = a => Boolean(a) && typeof a === 'object' && !Array.isArray(a) && JSON.stringify(a).length < 4000;
+const askOk = a => Boolean(a) && typeof a === 'object' && !Array.isArray(a) && JSON.stringify(a).length < 20000;
 export function gameOf(g) {
   if (!g || typeof g !== 'object') return null;
   const bests = {};
@@ -192,10 +193,10 @@ async function run(mode, fn, store = STORE) {
 }
 // { sources: [{ name, sr, L, R }], at }: R left out when it's L (mono).
 export const saveLast = sources =>
-  run('readwrite', s => s.put({ at: Date.now(), sources: sources.map(x => ({ name: x.name, sr: x.sr, L: x.L, R: x.R === x.L ? null : x.R, ...(x.whole ? { whole: true } : {}) })) }, 'last')).catch(() => {});
+  run('readwrite', s => s.put({ at: Date.now(), sources: sources.map(x => ({ name: x.name, sr: x.sr, L: x.L, R: x.R === x.L ? null : x.R, ...asideOf(x) })) }, 'last')).catch(() => {});
 export async function loadLast() {
   const kept = await run('readonly', s => s.get('last')).catch(() => null);
-  return kept?.sources?.length ? kept.sources.map(x => ({ name: x.name, sr: x.sr, L: x.L, R: x.R || x.L, ...(x.whole ? { whole: true } : {}) })) : null;
+  return kept?.sources?.length ? kept.sources.map(x => ({ name: x.name, sr: x.sr, L: x.L, R: x.R || x.L, ...asideOf(x) })) : null;
 }
 export const forgetLast = () => run('readwrite', s => s.delete('last')).catch(() => {});
 

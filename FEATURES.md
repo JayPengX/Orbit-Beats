@@ -28,3 +28,5 @@ To remove a feature on purpose, delete its line here in the same commit and say 
 - A song taken out of 資料庫 comes back with 復原, into its lists too (12-22) — `public/app.js`, `public/lib/lists.mjs`: `letSong`, `putBack`
 - 進階: 下載分軌 (four) and 匯出 MIDI for any song on the app's band (12-22) — `public/app.js`, `public/lib/midi.mjs`: `下載分軌`, `匯出 MIDI`, `scoreTracks`
 - With no connection, or a weak one, the radio picks songs whose sounds are already on the phone (12-22) — `public/lib/sampleload.mjs`: `pickHere`
+- 做成歌 and 做歌 write real songs on what you made in 樂器: your tune the hook, your beat, bass and chords in the band's hands (12-23) — `public/lib/own.mjs`, `public/app.js`: `withOwn`, `ownOf`, `addSong`
+- 編排, 變奏 and 換個鼓 for songs on the app's own band too; 進階 makes a batch with no pieces in (12-23) — `public/lib/arrange.mjs`, `public/app.js`: `arranged`, `varied`, `bandBatch`

@@ -21,7 +21,7 @@ import { SECTIONS, ROLES, keyOf, pieceChroma, parseWav, analyzeRecording, guessR
 import { atRate, splitAll, baseName, planAll, unplanned, beatTempo, cutWay } from './lib/sources.mjs';
 import { fingerprint, decode, encode, merge, mergeGame, keptSettings, settingsOf, DEFAULTS, kitEntry, saveLast, loadLast, liked, saveSong, listSongs, deleteSong, getSong, swapSong, dropTemps, tempId, renameSong, forgetLast, saveNamed, deleteNamed, listNamed, renameNamed } from './lib/kits.mjs';
 import { songsPlan, songEntry, syncable, soundless, listsChanged, listsPlan } from './lib/songsync.mjs';
-import { dropPieces, snapOf, rolesBack, undoStack, namedKit, kitFrom, freeName } from './lib/kitops.mjs';
+import { clipsIn, dropPieces, snapOf, rolesBack, undoStack, namedKit, kitFrom, freeName } from './lib/kitops.mjs';
 import { voice, renderClip, DRUM_NAMES, INSTRUMENT_ROLE, INSTRUMENT_NAMES, INSTRUMENTS } from './lib/synth.mjs';
 import { coverColor } from './lib/cover.mjs';
 import { MIX, mixOf } from './lib/mix.mjs';
@@ -38,6 +38,8 @@ import { specOf, setOf } from './lib/jamset.mjs';
 import { W, en, lang } from './lib/lang.mjs';
 import { shows, levelCss, makeSettings, makeWith, easyMood, EASY_MOODS } from './lib/easy.mjs';
 import { titleOf } from './lib/titles.mjs';
+import { ownOf, stylesFor } from './lib/own.mjs';
+import { tempoOf } from './lib/writer.mjs';
 import { MOODS, newSeed, radioId, radioPick, seedFrom, songOf, trackSpec, versionOf, isOld } from './lib/radio.mjs';
 import { tasteFrom, grooveItem, LISTEN_DONE, LISTEN_SKIP, LISTENED_OLD, oldListening } from './lib/listen.mjs';
 import { mountRadio } from './lib/radioview.mjs';
@@ -443,15 +445,16 @@ function problem() {
   const { count, styles, seed } = cfg();
   // (Simple with no tune in the pieces, or none: the app's own band plays.)
   if (simple()) return '';
+  const written = !pieces.length || ownClips();
   if (!(count >= 1 && count <= MAX_SONGS)) return W(`首數要 1 到 ${MAX_SONGS}`, `Songs must be 1 to ${MAX_SONGS}`);
   if (!styles.length) return W('至少選一種鼓的風格', 'Pick at least one drum style');
   if (seed && !(/^\d+$/.test(seed) && +seed <= 4294967295)) return W('種子要是整數', 'Seed must be a whole number');
-  if (pieces.length && !roles.some(x => x === 'riff' || x === 'phrase')) return W('需要一段 Riff 或樂句：設一段，或到「樂器」做一段', 'Needs a riff or a phrase: set one, or make one in Studio');
+  if (!written && !roles.some(x => x === 'riff' || x === 'phrase')) return W('需要一段 Riff 或樂句：設一段，或到「樂器」做一段', 'Needs a riff or a phrase: set one, or make one in Studio');
   if (pieces.length && !(bpm >= 40 && bpm <= 250)) return W('速度要 40 到 250 BPM', 'Tempo must be 40 to 250 BPM');
   return '';
 }
-// Simple's batch is the kit's when it has a tune, else the app's own band's.
-const ownBand = () => simple() && !(pieces.length && roles.some(x => x === 'riff' || x === 'phrase'));
+// The app's own band plays: with no pieces, on the instruments' clips, and in Simple when a recording has no tune in it.
+const ownBand = () => !pieces.length || Boolean(ownClips()) || (simple() && !roles.some(x => x === 'riff' || x === 'phrase'));
 function update() {
   const { count } = cfg();
   const bad = problem();
@@ -466,8 +469,8 @@ function update() {
     $('go').innerHTML = `${icon('dice')}<span>${W(`做 ${count} 首歌`, `Make ${count} songs`)}</span>`;
     $('go').disabled = false;
   } else if (!busy) {
-    $('go').textContent = !pieces.length ? W('先放片段，或到「樂器」做', 'Add pieces or use Studio') : count >= 1 && count <= MAX_SONGS ? W(`做 ${count} 首`, `Make ${count} song${count === 1 ? '' : 's'}`) : W('做歌', 'Make songs');
-    $('go').disabled = !!bad || !pieces.length;
+    $('go').textContent = count >= 1 && count <= MAX_SONGS ? W(`做 ${count} 首`, `Make ${count} song${count === 1 ? '' : 's'}`) : W('做歌', 'Make songs');
+    $('go').disabled = !!bad;
   }
 }
 
@@ -1163,27 +1166,37 @@ $('my-kits').onclick = kitsSheet;
 // 小鼓, 閉鈸, 808) for the fills and build-ups. Its pieces' roles set by hand
 // (a drum loop 鼓組: the songs' groove, as written; a bass line 貝斯, a melody Riff),
 // the kit's other hand-set roles and tempo kept.
-function addClip(clip) {
+// (The clip itself goes with its sound: 做歌 writes real songs on it, lib/own.mjs. `auto`: 做成歌's own.)
+function addClip(clip, { auto = false } = {}) {
   const had = pieces.length > 0;
   const tempo = had ? bpm : settings.studioBpm;
   const rate = sources[0]?.sr || 48000;
   const n = sources.filter(s => String(s.name).startsWith('♪')).length + 1;
   const made = [];
   if (clip.kind === 'drums') {
-    made.push({ src: { name: `♪ ${W('鼓組', 'Drums')} ${n}`, ...renderClip(clip, rate, tempo), whole: true }, role: 'beat' });
+    made.push({ src: { name: `♪ ${W('鼓組', 'Drums')} ${n}`, ...renderClip(clip, rate, tempo), whole: true, clip, ...(auto && { auto }) }, role: 'beat' });
     const used = d => (clip.steps[d] || []).some(Boolean);
     const shot = (d, role, midi = 36) => {
       const x = withKit(clip.kit, () => voice(d, midi, rate));
-      made.push({ src: { name: `♪ ${name(DRUM_NAMES, d)} ${n}`, sr: rate, L: x, R: x }, role });
+      made.push({ src: { name: `♪ ${name(DRUM_NAMES, d)} ${n}`, sr: rate, L: x, R: x, part: true, ...(auto && { auto }) }, role });
     };
     if (used('kick')) shot('kick', 'kick');
     if (used('snare') || used('clap')) shot(used('snare') ? 'snare' : 'clap', 'snare');
     const tick = ['hat', 'rim', 'shaker', 'snap', 'perc'].find(used);
     if (tick) shot(tick, 'tick');
     if (used('sub')) shot('sub', 'sub', clip.pitch || 33);
-  } else made.push({ src: { name: `♪ ${name(INSTRUMENT_NAMES, clip.inst)} ${n}`, ...renderClip(clip, rate, tempo) }, role: INSTRUMENT_ROLE[clip.inst] || 'riff' });
+  } else made.push({ src: { name: `♪ ${name(INSTRUMENT_NAMES, clip.inst)} ${n}`, ...renderClip(clip, rate, tempo), clip, ...(auto && { auto }) }, role: INSTRUMENT_ROLE[clip.inst] || 'riff' });
   return insertMade(made, tempo, had);
 }
+// 做成歌: these clips in the kit, in place of the ones it put there last time (what you saved as pieces yourself stays).
+function addSong(clips) {
+  const old = new Set(pieces.flatMap((p, i) => (sources[p.src]?.auto ? [i] : [])));
+  if (old.size === pieces.length && old.size) settings.studioBpm = bpm, save();
+  if (old.size) restoreKit({ ...dropPieces({ pieces, sources, roles, edited }, old), bpm });
+  for (const c of clips) addClip(c, { auto: true });
+}
+// The clips the songs are written on, with nothing but the instruments' pieces here; null with a recording among them (those songs are cut from the sound).
+const ownClips = () => clipsIn(sources, pieces, roles);
 // Sources made on the phone (a clip) into the kit, each with the role its pieces are set to.
 function insertMade(made, tempo, had) {
   const before = { roles: [...roles], edited: new Set(edited), bpm, count: pieces.length, at: sources.length };
@@ -1340,7 +1353,14 @@ async function makeOne(recipe, title) {
 }
 // The recipe of a song made from `from`, whatever the settings are now: its
 // own length, styles, humanize, mixer and the groove it got.
+// (One the band plays: its variation is the next song written on the same pieces, or in the same genre at the same tempo.)
 const fromRecipe = (from, over) => ({ ...from.recipe, ...over });
+const varied = song => {
+  const r = song.recipe.radio;
+  if (!r) return fromRecipe(song, { detail: Math.floor(Math.random() * 1e9) });
+  const { hook: _, band: __, plan: ___, ...rest } = r;
+  return { print: 'radio', radio: { ...rest, seed: newSeed() } };
+};
 
 $('go').onclick = () => makeBatch();
 // The button while a batch is made: a spinner, nothing else (the list below fills as each song lands).
@@ -1401,23 +1421,31 @@ async function makeBatch(count = cfg().count) {
   update();
 }
 
-// 簡單's batch with no tune in the pieces (or none): songs on the app's own band, each a groove of its own. Known from
-// their recipes, so all are here at once; each is made as it's played (or kept, shared, downloaded).
+// Songs on the app's own band, each a groove of its own, or with your clips from the instruments in them, at your tempo:
+// each another band, tune or form round the same pieces. Known from their recipes, so all are here at once; each is made
+// as it's played (or kept, shared, downloaded).
 function bandBatch(count) {
-  if (busy) return;
+  if (busy || problem()) return;
+  const { mood, styles, seed: asked } = cfg(), clips = ownClips(), on = clips && stylesFor(clips, styles, bpm, tempoOf), first = Math.floor(Math.random() * on?.length || 0), only = !simple() && styles.length < STYLE_ORDER.length;
   quiet();
   for (const s of songs) URL.revokeObjectURL(s.url);
   songs = [];
   const recent = [];
   for (let k = 0; k < count; k++) {
-    const spec = pickHere(() => radioPick(cfg().mood, recent));
+    const seed = !simple() && asked ? seedFrom(+asked + k) : newSeed();
+    let spec;
+    if (clips) spec = { seed, mood: 'all', style: on[k % on.length], bpm: Math.round(bpm), own: ownOf(clips, k) };
+    else if (only || (!simple() && asked)) spec = { seed, mood: 'all', style: styles[(k + (asked ? +asked : first)) % styles.length] };
+    else spec = pickHere(() => radioPick(mood, recent));
     recent.push(spec);
     songs.push(bandSong({ ...spec, seconds: settings.length }));
   }
   $('out').hidden = false;
   $('songs').replaceChildren(...songs.map(x => songRow(x)));
+  $('out-meta').textContent = [clips && `${Math.round(bpm)} BPM`, asked && !simple() && `${W('種子', 'seed')} ${asked}`].filter(Boolean).join(' · ');
   $('zip').disabled = false;
   $('out').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  offered = [];   // (the batch before is off the list)
   offerKeep(...songs);
   playRow(songs[0]);
   update();
@@ -1441,14 +1469,15 @@ async function songFor(x) {
 
 // A song made from another (a variation, another groove, an arrangement), in the batch right under it.
 async function another(from, recipe, title) {
-  if (!heard || from.recipe.print !== print) return toast(W('要用做這首歌的片段才能變化', 'Needs the pieces this song was made from'), { tone: 'bad' });
+  const band = recipe.print === 'radio';
+  if (!band && (!heard || from.recipe.print !== print)) return toast(W('要用做這首歌的片段才能變化', 'Needs the pieces this song was made from'), { tone: 'bad' });
   let song;
   try {
-    song = await makeOne(recipe, title);
+    song = band ? bandSong(recipe.radio, { name: title }) : await makeOne(recipe, title);
   } catch (e) {
     return toast(W(`做不出來：${e.message}`, `Couldn't make it: ${e.message}`), { tone: 'bad' });
   }
-  const at = songs.indexOf(from);
+  const at = songs.findIndex(s => s.id === from.id);
   if (at >= 0) songs.splice(at + 1, 0, song);
   else songs.unshift(song);
   offerKeep(song);
@@ -1476,7 +1505,7 @@ function songSheet(x, anchor, { np = false, list = null, after = () => {} } = {}
   const isKept = lib.has(t.id);
   // (On the app's own band: a level of the game, its parts and its notes to take away. A song of your pieces with those loaded: those too.)
   const band = t.kind === 'radio';
-  const can = Boolean(song && heard && song.recipe?.print === print && !song.recipe?.jam);
+  const can = Boolean(song && ((heard && song.recipe?.print === print && !song.recipe?.jam) || (song.recipe?.radio && !isOld(song.recipe.radio.seed))));
   const pro = settings.level === 'pro';
   const keepIt = async () => (await keepOf(x), after());
   const groups = [
@@ -1505,7 +1534,7 @@ function songSheet(x, anchor, { np = false, list = null, after = () => {} } = {}
       { label: W('取出片段', 'Take a clip'), icon: 'cut', onClick: () => clipOf(x) },
       ...(can
         ? [
-            { label: W('變奏一首', 'A variation'), icon: 'refresh', onClick: () => another(song, fromRecipe(song, { detail: Math.floor(Math.random() * 1e9) }), `${baseTitle(song)} · ${W('變奏', 'Var.')} ${nth(baseTitle(song))}`) },
+            { label: W('變奏一首', 'A variation'), icon: 'refresh', onClick: () => another(song, varied(song), `${baseTitle(song)} · ${W('變奏', 'Var.')} ${nth(baseTitle(song))}`) },
             { label: W('換個鼓…', 'Another groove…'), icon: 'note', onClick: () => pickGroove(song) },
             ...(shows(settings.level, 'make-arrange') ? [{ label: W('編排…', 'Arrange…'), icon: 'grid', onClick: () => arrange(song) }] : [])
           ]
@@ -1648,7 +1677,7 @@ function pickGroove(song) {
     title: W('換個鼓', 'Another groove'),
     closeLabel: W('關閉', 'Close'),
     body: h('div', { class: 'card sheet-card' }, [
-      h('p', { class: 'hint', style: { marginTop: '0' }, text: W('同樣的段落和 Riff，換成這種節奏', 'The same sections and riffs, on this groove') }),
+      h('p', { class: 'hint', style: { marginTop: '0' }, text: song.recipe.radio ? W('同一段旋律，換成這種風格', 'The same tune, in this genre') : W('同樣的段落和 Riff，換成這種節奏', 'The same sections and riffs, on this groove') }),
       h(
         'div',
         { class: 'chips three' },
@@ -1660,7 +1689,7 @@ function pickGroove(song) {
             text: name(STYLE_NAMES, st),
             onclick: () => {
               s.close();
-              if (st !== song.info.style) another(song, fromRecipe(song, { style: st }), `${baseTitle(song)} · ${name(STYLE_NAMES, st)}`);
+              if (st !== song.info.style) another(song, song.recipe.radio ? remix(baseOf(song.recipe, song.info), { style: st }).recipe : fromRecipe(song, { style: st }), `${baseTitle(song)} · ${name(STYLE_NAMES, st)}`);
             }
           })
         )
@@ -1671,17 +1700,18 @@ function pickGroove(song) {
 // 編排: the song's sections, put in order by their grips (the kit's reorder), repeated, lengthened or taken out; made again with every other choice as it was.
 function arrange(song) {
   let plan = song.info.plan.map(([t, n]) => [t, n]);
+  const tempo = song.info.bpm || bpm;
   const list = h('ol', { class: 'arr' });
   const total = h('small');
   const draw = () => {
     const bars = plan.reduce((s, [, n]) => s + n, 0);
-    total.textContent = W(`${plan.length} 段 · 約 ${clock((bars * 4 * 60) / bpm)}`, `${plan.length} section${plan.length === 1 ? '' : 's'} · about ${clock((bars * 4 * 60) / bpm)}`);
+    total.textContent = W(`${plan.length} 段 · 約 ${clock((bars * 4 * 60) / tempo)}`, `${plan.length} section${plan.length === 1 ? '' : 's'} · about ${clock((bars * 4 * 60) / tempo)}`);
     list.replaceChildren(
       ...plan.map(([t, n], k) => {
         const typeSel = h('select', { class: 'num wide', 'aria-label': W('段落', 'Section') }, SECTIONS.map(x => h('option', { value: x, text: name(SECTION_NAMES, x) })));
         typeSel.value = t;
         typeSel.onchange = () => ((plan[k][0] = typeSel.value), draw());
-        const lenSel = h('select', { class: 'num short', 'aria-label': W('小節', 'Bars') }, [1, 2, 3, 4, 6, 8, 12, 16].map(x => h('option', { value: String(x), text: String(x) })));
+        const lenSel = h('select', { class: 'num short', 'aria-label': W('小節', 'Bars') }, [...new Set([1, 2, 3, 4, 6, 8, 12, 16, n])].sort((a, b) => a - b).map(x => h('option', { value: String(x), text: String(x) })));
         lenSel.value = String(n);
         lenSel.onchange = () => ((plan[k][1] = +lenSel.value), draw());
         const btn = (txt, label, fn, off = false) => h('button', { class: 'mini', type: 'button', html: icon(txt), 'aria-label': label, disabled: off, onclick: () => (fn(), draw()) });
@@ -1704,7 +1734,7 @@ function arrange(song) {
     title: W('編排', 'Arrange'),
     closeLabel: W('關閉', 'Close'),
     body: h('div', { class: 'card sheet-card' }, [
-      h('p', { class: 'hint', style: { marginTop: '0' }, text: W('同樣的 Riff、鼓和人味，照這個順序', 'The same riffs, drums and feel, in this order') }),
+      h('p', { class: 'hint', style: { marginTop: '0' }, text: song.recipe.radio ? W('同一首歌，照這個順序', 'The same song, in this order') : W('同樣的 Riff、鼓和人味，照這個順序', 'The same riffs, drums and feel, in this order') }),
       list,
       total,
       h('button', {
@@ -1713,7 +1743,8 @@ function arrange(song) {
         text: W('照這樣做一首', 'Make it like this'),
         onclick: () => {
           s.close();
-          another(song, fromRecipe(song, { plan: plan.map(([t, n]) => [t, n]) }), `${baseTitle(song)} · ${W('編排', 'Arr.')} ${nth(baseTitle(song))}`);
+          const order = plan.map(([t, n]) => [t, n]);
+          another(song, song.recipe.radio ? { print: 'radio', radio: { ...song.recipe.radio, plan: order } } : fromRecipe(song, { plan: order }), `${baseTitle(song)} · ${W('編排', 'Arr.')} ${nth(baseTitle(song))}`);
         }
       })
     ])
@@ -2734,6 +2765,7 @@ async function boot() {
     simple,
     key: () => kitKey(),
     add: clip => addClip(clip),
+    addSong: clips => addSong(clips),
     audio: audioCtx,
     ahead,
     live,

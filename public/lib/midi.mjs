@@ -8,7 +8,7 @@
 
 import { BUSES, BUS_OF } from './mix.mjs';
 import { STEPS, stepHits, swingOf } from './synth.mjs';
-import { laneOf } from './gridbook.mjs';
+import { laneOf } from './lanes.mjs';
 
 export const PPQ = 480;
 // General MIDI's drum notes for the studio's drums.

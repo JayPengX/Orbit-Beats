@@ -113,7 +113,7 @@ export function write(R, ask) {
   const { hook, loop, lead } = pair(B, ask, pick), pre = pick(B.pres), bridge = pick(B.bridges);
   // (The verse on the hook's chords, or on others that share its feel.)
   const others = R.random() < 0.45 ? loop : pick(B.loops), verseLoop = ask.jam ? loop : others, band = bandOf(BANDS, ask, pick), top = Math.max(...lead.map(q => q.m)), key = R.int(77 - top, 83 - top) + (ask.shift || 0);
-  const P = page(R, { bpm, swing: beat.swing }), form = laid(pick(FORMS), bpm, ask), riffs = [pick(B.riffs), pick(B.riffs)], comp = pick(B.comps), low = [pick(B.bass[kind]), pick(B.bass[kind])], lift = R.random() < 0.35 ? pick([1, 2]) : 0;
+  const P = page(R, { bpm, swing: beat.swing }, ask), form = laid(pick(FORMS), bpm, ask), riffs = [pick(B.riffs), pick(B.riffs)], comp = pick(B.comps), low = [pick(B.bass[kind]), pick(B.bass[kind])], lift = R.random() < 0.35 ? pick([1, 2]) : 0;
   const bars = form.at(-1).at + form.at(-1).bars, LO = 28 - key;   // (the bass's lowest E, in the key it is written in)
 
   const drums = (S, pat, from, n, skip = []) => { for (const [d, line] of Object.entries(pat)) if (!skip.includes(d)) marks(line, n, hits((s, c) => P.hit({ k: 'kick', s: 'snare', h: 'hats', o: 'hats', z: 'shake', p: 'perc' }[d], (S.at + from) * 16 + s, d, HARD[c] * (0.93 + 0.07 * R.random())))); };
@@ -125,7 +125,7 @@ export function write(R, ask) {
   const pad = (S, chords, from, to, v, id = 'pad') => { for (const c of chords) if (c.s >= from * 16 && c.s < to * 16) for (const m of c.notes) P.note(id, S.at * 16 + c.s, Math.min(c.n, to * 16 - c.s), m, v); };
   const stabs = (S, chords, pattern, n, v, id = 'chords') => marks(pattern, n, (s, c, len) => { const q = under(chords, s); for (const m of q.notes) P.note(id, S.at * 16 + s, Math.min(len, q.s + q.n - s), m, v * (s % 16 === 0 ? 1 : 0.9), { gap: 0.015 }); });
   const tuneAt = (id, bar, notes, v, up = 0) => { for (const q of notes) P.note(id, bar * 16 + q.s, q.n, q.m + up, v * (q.s % 8 === 0 ? 1 : 0.93), { gap: 0.01 }); };
-  const fill = (S, n = 1) => { const b = (S.at + S.bars - n) * 16; [['....X.......X.xX', '..............x.'], ['....X...x.x.xxXX', ''], ['....X.....x.X.x.', '......x.......x.'], ['....X..x..x.X.XX', '']][Math.floor(R.random() * 4)].forEach((line, i) => marks(line || '................', 1, hits((s, c) => P.hit(i ? 'hats' : 'snare', b + s, i ? 'o' : 's', HARD[c] * 0.9)))); };
+  const fill = (S, n = 1) => { const b = (S.at + S.bars - n) * 16; P.turn(S.at + S.bars - n); [['....X.......X.xX', '..............x.'], ['....X...x.x.xxXX', ''], ['....X.....x.X.x.', '......x.......x.'], ['....X..x..x.X.XX', '']][Math.floor(R.random() * 4)].forEach((line, i) => marks(line || '................', 1, hits((s, c) => P.hit(i ? 'hats' : 'snare', b + s, i ? 'o' : 's', HARD[c] * 0.9)))); };
   const cut = (id, from, to) => { const l = P.parts.get(id); if (l) for (let i = l.length - 1; i >= 0; i--) { if (l[i].t >= from / 4 - 0.01 && l[i].t < to / 4 - 0.01) l.splice(i, 1); else if (l[i].d && l[i].t < from / 4 && l[i].t + l[i].d > from / 4) l[i].d = from / 4 - l[i].t; } };
   const into = S => { P.hit('fx', S.at * 16, 'crash', 0.8); };
   if (ask.facts) return told(bpm, key, form, band, hook, loop);
@@ -157,6 +157,7 @@ export function write(R, ask) {
       if (calm) marks('....X.......X...', calm, hits((s, m) => P.hit('snare', S.at * 16 + s, 's', HARD[m] * 0.8))), marks('x-o-x-o-x-o-x-o-', calm, hits((s, m) => P.hit('shake', S.at * 16 + s, 'z', HARD[m])));
       // The build: hits twice as close every so often, louder, then a beat of nothing.
       const b0 = (S.at + S.bars - 4) * 16;
+      for (let b = 0; b < 4; b++) P.turn(b0 / 16 + b, 'build');
       for (let s = 0; s < 60; s += s < 32 ? 4 : s < 48 ? 2 : 1) P.hit('snare', b0 + s, 's', 0.35 + 0.5 * (s / 60)), s < 48 && s % 4 === 0 && P.hit('kick', b0 + s, 'k', 0.8);
       P.hit('fx', (S.at + S.bars) * 16 - LEAD.rise, 'rise', 0.9);
       const stop = (S.at + S.bars) * 16 - 4;
@@ -166,6 +167,7 @@ export function write(R, ask) {
       if (S.thin) {
         pad(S, c, 0, 8, 0.6); riff(S, c, riffs[1], 0, 8, 0.7, 'soft2'); tuneAt('lead', S.at, lead, 0.82);
         marks('....X.......X...', 7, hits((s, m) => P.hit('snare', S.at * 16 + s, 's', HARD[m] * 0.75))); P.hit('fx', (S.at + 4) * 16, 'rise', 0.8);
+        P.turn(S.at + 7, 'build');
         for (let s = 0; s < 16; s += s < 8 ? 2 : 1) P.hit('snare', (S.at + 7) * 16 + s, 's', 0.4 + 0.4 * (s / 16));
         for (const q of c) P.note('bass', S.at * 16 + q.s, q.n, deep(q.bass, LO), 0.7, { gap: 0.03 });
       } else {

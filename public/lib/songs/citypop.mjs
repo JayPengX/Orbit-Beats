@@ -71,7 +71,7 @@ const FORMS = [
 export function write(R, ask) {
   const pick = R.choice, B = BOOK, { hook, loop, lead } = pair(B, ask, pick), { own, band } = bandsOf(BANDS, ask, pick), pace = R.int(...own.bpm), bpm = ask.bpm ?? pace, pre = pick(B.pres), mid = pick(B.breaks), talk = second(B.verses, loop, ask.verse, pick), beats = [GROOVES[pick(band.verse)], GROOVES[pick(band.hook)]];
   const form = laid(pick(FORMS), bpm, ask), bars = form.at(-1).at + form.at(-1).bars, top = Math.max(...lead.map(q => q.m)), key = R.int(75 - top, 81 - top) + (ask.shift || 0);
-  const P = page(R, { bpm }), H = hands(P, { R, LO: 36 - key }), comps = [pick(B.comps), pick(B.comps)], riff = pick(B.riffs), strum = pick(B.strum), low = [pick(B.basses), pick(B.basses)], fill = S => H.bar(S.at + S.bars - 1, pick(FILLS.pop), { v: 0.9 });
+  const P = page(R, { bpm }, ask), H = hands(P, { R, LO: 36 - key }), comps = [pick(B.comps), pick(B.comps)], riff = pick(B.riffs), strum = pick(B.strum), low = [pick(B.basses), pick(B.basses)], turn = (bar, v = 0.9) => { P.turn(bar); H.bar(bar, pick(FILLS.pop), { v }); }, fill = S => turn(S.at + S.bars - 1);
   if (ask.facts) return told(bpm, key, form, band, hook, loop);
 
   form.forEach((S, i) => {
@@ -102,7 +102,7 @@ export function write(R, ask) {
       for (let b = 0; b < S.bars; b += 4) H.sing('solo', S.at + b, line, b ? 0.9 : 0.84);
       H.fx(S.at, 'crash', 0.6); H.fx(S.at + S.bars, 'suck', 0.8);
     } else {
-      H.live(S, beats[1], { n: S.bars - 2, v: 0.9 }); H.bar(S.at + S.bars - 2, pick(FILLS.pop), { v: 0.8 }); H.bass(S, c, low[0], { v: 0.8, n: S.bars - 1 }); H.chords(S, c, comps[0], { v: 0.7, n: S.bars - 1 }); H.chords(S, c, strum, { id: 'chops', v: 0.68, top: 3, gap: 0.06, n: S.bars - 1 }); H.sing('soft', S.at, lead.filter(q => q.s < 64), 0.7);
+      H.live(S, beats[1], { n: S.bars - 2, v: 0.9 }); turn(S.at + S.bars - 2, 0.8); H.bass(S, c, low[0], { v: 0.8, n: S.bars - 1 }); H.chords(S, c, comps[0], { v: 0.7, n: S.bars - 1 }); H.chords(S, c, strum, { id: 'chops', v: 0.68, top: 3, gap: 0.06, n: S.bars - 1 }); H.sing('soft', S.at, lead.filter(q => q.s < 64), 0.7);
       H.close(S, c, ['chords', 'pad'], { v: 0.66, bass: 14, kick: true }); H.fx(S.at, 'crash', 0.6); H.fx(S.at + S.bars - 1, 'crash', 0.45);
     }
   });

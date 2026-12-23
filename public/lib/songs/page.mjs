@@ -22,14 +22,18 @@ export const hits = f => Object.assign(f, { kind: 'hits' });
 
 // ---- The page being written on ----
 
-// (`shuffle`: where in the beat its second eighth falls, 0.5 straight, 0.67 as jazz plays it; `swing` does that to the sixteenths.)
-export function page(R, { bpm, swing = 0, shuffle = 0 }) {
-  const parts = new Map(), kicks = [], rides = {}, sweeps = {};
-  // (One swing for everyone: the off sixteenths late by the same share, drums, bass, chords and tune alike.)
-  // (A triplet is even whatever the swing.)
-  const at = shuffle ? s => { if (!Number.isInteger(s)) return s / 4; const b = Math.floor(s / 4), p = s - 4 * b; return b + (p < 2 ? (p / 2) * shuffle : shuffle + ((p - 2) / 2) * (1 - shuffle)); } : s => { const k = Math.floor(s), f = s - k; return (k + (k & 1 ? swing : 0) + f) / 4; };
+// Where a sixteenth falls, in beats. One swing for everyone: the off sixteenths late by the same share, drums, bass, chords
+// and tune alike. (`shuffle`: where in the beat its second eighth falls, 0.5 straight, 0.67 as jazz plays it; `swing` does that
+// to the sixteenths. A triplet is even whatever the swing.)
+export const clockOf = ({ swing = 0, shuffle = 0 }) => (shuffle ? s => { if (!Number.isInteger(s)) return s / 4; const b = Math.floor(s / 4), p = s - 4 * b; return b + (p < 2 ? (p / 2) * shuffle : shuffle + ((p - 2) / 2) * (1 - shuffle)); } : s => { const k = Math.floor(s), f = s - k; return (k + (k & 1 ? swing : 0) + f) / 4; });
+// (`feel`: both as your own beat has them, in place of the genre's; `cast`: who plays a part in place of the band's own, lib/own.mjs.)
+export function page(R, { bpm, swing = 0, shuffle = 0 }, { feel, cast } = {}) {
+  if (feel) ({ swing, shuffle } = feel);
+  const parts = new Map(), kicks = [], rides = {}, sweeps = {}, fills = new Map(), cuts = [], at = clockOf({ swing, shuffle });
   return {
-    parts, kicks, rides, sweeps, at, bpm,
+    parts, kicks, rides, sweeps, fills, cuts, at, bpm, cast,
+    // A bar whose drums do something of their own: 'fill' its snare and toms, 'build' all of them.
+    turn(bar, how = 'fill') { fills.set(bar, how); },
     ms: x => (x * bpm) / 60000,   // milliseconds as beats
     // A note: `s` and `n` in sixteenths, `v` 0 to 1; a small unevenness of touch, the same for the same seed.
     note(id, s, n, m, v, more = {}) { const q = { t: at(s), d: Math.max(0.02, at(s + n) - at(s) - (more.gap ?? 0)), m, v: Math.min(1, v * (0.96 + 0.08 * R.random())), ...more }; delete q.gap; list(id).push(q); return q; },
@@ -70,17 +74,16 @@ export function minorOf(loop) {
   const on = root => loop.chords.reduce((a, c, i) => a + (c.bass === root ? c.bars + (i === 0 ? 1.5 : 0) + (i === loop.chords.length - 1 ? 0.5 : 0) : 0), 0);
   return on(9) >= on(0);
 }
-// A hook and a loop it sits on: the seed's own, or the ones asked for (`tune`: another genre's hook, in a remix).
+// A hook and a loop it sits on: the seed's own, or the ones asked for (`tune`: another genre's hook, in a remix, or one of your
+// own, with the chords found for it as `loop`).
 export function pair(B, ask, pick) {
-  const own = pick(B.hooks), asked = ask.tune || B.hooks.find(h => h.id === ask.hook), hook = asked && B.loops.some(l => fits(asked, l)) ? asked : own, on = B.loops.filter(l => fits(hook, l)), first = pick(on), loop = on.find(l => l.id === ask.loop) || first;
+  const own = pick(B.hooks), asked = ask.tune || B.hooks.find(h => h.id === ask.hook), hook = asked && B.loops.some(l => fits(asked, l)) ? asked : own, on = B.loops.filter(l => fits(hook, l)), first = pick(on), loop = ask.loop?.chords ? ask.loop : on.find(l => l.id === ask.loop) || first;
   return { hook, loop, lead: fits(hook, loop) };
 }
 // Another tune for the same loop, one of those that sit on it: a verse's own. [tune, its notes], or null.
 export function second(list, loop, ask, pick) {
-  const on = list.map(h => [h, fits(h, loop)]).filter(q => q[1]);
-  if (!on.length) return null;
-  const own = pick(on);
-  return on.find(q => q[0].id === ask) || own;
+  const on = list.map(h => [h, fits(h, loop)]).filter(q => q[1]), own = on.length ? pick(on) : null;
+  return ask?.notes ? [ask, ask.notes] : on.find(q => q[0].id === ask) || own;
 }
 // Nothing plays over C6, where every instrument turns thin and shrill (Jay 10-30): what would goes an octave down, all of it.
 // (`shine`: a layer far under its lead that is a part of its sound, as an overtone is.)
@@ -89,8 +92,8 @@ const TOP = 84;
 export function bound(P, band, kits, key, sections, bars, more) {
   const parts = [], hand = id => P.rides[id] && { vol: sections.flatMap(S => { const d = P.rides[id][S.i] || 0; return [[S.at * 4, d], [(S.at + S.bars) * 4 - 0.05, d]]; }) };
   for (const [id, notes] of P.parts) {
-    const who = band.parts[id] ? id : id.replace(/\d+$/, ''), spec = band.parts[who];
-    if (!spec) throw new Error(`${band.id} has nobody for ${id}`);
+    const who = band.parts[id] ? id : id.replace(/\d+$/, ''), its = band.parts[who], spec = P.cast?.(who, its) || its;
+    if (!its) throw new Error(`${band.id} has nobody for ${id}`);
     let high = -Infinity;
     for (const q of notes) high = Math.max(high, q.m ?? (Array.isArray(q.ms) ? Math.max(...q.ms) : -Infinity));
     (Array.isArray(spec) ? spec : [spec]).forEach((one, i) => {
@@ -100,7 +103,7 @@ export function bound(P, band, kits, key, sections, bars, more) {
     });
   }
   const groups = Object.keys(P.sweeps).length ? { ...band.groups, ...Object.fromEntries(Object.entries(P.sweeps).map(([g, lp]) => [g, { ...band.groups?.[g], lp }])) } : band.groups;
-  return { bpm: P.bpm, beats: bars * 4, key, sections, parts, kicks: P.kicks, kit: { ...kits[band.kit], ...(band.sounds || {}) }, groups, rooms: band.rooms, master: band.master, band: band.id, ...more };
+  return { bpm: P.bpm, beats: bars * 4, key, sections, parts, kicks: P.kicks, kit: { ...kits[band.kit], ...(band.sounds || {}) }, groups, rooms: band.rooms, master: band.master, band: band.id, fills: P.fills, cuts: P.cuts, ...more };
 }
 // One of a genre's forms, among those that come out near three minutes at this tempo.
 export const formOf = (forms, bpm, pick) => { const secs = f => (f.reduce((a, q) => a + q[1], 0) * 240) / bpm, on = forms.filter(f => secs(f) > 160 && secs(f) < 232), near = [...forms].sort((a, b) => Math.abs(secs(a) - 195) - Math.abs(secs(b) - 195)); return pick(on.length ? on : near.slice(0, 1)); };
@@ -196,11 +199,11 @@ export function hands(P, { R, LO }) {
       if (kick) P.hit('kick', s, 'k', 0.85);
     },
     // Nothing from some parts between two sixteenths: what starts there goes, what is held into it stops.
-    cut(ids, from, to) { for (const id of ids) { const l = P.parts.get(id); if (l) for (let i = l.length - 1; i >= 0; i--) { if (l[i].t >= from / 4 - 0.01 && l[i].t < to / 4 - 0.01) l.splice(i, 1); else if (l[i].d && l[i].t < from / 4 && l[i].t + l[i].d > from / 4) l[i].d = from / 4 - l[i].t; } } },
+    cut(ids, from, to) { P.cuts.push({ ids, from: from / 4, to: to / 4 }); for (const id of ids) { const l = P.parts.get(id); if (l) for (let i = l.length - 1; i >= 0; i--) { if (l[i].t >= from / 4 - 0.01 && l[i].t < to / 4 - 0.01) l.splice(i, 1); else if (l[i].d && l[i].t < from / 4 && l[i].t + l[i].d > from / 4) l[i].d = from / 4 - l[i].t; } } },
     // A snare that comes faster and louder up to the end of a section, over its last `n` bars.
-    build(S, n = 4, { s = 's', v = 1, stop = 4 } = {}) { const all = n * 16, a = (S.at + S.bars) * 16 - all; for (let q = 0; q < all - stop; q += q < all / 2 ? 4 : q < all * 0.75 ? 2 : 1) P.hit(ON[s], a + q, s, v * (0.35 + 0.5 * (q / all))); },
+    build(S, n = 4, { s = 's', v = 1, stop = 4 } = {}) { const all = n * 16, a = (S.at + S.bars) * 16 - all; for (let b = 0; b < n; b++) P.turn(a / 16 + b, 'build'); for (let q = 0; q < all - stop; q += q < all / 2 ? 4 : q < all * 0.75 ? 2 : 1) P.hit(ON[s], a + q, s, v * (0.35 + 0.5 * (q / all))); },
     // One written bar of drums before the next section.
-    fill(S, bars, { v = 0.9 } = {}) { const lines = R.choice(bars); for (const [d, line] of Object.entries(lines)) marks(line, 1, hits((s, c) => H.strike(d, (S.at + S.bars - 1) * 16 + s, c, v))); },
+    fill(S, bars, { v = 0.9 } = {}) { const lines = R.choice(bars); P.turn(S.at + S.bars - 1); for (const [d, line] of Object.entries(lines)) marks(line, 1, hits((s, c) => H.strike(d, (S.at + S.bars - 1) * 16 + s, c, v))); },
     fx(bar, s, v = 0.8) { P.hit('fx', bar * 16 - (LEAD[s] || 0), s, v); },
     // A record's dust, four bars at a time: before the band is in, never over it.
     dust(S) { for (let b = 0; b < S.bars; b += 4) P.hit('dust', (S.at + b) * 16, 'dust', 1, { d: Math.min(4, S.bars - b) * 4 }); }

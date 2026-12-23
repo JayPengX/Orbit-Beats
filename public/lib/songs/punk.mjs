@@ -76,12 +76,12 @@ export function write(R, ask) {
   const verse = pick(B.verses), pre = pick(B.pres), band = bandOf(BANDS, ask, pick), form = laid(pick(FORMS), bpm, ask), bars = form.at(-1).at + form.at(-1).bars;
   // (The guitars' lowest string is E: the key puts the hook's roots on the low strings and its tune where a guitar sings.)
   const top = Math.max(...lead.map(q => q.m)), keys = [-5, -4, -3, -2, 0, 2].filter(k => top + k <= 81 && top + k >= 74), key = pick(keys.length ? keys : [-3]) + (ask.shift || 0);
-  const P = page(R, { bpm }), strumV = pick(B.strums.verse), strumH = pick(B.strums.hook), strumP = pick(B.strums.pre), wide = pick(B.strums.wide), riff = pick(B.riffs), low = [pick(B.bass), pick(B.bass)];
+  const P = page(R, { bpm }, ask), strumV = pick(B.strums.verse), strumH = pick(B.strums.hook), strumP = pick(B.strums.pre), wide = pick(B.strums.wide), riff = pick(B.riffs), low = [pick(B.bass), pick(B.bass)];
   const E = 40 - key;   // the low string, in the key it is written in
   const shape = pc => { const r = deep(pc, E); return [r, r + 7, r + 12]; };
   const drums = (at, name, n) => { for (let b = 0; b < n; b++) play(at + b, GROOVES[name][b % 4]); };
   const play = (bar, text, from = 0) => { for (const q of hitsOf(text)) { if (q.s < from) continue; const [id, s] = LETTERS[q.l]; P.hit(id, bar * 16 + q.s, s, q.l === 'k' ? (q.v > 0.22 ? 0.72 + 0.28 * q.v : 0.5) : q.l === 's' ? (q.v > 0.5 ? 0.8 + 0.2 * q.v : q.v * 0.8) : 0.35 + 0.6 * q.v, { ms: q.ms }); } };
-  const fill = bar => play(bar, pick(FILLS.punk));
+  const fill = bar => { P.turn(bar); play(bar, pick(FILLS.punk)); };
   const guitars = (S, chords, pattern, from, n, v, ids = ['gtrL', 'gtrR']) => marks(pattern, n, (s, c, len) => { const q = under(chords, from * 16 + s), left = q.s + q.n - (from * 16 + s); for (const id of ids) P.strum(id, (S.at + from) * 16 + s, Math.min(len, left), c === 'x' ? shape(q.bass).slice(0, 2) : shape(q.bass), v * (s % 4 === 0 ? 1 : 0.9), { mute: c === 'x', up: c === 'X' && len <= 2 && s % 4 === 2 }); });
   const bass = (S, chords, pattern, from, n, v = 0.88) => marks(pattern, n, (s, c, len) => { const k = from * 16 + s, q = under(chords, k), next = under(chords, (k + 16 - (k % 16)) % (S.bars * 16)) || q, r = deep(q.bass, 28 - key); P.note('bass', S.at * 16 + k, len, c === 'O' ? r + 12 : c === '5' ? r + 7 : c === 'n' && next.bass !== q.bass ? stepUnder(deep(next.bass, 28 - key), 0) : r, v * (s % 4 === 0 ? 1 : 0.92), { gap: 0.03 }); });
   const picked = (S, chords, from, n, v, id = 'pick') => marks(riff, n, (s, c) => { const q = under(chords, from * 16 + s), r = shape(q.bass)[0], third = q.tone.has((q.bass + 4) % 12) ? 16 : 15; P.note(id, (S.at + from) * 16 + s, 2, [r, r + 7, r + 12, r + third, r + 19][+c], v * (s % 4 === 0 ? 1 : 0.88)); });
@@ -126,6 +126,7 @@ export function write(R, ask) {
       picked(S, c, 0, n, 0.7); for (const q of c) P.note('bass', S.at * 16 + q.s, q.n, deep(q.bass, 28 - key), 0.75, { gap: 0.03 });
       for (const [d, id, s] of [['k', 'kick', 'k'], ['s', 'snare', 's'], ['r', 'cymbal', 'r']]) marks(B.slow[d], calm - (n > 8 ? 0 : 0), hits((q, m) => P.hit(id, S.at * 16 + q, s, HARD[m] * (d === 'r' ? 0.6 : 0.95))));
       if (n > 8) guitars(S, c, wide, 8, n - 8, 0.8);
+      for (let b = 0; b < 4; b++) P.turn(S.at + calm + b, 'build');
       for (let s = 0; s < 64; s += s < 32 ? 4 : 2) P.hit('toms', (S.at + calm) * 16 + s, 'f', 0.45 + 0.4 * (s / 64)), P.hit('snare', (S.at + calm) * 16 + s, 's', 0.3 + 0.5 * (s / 64));
       crash(S.at, 0.8);
     } else {

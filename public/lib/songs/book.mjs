@@ -69,6 +69,19 @@ export function named(name) {
   if (!kind) throw new Error(`no such chord: ${name}`);
   return { name, root, bass: over ? rootOf(over)[0] : root, hand: kind[0].map(on), tone: new Set(kind[1].map(on)), soft: new Set(kind[2].map(on)) };
 }
+// And its name from its notes (MIDI, any order of them): the kind that has them all and little else, over the root that makes
+// it plainest, the lowest note where two would do (A C E G is Am7, from C it is C6). An inversion is the same chord: the
+// bass has the root whatever a hand puts lowest.
+const NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+export function nameOf(notes) {
+  const low = ((Math.min(...notes) % 12) + 12) % 12, has = new Set(notes.map(m => ((m % 12) + 12) % 12));
+  let best = null, least = Infinity;
+  for (const root of has) Object.entries(KINDS).forEach(([kind, [, tone, soft]], i) => {
+    const on = new Set(tone.map(d => (root + d) % 12)), far = [...has].filter(q => !on.has(q)).reduce((a, q) => a + (soft.includes((q - root + 12) % 12) ? 1.5 : 3), 0), short = tone.filter(d => !has.has((root + d) % 12)).reduce((a, d) => a + (d === 7 ? 0.4 : 1), 0), cost = far + short + (root === low ? 0 : 0.5) + i * 0.01;
+    if (cost < least) (least = cost), (best = NAMES[root] + kind);
+  });
+  return best;
+}
 // Where the hand puts it: the way of stacking its notes that is nearest the chord before, sits round the middle, and has no
 // half step in it (nor that and an octave) where a sound holds it; `rub` lets one in, as a pianist does.
 function stacked(hand, before, { lo = 52, hi = 74, rub = false, mid = 62 } = {}) {
@@ -122,6 +135,7 @@ export function fits(hook, loop) {
   return known.get(loop);
 }
 function sits(hook, loop) {
+  if (hook.notes) return hook.notes;   // (a tune of your own, lib/own.mjs: its chords were found for it)
   const chords = chordsOver(loop, 8), all = x => (Array.isArray(x) ? x : [x]);
   for (const a of all(hook.a)) for (const t of all(hook.turn)) for (const b of all(hook.b)) { const notes = hookNotes(a, t, b); if (!strays(notes, chords).length) return notes; }
   return null;

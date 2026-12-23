@@ -13,6 +13,7 @@ import { STYLE_ORDER, makeRng } from '../engine.mjs';
 import { SONGS, factsOf, tempoOf, writeSong } from './writer.mjs';
 import { chordsOver, fits } from './songs/book.mjs';
 import { minorOf } from './songs/page.mjs';
+import { laneOf } from './lanes.mjs';
 import { CHORDAL, INSTRUMENT_ROLE, OCTAVE, STEPS, emptyDrums, emptyNotes, scaleRows } from './synth.mjs';
 
 // (氛圍 has no drums.)
@@ -22,16 +23,6 @@ export const paceOf = style => { const [lo, hi] = tempoOf(SONGS[style] ? style :
 
 // ---- Beats ----
 
-// A kit's sounds (lib/songs/) as the grid's lanes: the ones every kit shares, then what each genre calls its own.
-const LANE = {
-  k: 'kick', s: 'snare', x: 'rim', h: 'hat', p: 'hat', o: 'open', z: 'shaker', r: 'ride', b: 'ride', t: 'tom', m: 'tom', f: 'tom',
-  bk: 'kick', bs: 'snare', bx: 'rim', bh: 'hat', bp: 'hat', bo: 'open', br: 'ride', bm: 'tom', bf: 'tom'
-};
-const OWN = {
-  kpop: { s: 'clap', p: 'rim' }, house: { s: 'clap', p: 'rim', q: 'conga' }, trap: { s: 'clap', p: 'rim', q: 'snap' }, dembow: { p: 'bongo', q: 'conga' },
-  citypop: { q: 'tamb' }, synthwave: { p: 'clap' }, bossa: { t: 'conga', m: 'conga', f: 'conga' }, chinese: { q: 'perc' }
-};
-export const laneOf = (style, sound) => OWN[style]?.[sound] || LANE[sound] || null;
 const FULL = new Set(['verse', 'hook', 'drop', 'groove', 'riff', 'theme', 'head', 'solo']);
 export function beatOf(style, seed = 1, bars = 1) {
   if (!GROOVE_STYLES.includes(style)) style = 'kpop';

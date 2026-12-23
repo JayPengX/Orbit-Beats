@@ -5,6 +5,7 @@
 // ear's windows, scored to 1,000,000. No DOM (lib/gameview.mjs draws it).
 
 import { STYLES, makeRng } from '../engine.mjs';
+import { kindOf, laneOf } from './lanes.mjs';
 import { moodStyles, seedFrom, specKey, trackSpec } from './radio.mjs';
 
 export const LANES = 4;
@@ -54,6 +55,9 @@ function sectionAt(plan, beat) {
 // What a drum's sound is to a finger (the kit's letters, lib/songs/page.mjs; a breakbeat's have a b before them), its
 // pitch, and how hard it's hit at the least: a ghost note is no tap. (A crash comes with a kick, which is the tap.)
 const DRUM = { k: ['kick', 36, 0.45], s: ['snare', 62, 0.45], x: ['snare', 62, 0.4], t: ['snare', 57, 0.5], m: ['snare', 53, 0.5], f: ['snare', 48, 0.5], ...Object.fromEntries([...'hopqrbz'].map(c => [c, ['tick', 70, 0.3]])) };
+// (A beat of your own: by what each of its drums does.)
+const OWN = { low: DRUM.k, mid: DRUM.s, tom: DRUM.m, top: DRUM.h };
+const tapOf = s => (s[0] === '=' ? OWN[kindOf(laneOf('', s))] : DRUM[s.replace(/^b(?=.)/, '')]) || [];
 const TUNES = ['lead', 'bell'];
 // A beat as it was written, whatever the swing: an off-beat played late is still on its place of the grid.
 const straight = ({ swing = 0, shuffle = 0 }) => t => {
@@ -64,7 +68,7 @@ const straight = ({ swing = 0, shuffle = 0 }) => t => {
 export function soundsOf(score, seconds) {
   const out = [], beat = straight(score), add = (q, kind, midi, len = 0) => out.push({ t: (q.t * 60) / score.bpm, beat: beat(q.t), kind, midi, len });
   const once = parts => { const by = new Map(); for (const p of parts) for (const q of p.notes) { const k = Math.round(q.t * 16); if (!by.has(k)) by.set(k, []); by.get(k).push({ ...q, id: p.id }); } return [...by].sort((a, b) => a[0] - b[0]).map(([, l]) => l); };
-  for (const p of score.parts) for (const q of p.notes) if (q.s) { const [kind, midi, v] = DRUM[q.s.replace(/^b(?=.)/, '')] || []; if (kind && q.v >= v) add(q, kind, midi); }
+  for (const p of score.parts) for (const q of p.notes) if (q.s) { const [kind, midi, v] = tapOf(q.s); if (kind && q.v >= v) add(q, kind, midi); }
   // The tune: of what sings together, the hook's own voice before one that doubles or answers it.
   for (const l of once(score.parts.filter(p => p.group === 'lead'))) { const q = l.find(x => TUNES.includes(x.id)) || l[0]; add(q, 'lead', q.m, q.d); }
   for (const [q] of once(score.parts.filter(p => p.group === 'bass'))) add(q, 'bass', q.m);

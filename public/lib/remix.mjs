@@ -3,6 +3,7 @@
 // Imported by the song maker's worker (lib/make.mjs): no DOM, and no names/lang/icons/ui.
 
 import { STYLE_ORDER } from '../engine.mjs';
+import { noBeat } from './own.mjs';
 import { isOld, newSeed, partsOf, seedFrom, songOf, trackSpec } from './radio.mjs';
 import { SONGS, tempoOf } from './writer.mjs';
 import { recast, specOf } from './jamset.mjs';
@@ -179,7 +180,7 @@ function radioRemix(base, choice, style, changed, rand) {
   if (choice.speed) (radio.bpm = bpmAfter(now().bpm, choice.speed)), changed.push('speed');
   const bands = isOld(radio.seed) ? [] : bandsOf(radio.style), band = choice.band || (can.sounds && choice.sounds && pick(rand, bands.filter(b => b !== now().band)));
   if (bands.includes(band) && band !== now().band) (radio.band = band), changed.push('band');
-  if (choice.length) (radio.seconds = lengthAfter(radio.seconds ?? now().seconds, choice.length)), changed.push('length');
+  if (choice.length) (radio.seconds = lengthAfter(radio.plan ? now().seconds : radio.seconds ?? now().seconds, choice.length)), delete radio.plan, changed.push('length');
   if (Number.isFinite(choice.shift)) {
     const k = clamp(Math.round(choice.shift), -6, 6);
     if (k !== (radio.shift || 0)) (radio.shift = k), changed.push('key');
@@ -203,10 +204,12 @@ function radioRemix(base, choice, style, changed, rand) {
 }
 // A song in another genre: its own tune, on that genre's chords and drums, by one of its bands; as long as it was; at its
 // tempo where the genre plays that fast, or half or twice it, else at the genre's own. (The mood it was made for may not
-// hold the new genre: it plays under 'all'. One from before the writer has no written tune to carry: it's a new song.)
-function inStyle({ seed, style: from, hook, seconds, mute, fade, ...own }, style, now) {
-  const [lo, hi] = tempoOf(style), bpm = [1, 2, 0.5].map(k => Math.round(now.bpm * k)).find(b => b >= lo * 0.94 && b <= hi * 1.06), old = isOld(seed), parts = mute?.flatMap(p => (p === 'melody' ? ['music', 'lead'] : [p]));
-  return { seed: old ? seedFrom(seed) : seed, mood: 'all', style, seconds: seconds ?? clampLength(now.seconds), ...(!old && { hook: hook || `${from}/${songOf({ seed, style: from, ...own }).hook}` }), ...(bpm && { bpm }), ...(parts && { mute: parts }), ...(fade && { fade }) };
+// hold the new genre: it plays under 'all'. One from before the writer has no written tune to carry: it's a new song. One on
+// pieces of your own keeps them, but for its beat: the genre has its own.)
+function inStyle({ seed, style: from, hook, seconds, mute, fade, own, ...more }, style, now) {
+  const [lo, hi] = tempoOf(style), bpm = [1, 2, 0.5].map(k => Math.round(now.bpm * k)).find(b => b >= lo * 0.94 && b <= hi * 1.06), old = isOld(seed), parts = mute?.flatMap(p => (p === 'melody' ? ['music', 'lead'] : [p])), mine = own && noBeat(own);
+  const its = () => { const h = songOf({ seed, style: from, own, ...more }).hook; return h.includes('/') ? h : `${from}/${h}`; }, tune = old || mine?.tune ? null : hook || its();
+  return { seed: old ? seedFrom(seed) : seed, mood: 'all', style, seconds: seconds ?? clampLength(now.seconds), ...(tune && { hook: tune }), ...(mine && { own: mine }), ...(bpm && { bpm }), ...(parts && { mute: parts }), ...(fade && { fade }) };
 }
 
 // Surprise me: two or three of the choices the song can take, each a random way.

@@ -213,7 +213,7 @@ function treat(part, tr, { sr, beat, spans, set, tell }) {
     const one = part.play === 'guitar';
     if (part.eq) one ? T.eq(L, sr, part.eq, a, b) : T.eqBoth(L, R, sr, part.eq, a, b);
     if (part.amp) {
-      const id = `${part.key}.amp`, hears = dB(set[id] ?? 20 * Math.log10(T.loudOf(L, sr, a, b)));
+      const id = `${part.key}.amp`, hears = dB(measured(part, set, '.amp') ?? 20 * Math.log10(T.loudOf(L, sr, a, b)));
       tell?.(id, 20 * Math.log10(hears), b - a);
       T.amp(L, sr, { ...part.amp, hears }, a, b); if (!one) T.amp(R, sr, { ...part.amp, hears }, a, b);
     }
@@ -342,7 +342,7 @@ export function mixScore(score, sr = 32000, { until = Infinity, solo = null, set
       const spans = spansOf(part.notes.filter(q => q.t < stop && q.t >= 0), beat, sr, n, part.tail ?? 3);
       perform(part, tr, { sr, beat, kit, stop });
       treat(part, tr, { sr, beat, spans, set, tell });
-      const own = part.lv == null ? 0 : set[part.key] ?? levelOf(tr, spans, sr);
+      const own = part.lv == null ? 0 : measured(part, set) ?? levelOf(tr, spans, sr);
       if (part.lv != null) tell?.(part.key, own, spans.reduce((a, [x, y]) => a + y - x, 0));
       const g = dB(part.lv != null ? part.lv - own : part.db || 0), [gl, gr] = part.play === 'guitar' ? panOf(part.pan).map(v => v * g) : [g, g], dip = part.duck ? pump(part.duckFor ?? 0.5) : null, deep = part.duck || 0;
       if (part.vol) hand(tr, part.vol, beat, spans);   // (after its level is taken: `lv` is how loud it is with the hand at rest)
@@ -385,6 +385,12 @@ function later(score, from) {
     parts: score.parts.map(p => ({ ...p, ...(p.vol && { vol: on(p.vol) }), ...(p.lp && { lp: on(p.lp) }), notes: p.notes.map(q => ({ ...q, t: q.t - from })) })),
     groups: score.groups && Object.fromEntries(Object.entries(score.groups).map(([k, g]) => [k, g.lp ? { ...g, lp: on(g.lp) } : g]))
   };
+}
+// How loud a part comes out of its instrument, as measured: in its own band, or (`of`: 'bossa/cafe:lead.0') in the one it was
+// borrowed from, for a tune of yours on your own instrument (lib/own.mjs).
+function measured(part, set, more = '') {
+  const [band, key] = (part.of || '').split(':');
+  return key ? LEVELS[band]?.[key + more] : set[part.key + more];
 }
 // The levels a band was measured at (lib/levels.mjs).
 export const levelsOf = score => LEVELS[`${score.style}/${score.band}`] || {};
