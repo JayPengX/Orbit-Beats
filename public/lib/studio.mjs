@@ -14,6 +14,7 @@
 // shelf of clips kept (收藏). What's on the grid and the shelf are kept on
 // this phone (localStorage), so they're there the next time.
 import { h, segmented, toast, menu } from './ui.mjs';
+import * as kitUI from '#kit/ui.mjs';
 import { NOTE_NAMES } from '../engine.mjs';
 import { DRUM_SETS, ALL_DRUMS, DRUM_NAMES, INSTRUMENTS, INSTRUMENT_NAMES, OCTAVE, NOTE_LEN, STEPS, BAR_CHOICES, GROOVE_STYLES, LEVELS, emptyDrums, emptyNotes, drumPattern, melody, scaleRows, voice, clipEmpty, clipOf, stepHits, swingOf, copyFirstBar, resizeClip, chainClips } from './synth.mjs';
 import { midiFile, clipTracks } from './midi.mjs';
@@ -255,7 +256,8 @@ export function mountStudio(panel, api) {
   chips.addEventListener('scroll', () => chips.classList.toggle('st-along', chips.scrollLeft > 4), { passive: true });
   const pager = h('div', { class: 'st-pages' });
   const grid = h('div', { class: 'st-grid', role: 'grid' });
-  const moreBtn = h('button', { class: 'st-more', type: 'button' });
+  // (The kit's more bar, grey, the grid's width: never accent-coloured words, Jay 11-03.)
+  const moreBtn = kitUI.moreToggle({ cls: 'st-more', onToggle: open => ((more = open), drawGrid()) });
   const stIcon = (svg, label, cls = '') => h('button', { class: `st-icon ${cls}`, type: 'button', 'aria-label': label, title: label, html: `<svg viewBox="0 0 24 24" aria-hidden="true">${svg}</svg>` });
   const undoBtn = stIcon('<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>', W('復原', 'Undo'));
   const clearBtn = stIcon('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>', W('清除格子', 'Clear the grid'));
@@ -398,10 +400,9 @@ export function mountStudio(panel, api) {
     grid.replaceChildren(head, ...lanesEls);
     const hidden = drums ? lanes().length - shown.length : 0;
     moreBtn.hidden = !drums || (!more && !hidden);
-    moreBtn.innerHTML = `${icon(more ? 'up' : 'plus')}<span>${more ? W('收起', 'Fewer drums') : W(`更多鼓 ${hidden}`, `More drums ${hidden}`)}</span>`;
+    moreBtn.set(more, W(`更多鼓 ${hidden}`, `More drums ${hidden}`), W('收起', 'Fewer drums'));
     paintCells();
   }
-  moreBtn.onclick = () => ((more = !more), drawGrid());
   function paintCells() {
     const rs = rows();
     const c = clip();

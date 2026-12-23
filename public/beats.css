@@ -1,6 +1,6 @@
-/* Orbit Beats' 首頁 in Orbit's own look (mountHome in lib/homeview.mjs; DESIGN §11, RULEBOOK §3). The page stays
-   today's dark one; every card the kit's graphite; colour only on what it names: a song's
-   cover, and each part of the song on its own colour (the 做歌 strip's), the one playing lit. */
+/* Orbit Beats' 首頁 in Orbit's own look (mountHome in lib/homeview.mjs; DESIGN §1, RULEBOOK §3). The page stays
+   dark or light, lit by the song's colour; the player is the hero in its cover's colour (Orbit 2,
+   Jay 12-22), each part of the song on its own colour (the 做歌 strip's), the one playing lit. */
 
 /* (.q-cols too: the kit's .q-cols, weightier, sets no row gap, and on a phone the two columns stack:
    今日精選's 再看 bar sat on 電台's heading.) */
@@ -400,7 +400,7 @@ html[data-app] .bt-tile-text > small {
 }
 
 /* (The kit's fullRows leaves out what's past the last full row: this page's tiles are displayed by name.) */
-html[data-app] :is(.bt-tiles, .bt-stiles, .bt-ways) > .q-cut {
+html[data-app] :is(.bt-tiles, .bt-stiles) > .q-cut {
   display: none;
 }
 /* (Nothing playing yet: no ⏭ beside ▶.) */
@@ -464,65 +464,13 @@ html[data-app] .bt-stile-part {
   font: 600 12px/18px var(--q-font);
 }
 
-/* The ways in, side by side: each a card with its mark, its name and what it does. */
-html[data-app] .bt-ways {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(208px, 1fr));
-  gap: var(--q-s-3);
-}
-html[data-app] .bt-way {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  min-width: 0;
-  margin: 0;
-  padding: var(--q-s-4);
-  border: 0;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: transform var(--q-dur-snappy, 0.2s) var(--q-spring-snappy, ease);
-}
-html[data-app] .bt-way:active {
-  transform: scale(0.98);
-}
-html[data-app] .bt-way-ico {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  margin-bottom: var(--q-s-2);
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
-  color: var(--accent);
-}
-html[data-app] .bt-way-ico svg {
-  width: 24px;
-  height: 24px;
-}
-html[data-app] .bt-way > b {
-  font: 600 17px/22px var(--q-font);
-}
-html[data-app] .bt-way > small {
-  color: var(--q-label-2);
-  font: 400 14px/19px var(--q-font);
-}
-html[data-app] .bt-way-value {
-  position: absolute;
-  top: var(--q-s-4);
-  right: var(--q-s-4);
-  color: var(--q-label-2);
-  font: 500 13px/18px var(--q-font);
-}
 
 /* ---------- 創作 (app.js hubDraw) ----------
    One graphite card for 即興: the set ready on the pads (its cover small, what it is), ▶ on the
    app's colour, then the other sets as an even 3 × 2 of taps. The other ways in as the kit's rows,
    each saying what it does; your songs as rows. Wide: 即興 on the left, the rest beside it. */
-html[data-app] .cr-page {
+/* (.q-cols too: the kit's columns stack with no gap between them on a phone.) */
+html[data-app] .cr-page.cr-page {
   row-gap: var(--q-s-4);
   padding-top: var(--q-s-2);
 }
@@ -653,6 +601,12 @@ html[data-app] .cr-sets > .q-chip > span {
 }
 html[data-app] .cr-set-art {
   display: none;
+}
+/* (A phone of 320 in English: two sets a row, so a long name (Jazz swing) is whole, never cut.) */
+@media (max-width: 359px) {
+  html[data-app]:lang(en) .cr-sets {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 /* Wide (DESIGN §10): 即興 across the top (the set ready, ▶, what it is on the left; the six other
    sets beside it, each its cover and name); 樂器 · 做歌 · 節奏遊戲 side by side under it; your songs
@@ -789,7 +743,6 @@ html[data-app] .np { isolation: isolate; background-image: none; }
 html[data-app] .np-cover { border-radius: 7%; box-shadow: none; }
 html[data-app] .np-title { letter-spacing: -.02em; text-wrap: balance; }
 html[data-app] :is(.np-play, .bt-play) { box-shadow: none; } /* (Flat: no slab under a key, Jay 12-17 "I don't like this kind of fat button".) */
-html[data-app] .bt-now { background: var(--q-surface); box-shadow: none; }
 @media (prefers-reduced-motion:no-preference) {
   .np-play,.bt-play { transition: scale .16s ease-out; }
   .np-play:active,.bt-play:active { scale: .92; }
@@ -801,3 +754,31 @@ html[data-app] .bt-now { background: var(--q-surface); box-shadow: none; }
 .np .np-title { font-variant-numeric:tabular-nums; }
 .np .np-what .np-ico[aria-pressed=true] { background:rgb(255 255 255 / .12); border-radius:50%; }
 @media (prefers-reduced-motion:reduce) { .np.paused .np-cover { transform:none; } }
+
+/* ---------- Orbit 2 (Jay 12-22): 首頁's player and 創作's 即興 as heroes in their cover's colour ----------
+   (The kit's .q-hero-card; homeview.mjs and app.js set its colour from the cover, coverColor.) On the
+   colour: the words and the quiet words, the round keys and the sets on the well, ▶ in the words'
+   colour with the colour's foot on it, the chosen set the same. */
+html[data-app] :is(.bt-now, .cr-jam).q-hero-card {
+  --q-label: var(--q-hc-on);
+  --q-label-2: var(--q-hc-quiet);
+  --q-label-3: var(--q-hc-quiet);
+  --q-fill-3: var(--q-hc-well);
+  --accent: var(--q-hc-on);
+}
+html[data-app] :is(.bt-now, .cr-jam).q-hero-card :is(.bt-play, .cr-play) {
+  background: var(--q-hc-on);
+  color: var(--q-hc-a);
+}
+html[data-app] .cr-jam.q-hero-card .cr-ico {
+  background: var(--q-hc-well);
+  color: var(--q-hc-on);
+}
+html[data-app] .cr-jam.q-hero-card .cr-sets > .q-chip[aria-pressed='true'] {
+  background: var(--q-hc-on);
+  color: var(--q-hc-a);
+}
+html[data-app] :is(.bt-now, .cr-jam).q-hero-card :is(.bt-cover, .cr-cover) {
+  box-shadow: 0 8px 18px -10px rgb(0 0 0 / 55%);
+}
+

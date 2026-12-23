@@ -1,8 +1,9 @@
-// 首頁, in Orbit's own look (Jay 2026-11-03; DESIGN §11, RULEBOOK §3): the home is the player.
-// What's playing (or today's first pick, ready), ▶ and ⏭, and the song's parts as one line, each
-// part on its own colour (做歌's), the one playing lit; a tap on a part goes there. Then what plays
-// next, today's picks, the stations and genres as one row of taps each, what you heard and kept,
-// and the maker's ways in. Every card is the kit's graphite; colour only on what it names.
+// 首頁, in Orbit's own look (Jay 2026-11-03; DESIGN §1, RULEBOOK §3): the home is the player.
+// Its title and a line of facts, then the player as the hero in its cover's colour (Orbit 2, Jay
+// 12-22), the page lit to match: what's playing (or today's first pick, ready), ▶ and ⏭, and the
+// song's parts as one line, each part on its own colour (做歌's), the one playing lit; a tap on a
+// part goes there. Then what plays next, today's picks, the stations and genres as one row of taps
+// each, what you heard and kept, and the maker's ways in as the kit's tiles, a live line each.
 // Also the pieces other tabs share: station covers, song rows and lists (創作), tapTrack.
 import { h, tickText } from './ui.mjs';
 import * as kitUI from '#kit/ui.mjs';
@@ -16,7 +17,7 @@ import { sectionTimes, sectionIndex } from './sections.mjs';
 import { SECTION_NAMES, name } from './names.mjs';
 import { stationFilter, stationName, homeRows, dailyPicks, dayKey, nowStation } from './stations.mjs';
 import { coverSvg, coverUrl } from './cover.mjs';
-import { coverOfTrack } from './player.mjs';
+import { coverOfTrack, colorOfTrack } from './player.mjs';
 import { onLong, subOf } from './playerview.mjs';
 import { clock } from './length.mjs';
 import * as kitAI from '#kit/ai.mjs';
@@ -62,6 +63,8 @@ function planOf(t, songs) {
 }
 
 const PICKS_KEY = 'orbit-beats-picks';
+// (Today's picks: the card's song and the rest of 今日精選.)
+const PICKS = 8;
 const SHOW = 3;
 
 // ---- Rows: a song each (首頁 and 創作) ----
@@ -107,16 +110,8 @@ export function songGridOf(key, head_, tiles, opts = {}) {
   if (!tiles.length) return null;
   return kitUI.section(head_, h('div', { class: 'bt-tiles q-rows-full q-rows-snug' }, tiles), { cls: `bt-sec bt-${key}`, ...opts });
 }
-// The ways in (自己做, 創作's tools) as tiles side by side: its mark, what it is, what it does.
-export function wayTilesOf(items) {
-  return h(
-    'div',
-    { class: 'bt-ways q-rows-full q-rows-keep' },
-    items.filter(Boolean).map(x => h('button', { class: 'q-card bt-way', type: 'button', onclick: x.onClick }, [h('span', { class: 'bt-way-ico', html: x.icon }), h('b', { text: x.title }), h('small', { text: x.sub }), x.value ? h('span', { class: 'bt-way-value', text: x.value }) : null]))
-  );
-}
 
-// api: { P, radio, taste() -> { style: n }, trackMenu(track, anchor, { np }), openNow(), songs(), go(tab, run), game() }
+// api: { P, radio, taste() -> { style: n }, trackMenu(track, anchor, { np }), openNow(), songs(), go(tab, run), game(), ways() -> the 自己做 tiles }
 export function mountHome(panel, api) {
   const { P, radio } = api;
   const taste = () => api.taste();
@@ -142,7 +137,7 @@ export function mountHome(panel, api) {
       es = dailyPicks(day, 3);
       const got = es;
       setTimeout(() => {
-        const all = dailyPicks(day, 8, got);
+        const all = dailyPicks(day, PICKS, got);
         try {
           localStorage.setItem(PICKS_KEY, JSON.stringify({ k, picks: all }));
         } catch {}
@@ -171,7 +166,7 @@ export function mountHome(panel, api) {
   const play = h('button', { class: 'bt-play', type: 'button' });
   const next = h('button', { class: 'bt-btn', type: 'button', 'aria-label': W('下一首', 'Next'), html: icon('next') });
   const head = h('button', { class: 'bt-head', type: 'button' }, [cover, h('span', { class: 'bt-words' }, [kick, title, sub])]);
-  const card = h('section', { class: 'q-card bt-now' }, [head, h('div', { class: 'bt-line' }, [parts, names]), h('div', { class: 'bt-time' }, [at, total]), h('div', { class: 'bt-ctl' }, [more, play, next])]);
+  const card = h('section', { class: 'q-hero-card bt-now' }, [head, h('div', { class: 'bt-line' }, [parts, names]), h('div', { class: 'bt-time' }, [at, total]), h('div', { class: 'bt-ctl' }, [more, play, next])]);
 
   // What the card shows: the song playing (or paused), else today's first pick.
   const shown = () => {
@@ -181,6 +176,7 @@ export function mountHome(panel, api) {
     return { s: null, t: p.t, cover: p.cover, live: false };
   };
   let cardKey = '';
+  let tint = '';
   let times = [];
   function paintCard() {
     const { s, t, cover: c, live } = shown();
@@ -196,6 +192,10 @@ export function mountHome(panel, api) {
       if (cover.getAttribute('src') !== c) cover.src = c;
       title.textContent = t.title;
       sub.textContent = [subOf(t), live ? '' : clock(t.seconds || 0)].filter(Boolean).join(' · ');
+      // (The card in the song's colour, and the page's light with it while 首頁 shows.)
+      tint = colorOfTrack(t);
+      card.setAttribute('style', kitUI.heroStyle?.(tint) || '');
+      if (!panel.hidden) kitUI.setGlow?.(tint);
       drawParts(t);
       card.classList.toggle('idle', !live);
       kit.fitNames(card);
@@ -359,20 +359,8 @@ export function mountHome(panel, api) {
     for (const b of panel.querySelectorAll('[data-station]')) b.setAttribute('aria-pressed', String(b.dataset.station === on));
   }
 
-  // ---- The maker's ways in ----
-  const WAYS = () => [
-    { icon: icon('grid'), title: W('即興', 'Jam'), sub: W('16 個打擊墊，跟著節奏按', '16 pads over a groove'), onClick: () => api.go('jam') },
-    { icon: icon('note'), title: W('做歌', 'Songs'), sub: W('用你的片段做成歌', 'Songs from your pieces'), onClick: () => api.go('make') },
-    { icon: icon('create'), title: W('樂器', 'Studio'), sub: W('一格一格寫節奏和旋律', 'Write beats and tunes step by step'), onClick: () => api.go('studio') },
-    { icon: icon('trophy'), title: W('節奏遊戲', 'Rhythm game'), sub: W('每首歌都是一關', 'Every song is a level'), onClick: () => api.game?.() }
-  ];
-  const makeWide = () => kitUI.section(W('自己做', 'Make your own'), wayTilesOf(WAYS()), { cls: 'bt-sec bt-make' });
-  const make = () =>
-    kitUI.section(
-      W('自己做', 'Make your own'),
-      kitUI.rowCard(WAYS().map(x => ({ ...x, color: 'var(--accent)' }))),
-      { cls: 'bt-sec bt-make' }
-    );
+  // ---- The maker's ways in: 即興, 做歌, 樂器 and 節奏遊戲 as the kit's tiles, a live line each (app.js wayItems) ----
+  const make = () => kitUI.section(W('自己做', 'Make your own'), api.ways(), { cls: 'bt-sec bt-make' });
 
   // ---- The whole home ----
   let upKey = '';
@@ -415,6 +403,8 @@ export function mountHome(panel, api) {
       ...[songList('recent', W('最近播放', 'Recently played'), list.map(t => songRow(t, radio.coverOf(t)))), songList('mine', W('你的歌', 'Your songs'), mine.map(t => songRow(t)), { more: W('資料庫', 'Library'), onMore: () => api.go('library') })].filter(Boolean)
     );
   }
+  // The title's line: today (the kit's, Taiwan's, as the picks') and how many picks it has.
+  const dayLine = () => [kitUI.dayLine?.(), W(`今日精選 ${PICKS} 首`, `${PICKS} picks today`)].filter(Boolean).join(' · ');
   function drawAll() {
     cardKey = upKey = recentKey = '-';
     litWas = -2;
@@ -424,8 +414,9 @@ export function mountHome(panel, api) {
     // what you heard and what you kept as covers, the ways to make your own side by side: the phone's order.)
     const wide = isWide();
     panel.replaceChildren(
+      kitUI.navTitle(W('首頁', 'Home'), { line: dayLine() }),
       wide
-        ? h('div', { class: 'bt-home bt-wide' }, [card, upSlot, stationsWide(), recentSlot, makeWide()])
+        ? h('div', { class: 'bt-home bt-wide' }, [card, upSlot, stationsWide(), recentSlot, make()])
         : h('div', { class: 'q-cols bt-home' }, [h('div', { class: 'bt-col' }, [card, upSlot]), h('div', { class: 'bt-col' }, [stations(), recentSlot, make()])])
     );
     paintCard();
@@ -450,5 +441,6 @@ export function mountHome(panel, api) {
     drawRecent();
     paintTiles();
   });
-  return { refresh: drawAll };
+  // (The page's light while 首頁 shows: the card's song's colour.)
+  return { refresh: drawAll, glow: () => kitUI.setGlow?.(tint || null) };
 }

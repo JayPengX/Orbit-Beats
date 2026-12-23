@@ -384,8 +384,6 @@ input[type="range"] { width: 120px; accent-color: var(--accent); }
 .st-cells .cell.now::before { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--text) 45%, transparent); }
 .st-cells .cell.on.now::before { transform: scale(1.1); box-shadow: 0 0 10px color-mix(in srgb, var(--c) 70%, transparent); }
 .st-cells .cell:active::before { transform: scale(0.84); }
-.st-more { display: block; margin: 8px auto 0; height: 32px; padding: 0 14px; border: 0; border-radius: 16px; background: none; color: var(--accent); font-size: 14px; font-weight: 600; touch-action: manipulation; }
-.st-more[hidden] { display: none; }
 .st-actions { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
 .st-icon { flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; padding: 0; display: grid; place-items: center; background: var(--fill); color: var(--text); touch-action: manipulation; transition: transform var(--q-dur-snappy) var(--q-spring-snappy); }
 .st-icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -865,8 +863,7 @@ footer, .q-brand-logo, .q-brand-text { display: none; }
 #panel-make .head svg { display: none; }
 #panel-make .head h2, #panel-studio .head h2, #panel-jam .head h2 { font-size: 22px; font-weight: 600; letter-spacing: -.01em; }
 #panel-make .more-row .label, #panel-make .row .label { font-weight: 600; }
-.st-more:not([hidden]) { display: flex; align-items: center; gap: 6px; }
-.st-more svg, .mini svg { width: 16px; height: 16px; flex: none; }
+.mini svg { width: 16px; height: 16px; flex: none; }
 .mini:has(svg) { display: inline-flex; align-items: center; gap: 4px; }
 
 /* ---- Create shell: the make screen, song rows, the help sheet, the song menu ---- */

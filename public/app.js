@@ -21,7 +21,8 @@ import { atRate, splitAll, baseName, planAll, unplanned, beatTempo, cutWay } fro
 import { fingerprint, decode, encode, merge, mergeGame, keptSettings, settingsOf, DEFAULTS, kitEntry, saveLast, loadLast, liked, saveSong, listSongs, deleteSong, getSong, swapSong, dropTemps, tempId, renameSong, forgetLast, saveNamed, deleteNamed, listNamed, renameNamed } from './lib/kits.mjs';
 import { songsPlan, songEntry, syncable, soundless, listsChanged, listsPlan } from './lib/songsync.mjs';
 import { dropPieces, snapOf, rolesBack, undoStack, namedKit, kitFrom, freeName } from './lib/kitops.mjs';
-import { voice, renderClip, DRUM_NAMES, INSTRUMENT_ROLE, INSTRUMENT_NAMES } from './lib/synth.mjs';
+import { voice, renderClip, DRUM_NAMES, INSTRUMENT_ROLE, INSTRUMENT_NAMES, INSTRUMENTS } from './lib/synth.mjs';
+import { coverColor } from './lib/cover.mjs';
 import { MIX, mixOf, STEMS } from './lib/mix.mjs';
 import { STYLE_NAMES, STYLE_ORDER, SECTION_NAMES, ROLE_NAMES, BUS_NAMES, name } from './lib/names.mjs';
 import { tapper } from './lib/tap.mjs';
@@ -45,7 +46,7 @@ import * as kitQ from '#kit/orbit.mjs';
 import { icon, inner } from './lib/icons.mjs';
 import { createPlayer, coverOfTrack } from './lib/player.mjs';
 import { mountPlayerView, subOf, onLong, speedText } from './lib/playerview.mjs';
-import { mountHome, songRowOf, songListOf, stationCover, isWide, songTileOf, songGridOf, wayTilesOf } from './lib/homeview.mjs';
+import { mountHome, songRowOf, songListOf, stationCover, isWide, songTileOf, songGridOf } from './lib/homeview.mjs';
 import { remix, surprise, remixId, remixTitle, kindOfRecipe, baseOf, radioBase, bandBase, remixNow, retime, clipSpan, partOf } from './lib/remix.mjs';
 import { remixSheet, clipSheet, PART_NAMES } from './lib/remixview.mjs';
 import * as Q from './lib/queue.mjs';
@@ -246,9 +247,11 @@ function showTab(id) {
     const hh = `#${sub || tab}`;
     if (location.hash !== hh) history.replaceState(null, '', hh);
   } catch {}
+  // (The page's light: 首頁's song's colour, 即興's set's on 創作 (hubDraw), else the app's.)
+  ui.setGlow?.(null);
   if (id === 'library') lib.draw();
   if (id === 'create') hubDraw();
-  if (id === 'home') radio?.warm();
+  if (id === 'home') (radio?.warm(), home?.glow?.());
   if (id === 'studio') studio?.shown();
   else studio?.hidden();
   if (id === 'jam') jam?.shown();
@@ -260,10 +263,25 @@ $('subnav-back').onclick = () => showTab('create');
 // A swipe in from the left edge goes back to 創作 from 樂器, 做歌 or 即興, as the chevron does
 // (the kit's edgeBack, read with a fallback for an older kit on the phone).
 ui.edgeBack?.({ target: () => (SUBS.includes(tabNow) ? $(`panel-${tabNow}`) : null), back: () => showTab('create') });
-// 創作 in Orbit's own look (DESIGN §11): one graphite card for 即興 (the set ready on the pads, its
-// cover small, ▶ on the app's colour, the other sets as a row of taps), then the other ways in as
-// rows that say what each does (樂器, 做歌 with how many pieces wait there, 節奏遊戲), then your
-// songs as rows (or, before there are any, ways to begin). Wide: 即興 on the left, the rest beside it.
+// The ways to make your own (首頁's 自己做, 創作's tiles under 即興): the kit's tiles, each with a
+// live line: the set on the pads, the pieces waiting in 做歌, the instruments, the songs played.
+function wayItems() {
+  const n = pieces.length;
+  const played = gameRecords();
+  return {
+    jam: { data: { way: 'jam' }, icon: icon('grid'), color: '#e0457b', name: W('即興', 'Jam'), line: name(STYLE_NAMES, readSet().style), onTap: () => showTab('jam') },
+    make: { data: { way: 'make' }, icon: icon('note'), color: '#9e4eab', name: W('做歌', 'Songs'), line: n ? W(`${n} 個片段`, `${n} pieces`) : W('內建樂團', 'Built-in band'), onTap: () => showTab('make') },
+    studio: { data: { way: 'studio' }, icon: icon('create'), color: '#5856d6', name: W('樂器', 'Studio'), line: W(`${INSTRUMENTS.length} 種樂器`, `${INSTRUMENTS.length} instruments`), onTap: () => showTab('studio') },
+    game: { data: { way: 'game' }, icon: icon('trophy'), color: '#ff9500', name: W('節奏遊戲', 'Rhythm game'), line: played ? W(`玩過 ${played} 首`, `${played} played`) : W('今日挑戰', 'Today’s challenge'), onTap: () => game?.open() }
+  };
+}
+// The same ways as rows (創作's starters on a phone; an older kit, its first week without tileGrid).
+const wayRows = items => ui.rowCard(items.filter(Boolean).map(x => ({ icon: x.icon, color: x.color, title: x.name, sub: x.line, onClick: x.onTap })));
+const waysOf = items => ui.tileGrid?.(items, { cls: 'bt-ways-tiles' }) || wayRows(items);
+// 創作 in Orbit's own look (DESIGN §1): its title and a line of facts, then 即興 as the hero in its
+// set's colour (Orbit 2, Jay 12-22; the set ready on the pads, its cover small, ▶, the other sets as
+// a row of taps), the page lit to match; then 樂器, 做歌 and 節奏遊戲 as tiles, then your songs as
+// rows (or, before there are any, ways to begin). Wide: 即興 on the left, the rest beside it.
 let hubDraw = () => {};
 let game = null;
 {
@@ -279,7 +297,7 @@ let game = null;
   };
   // (Wide, each set shows its cover over its name: drawn only there.)
   const setChips = JAM_SETS.map(x => h('button', { class: 'q-chip cr-set', type: 'button', 'data-style': x.style, 'aria-pressed': 'false', onclick: () => openJam(x) }, [h('img', { class: 'cr-set-art', alt: '', draggable: 'false' }), h('span', { text: name(STYLE_NAMES, x.style) })]));
-  const jamCard = h('section', { class: 'q-card cr-jam' }, [
+  const jamCard = h('section', { class: 'q-hero-card cr-jam' }, [
     h('div', { class: 'cr-jam-top' }, [
       h('button', { class: 'cr-jam-open', type: 'button', onclick: () => showTab('jam') }, [
         cover,
@@ -302,12 +320,13 @@ let game = null;
   // Before there are songs: three ways to begin, one tap each.
   const starters = wide => {
     const last = radio?.recent?.()[0];
+    // (Each in the colour of where it goes: 樂器's indigo, a remix's teal, 做歌's purple.)
     const items = [
-      { icon: icon('create'), color: 'var(--accent)', title: W('寫一段 Trap 鼓', 'Write a trap beat'), sub: W('在樂器一格一格點出來', 'Tap it out in Studio'), onClick: () => showTab('studio') },
-      last && { icon: icon('wave'), color: 'var(--accent)', title: W('混音剛聽的歌', 'Remix what you heard'), sub: last.title, onClick: () => remixOf(last) },
-      { icon: icon('dice'), color: 'var(--accent)', title: W('做 6 首歌', 'Make 6 songs'), sub: W('用內建的樂團，一次做好', 'On the built-in band, at once'), onClick: () => (showTab('make'), $('go').click()) }
+      { icon: icon('create'), color: '#5856d6', name: W('寫一段 Trap 鼓', 'Write a trap beat'), line: W('在樂器一格一格點出來', 'Tap it out in Studio'), onTap: () => showTab('studio') },
+      last && { icon: icon('wave'), color: '#30b0c7', name: W('混音剛聽的歌', 'Remix what you heard'), line: last.title, onTap: () => remixOf(last) },
+      { icon: icon('dice'), color: '#9e4eab', name: W('做 6 首歌', 'Make 6 songs'), line: W('用內建的樂團，一次做好', 'On the built-in band, at once'), onTap: () => (showTab('make'), $('go').click()) }
     ];
-    return ui.section(W('從這裡開始', 'Start here'), wide ? wayTilesOf(items) : ui.rowCard(items), { cls: 'bt-sec cr-start' });
+    return ui.section(W('從這裡開始', 'Start here'), wide ? waysOf(items) : wayRows(items), { cls: 'bt-sec cr-start' });
   };
   hubDraw = () => {
     const set = readSet();
@@ -315,17 +334,20 @@ let game = null;
     cover.src = setCover(set, spec.bpm);
     style.textContent = name(STYLE_NAMES, set.style);
     about.textContent = W(`${speedText(spec.bpm)}速 · ${spec.bpm} BPM`, `${speedText(spec.bpm)} · ${spec.bpm} BPM`);
+    // (The card in the set's colour, its cover's, and the page's light with it.)
+    const tint = coverColor({ seed: set.seed, style: set.style, bpm: spec.bpm });
+    jamCard.setAttribute('style', ui.heroStyle?.(tint) || '');
+    if (tabNow === 'create') ui.setGlow?.(tint);
     for (const c of setChips) c.setAttribute('aria-pressed', String(c.dataset.style === set.style));
     const n = pieces.length;
     // (Wide: 即興 across the top, its sets as covers beside it; the tools side by side under it; your songs as covers.)
     const wide = isWide();
     if (wide) for (const [k, c] of setChips.entries()) if (!c.firstChild.getAttribute('src')) c.firstChild.src = setCover(JAM_SETS[k], specOf(JAM_SETS[k]).bpm);
-    const tools = [
-      { icon: icon('create'), color: 'var(--accent)', title: W('樂器', 'Studio'), sub: W('一格一格寫節奏和旋律', 'Write beats and tunes step by step'), onClick: () => showTab('studio') },
-      { icon: icon('note'), color: 'var(--accent)', title: W('做歌', 'Songs'), sub: n ? W('用你的片段做成整首歌', 'Whole songs from your pieces') : W('用片段或內建樂團做成歌', 'Songs from pieces or the band'), value: n ? W(`${n} 個片段`, `${n} pieces`) : '', onClick: () => showTab('make') },
-      { icon: icon('trophy'), color: 'var(--accent)', title: W('節奏遊戲', 'Rhythm game'), sub: W('每首歌都是一關', 'Every song is a level'), onClick: () => game?.open() }
-    ];
-    ways.replaceChildren(wide ? wayTilesOf(tools) : ui.rowCard(tools));
+    const w = wayItems();
+    ways.replaceChildren(waysOf([w.studio, w.make, w.game]));
+    // (The line: what's yours here, else what there is to make with.)
+    const kept = lib.all().length;
+    title.setLine?.([kept ? W(`你的歌 ${kept} 首`, `${kept} songs`) : '', n ? W(`${n} 個片段`, `${n} pieces`) : ''].filter(Boolean).join(' · ') || W(`${INSTRUMENTS.length} 種樂器 · ${STYLES.length} 種曲風`, `${INSTRUMENTS.length} instruments · ${STYLES.length} grooves`));
     const songApi = { P, trackMenu: (t, a) => trackMenuOf(t, a), openNow: () => openNowOf() };
     const mine = wide
       ? songGridOf('mine', W('你的歌', 'Your songs'), mineFirst().map(t => songTileOf(songApi, P.track(t))), { more: W('資料庫', 'Library'), onMore: () => showTab('library') })
@@ -339,7 +361,8 @@ let game = null;
     }
   };
   const page = h('div', { class: 'q-cols cr-page' });
-  $('panel-create').append(ui.navTitle(W('創作', 'Create')), page);
+  const title = ui.navTitle(W('創作', 'Create'));
+  $('panel-create').append(title, page);
 }
 
 // ---- Settings (做歌) ----
@@ -2742,6 +2765,10 @@ async function boot() {
   openNowOf = view.openNow;
   home = mountHome($('panel-home'), {
     game: () => game?.open(),
+    ways: () => {
+      const w = wayItems();
+      return waysOf([w.jam, w.make, w.studio, w.game]);
+    },
     P,
     radio,
     taste,

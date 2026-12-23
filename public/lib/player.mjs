@@ -5,7 +5,7 @@
 // 插播, 稍後播放. The radio's stream and swaps are not touched: it is only started,
 // paused, skipped or given a station or an exact song.
 import * as Q from './queue.mjs';
-import { coverSvg, coverUrl } from './cover.mjs';
+import { coverSvg, coverUrl, coverColor } from './cover.mjs';
 import { STYLES } from '../engine.mjs';
 
 const hash = s => [...String(s)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
@@ -13,14 +13,17 @@ const covers = new Map();
 // A track's cover (the same every time): from its seed, groove, mood, key and tempo.
 export function coverOfTrack(t, { text = false } = {}) {
   if (!t) return '';
-  const style = STYLES.includes(t.style) ? t.style : 'four';
   const k = `${t.id}:${text}`;
   if (!covers.has(k)) {
     if (covers.size > 400) covers.clear();
-    covers.set(k, coverUrl(coverSvg({ seed: Number.isFinite(t.seed) ? t.seed : hash(t.id), style, mood: t.mood || 'all', key: t.key || null, bpm: t.bpm || 100, title: t.title || '', text })));
+    covers.set(k, coverUrl(coverSvg({ ...artOf(t), title: t.title || '', text })));
   }
   return covers.get(k);
 }
+// What a track's art is drawn from: its seed, groove, mood, key and tempo.
+const artOf = t => ({ seed: Number.isFinite(t.seed) ? t.seed : hash(t.id), style: STYLES.includes(t.style) ? t.style : 'four', mood: t.mood || 'all', key: t.key || null, bpm: t.bpm || 100 });
+// A track's colour, its cover's (coverColor): the player's card and the page's light.
+export const colorOfTrack = t => (t ? coverColor(artOf(t)) : '');
 
 // d: { radio, audio, songOf(track) -> song | null, playSong(song, at) -> Promise, makeSong(track) -> Promise<song>,
 //      nowSong() -> the song playing | null, store? }

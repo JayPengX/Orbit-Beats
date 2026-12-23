@@ -404,3 +404,17 @@ export function coverSvg({ seed = 0, style = 'four', mood = 'all', key = null, b
 
 // As an <img> src.
 export const coverUrl = svg => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+
+// The song's own colour as one hex (Orbit 2, Jay 12-22: the player's card and the page's light are
+// the cover's): its first colour, which the kit's heroColors deepens only as far as words need.
+export function coverColor(o = {}) {
+  const m = /hsl\((\d+) (\d+)% (\d+)%\)/.exec(coverPalette(o).bg0);
+  if (!m) return '#9e4eab';
+  const [hue, s, l] = m.slice(1).map(Number);
+  const a = (s / 100) * Math.min(l / 100, 1 - l / 100);
+  const f = n => {
+    const k = (n + hue / 30) % 12;
+    return Math.round((l / 100 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))) * 255).toString(16).padStart(2, '0');
+  };
+  return `#${f(0)}${f(8)}${f(4)}`;
+}
