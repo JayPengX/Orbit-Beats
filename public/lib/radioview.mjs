@@ -204,6 +204,9 @@ export function mountRadio(panel, api) {
       q.ready = [full, ...q.ready.filter(it => it !== full)];
       if (cutAt(round)) return pump(), paintNext(), fill(), prepNext();
     }
+    // (Laid down going round its last hook again, for want of a song to follow: there is one now, so on to its end instead.)
+    const again = tape && !q.skip && due() ? tape.marks.findIndex((m, i) => i && m.t > audio.currentTime + 0.6 && m.item === tape.marks[i - 1].item && !m.item.quick && !m.item.loop && m.item.hold && Math.abs(m.from - m.item.hold.from) < 0.01) : -1;
+    if (again > 0) cutAt(again);
     if (want && tape && !cur && !q.skip) pump();
     else if (q.skip ? due() && (want || going()) : want && !cur) advance();
     else if (tape) pump();

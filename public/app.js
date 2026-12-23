@@ -204,7 +204,7 @@ function showTab(id) {
     if (location.hash !== hh) history.replaceState(null, '', hh);
   } catch {}
   if (id === 'library') lib.draw();
-  if (id === 'create') hubDraw();
+  if (id === 'create') hubDraw(), jam?.warm();
   if (id === 'home') radio?.warm();
   if (id === 'studio') studio?.shown();
   else studio?.hidden();
@@ -2542,7 +2542,7 @@ function creditsSheet() {
     closeLabel: W('關閉', 'Close'),
     body: [
       h('div', { class: 'card sheet-card' }, [
-        h('ul', { class: 'terms credits' }, CREDITS.map(([what, whose, licence, href]) => h('li', {}, [h('a', { href, target: '_blank', rel: 'noopener' }, [h('div', {}, [h('b', { text: W(...what) }), h('small', {}, [h('span', { lang: 'en', text: `${whose} · ${licence}` })])]), h('span', { class: 'chev', 'aria-hidden': 'true', html: icon('chevron') })])])))
+        h('ul', { class: 'terms credits' }, CREDITS.map(([what, whose, licence, href]) => h('li', {}, [h('a', { href, target: '_blank', rel: 'noopener' }, [h('div', {}, [h('b', { text: W(...what) }), h('small', {}, [h('span', { lang: 'en', text: `${whose} · ${licence.replaceAll(' ', '\u00a0')}` })])]), h('span', { class: 'chev', 'aria-hidden': 'true', html: icon('chevron') })])])))
       ]),
       h('p', { class: 'sheet-credit', text: W('錄音都經過剪裁、調音和壓縮。', 'Every recording was cut, tuned and made smaller for the app.') })
     ]

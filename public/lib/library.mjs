@@ -249,15 +249,16 @@ export function libraryView({ panel, row, goMake, zip, play, cover = () => '', s
     return h('div', { class: 'lib-cols' }, [h('div', { class: 'lib-side' }, side.filter(Boolean)), h('div', { class: 'lib-main' }, main.filter(Boolean))]);
   }
 
-  // 清單: every list, a cover each.
+  // 清單: every list, a cover each. (A new one opens, to put songs in.)
   function drawLists() {
+    const fresh = () => newList(id => go('list', id));
     const rows = lists.map(x => {
       const of = songsOf(x, songs);
       return h('button', { class: 'lib-lrow', type: 'button', onclick: () => go('list', x.id) }, [mosaic(of, 'sm'), h('span', { class: 'lib-ltext' }, [h('b', { text: x.name }), h('small', { text: countText(of.length) })]), h('span', { class: 'lib-chev', html: icon('chevron') })]);
     });
     put(
-      bar(back('root'), navTitle(W('清單', 'Playlists')), iconBtn('plus', W('新清單', 'New playlist'), () => newList())),
-      rows.length ? h('div', { class: 'lib-lrows' }, rows) : h('button', { class: 'add-row', type: 'button', html: `${icon('plus')}<span>${W('新清單', 'New playlist')}</span>`, onclick: () => newList() })
+      bar(back('root'), navTitle(W('清單', 'Playlists')), iconBtn('plus', W('新清單', 'New playlist'), fresh)),
+      rows.length ? h('div', { class: 'lib-lrows' }, rows) : h('button', { class: 'add-row', type: 'button', html: `${icon('plus')}<span>${W('新清單', 'New playlist')}</span>`, onclick: fresh })
     );
   }
 
@@ -304,11 +305,23 @@ export function libraryView({ panel, row, goMake, zip, play, cover = () => '', s
     const shuffleBtn = h('button', { class: 'lib-pill', type: 'button', disabled: list.length < 2, html: `${icon('shuffle')}<span>${W('隨機播放', 'Shuffle')}</span>`, onclick: () => list.length && ((mixed = shuffled(list)), play(mixed[0])) });
     const ol = h('ol', { class: 'songs' }, list.map(s => row(s, l.id)));
     put(
-      bar(back('lists'), h('span'), more),
+      bar(back('lists'), h('span'), h('span', { class: 'lib-btns' }, [iconBtn('plus', W('加入歌曲', 'Add songs'), () => addSongs(l.id)), more])),
       h('div', { class: 'lib-hero' }, [mosaic(list, 'lg'), h('h2', { text: l.name })]),
       h('div', { class: 'lib-pills' }, [playBtn, shuffleBtn]),
-      ...(list.length ? [h('section', { class: 'card' }, [ol])] : [])
+      list.length ? h('section', { class: 'card' }, [ol]) : h('button', { class: 'add-row', type: 'button', html: `${icon('plus')}<span>${W('加入歌曲', 'Add songs')}</span>`, onclick: () => addSongs(l.id) })
     );
+  }
+  // + on a list: every kept song, the newest first, ✓ on those in it; a tap puts one in or takes it out.
+  function addSongs(id) {
+    const rows = shownOf(songs).map(s => {
+      const tick = h('span', { class: 'lib-check', html: icon('check') });
+      const has = () => Boolean(lists.find(l => l.id === id)?.songs.includes(s.id));
+      const show = () => ((tick.hidden = !has()), c.setAttribute('aria-pressed', String(has())));
+      const c = cell({ icon: img(cover(s)), title: s.name, sub: subText(s), trailing: tick, onClick: () => (saveLists((has() ? removeFrom : addTo)(lists, id, s.id)), show()) });
+      show();
+      return c;
+    });
+    sheet({ title: W('加入歌曲', 'Add songs'), closeLabel: W('好', 'Done'), body: h('div', { class: 'sheet-lists lib-adds' }, [group(rows)]) });
   }
   // ⋯ 加到清單: each list, ✓ on those the song is in; a tap puts it in or takes it out.
   function pickList(song) {

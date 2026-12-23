@@ -3,12 +3,18 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MOODS, moodGroups, pushRecent, recentOf, chipsOf } from '../public/lib/genres.mjs';
 import { solName } from '../public/lib/studio.mjs';
+import { readFileSync } from 'node:fs';
 import { STYLE_ORDER } from '../public/engine.mjs';
 
 test('every genre is in exactly one mood', () => {
   const all = MOODS.flatMap(m => m.styles);
   assert.equal(new Set(all).size, all.length, 'none twice');
   assert.deepEqual([...all].sort(), [...STYLE_ORDER].sort());
+});
+
+test('the command line picks from the same genres', () => {
+  const list = readFileSync(new URL('../passion_beats.py', import.meta.url), 'utf8').match(/^STYLE_ORDER = (\[.*\])$/m)[1];
+  assert.deepEqual(JSON.parse(list.replaceAll("'", '"')), STYLE_ORDER);
 });
 
 test('mood groups keep only the genres on offer, and a stray one goes last', () => {

@@ -18,3 +18,4 @@ To remove a feature on purpose, delete its line here in the same commit and say 
 - 首頁: 接下來, 今日精選, 電台 and 類型 (全部類型), 最近播放, 你的歌, 自己做 with 節奏遊戲 — `public/lib/homeview.mjs`: `接下來`, `今日精選`, `全部類型`, `最近播放`, `你的歌`, `自己做`, `節奏遊戲`
 - 創作: the 即興 card (the set, ▶, six other sets), 樂器 · 做歌 · 節奏遊戲 as rows, 你的歌 or 從這裡開始 — `public/app.js`: `cr-jam`, `cr-sets`, `songListOf`, `從這裡開始`
 - Your own clips (12-08): ✕ takes one out, a clip stays whole, your 鼓組 is the songs' groove, a made song kept only when you ♡ it or 全部存 — `public/app.js`, `public/lib/sources.mjs`, `public/engine.mjs`: `piece .drop`, `isWhole`, `k.beat`, `offerKeep`, `全部存`
+- 清單: a new one opens at once with 加入歌曲, every kept song in one sheet, a tap puts it in or takes it out (12-23) — `public/lib/library.mjs`: `addSongs`, `加入歌曲`

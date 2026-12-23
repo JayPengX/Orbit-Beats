@@ -120,7 +120,11 @@ export function sized(form, bpm, seconds) {
   let best = [...open, ...out, ...end];
   // (Section by section out of the middle, the later ones first, while that brings it nearer; then the opening.)
   for (let k = out.length - 1; k >= 0; k--) { const less = [...open, ...out.slice(0, k), ...out.slice(k + 1), ...end]; if (sum(best) > want && near(less) < near(best)) out.splice(k, 1), (best = less); }
-  return near(best.slice(1)) < near(best) && !out.length ? best.slice(1) : best;
+  if (out.length) return best;
+  // (Still longer than asked: without its opening, then its last hook once through, not twice, straight into the ending, and that half as long.)
+  for (const less of [f => f.slice(1), f => f.map(q => (tune.has(q[0]) && q[1] > 8 ? [q[0], 8, ...q.slice(2)] : q)), f => f.filter((q, i) => tune.has(q[0]) || i === f.length - 1 || i < f.findIndex(x => tune.has(x[0]))), f => f.map((q, i) => (i === f.length - 1 && q[1] > 4 ? [q[0], q[1] / 2, ...q.slice(2)] : q))])
+    if (near(less(best)) < near(best)) best = less(best);
+  return best;
 }
 // A drummer's letters (lib/grooves.mjs): the part each is on, and its sound in the kit.
 export const LETTERS = { k: ['kick', 'k'], s: ['snare', 's'], x: ['snare', 'x'], h: ['hats', 'h'], o: ['hats', 'o'], p: ['hats', 'p'], r: ['cymbal', 'r'], b: ['cymbal', 'b'], c: ['cymbal', 'c'], d: ['cymbal', 'd'], t: ['toms', 't'], m: ['toms', 'm'], f: ['toms', 'f'] };

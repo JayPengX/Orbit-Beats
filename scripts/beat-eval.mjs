@@ -5,9 +5,12 @@
 // Tempo right: within 4%; "or an octave": half or double counts too (MIREX's
 // Acc1 / Acc2). Beats: F-measure, a beat within 70 ms of a true one.
 // Downbeats: share of the bars cut that start within 70 ms of a true bar line.
-import { radioSong } from '../public/lib/radio.mjs';
-import { STYLES, analyzeRecording } from '../public/engine.mjs';
+import { NEW } from '../public/lib/radio.mjs';
+import { STYLE_ORDER, analyzeRecording } from '../public/engine.mjs';
+import { playScore } from '../public/lib/band.mjs';
 import { monoOf, planCuts } from '../public/lib/rhythm.mjs';
+import { writeSong } from '../public/lib/writer.mjs';
+import { inHand } from './hand.mjs';
 
 const arg = (k, d) => process.argv.find(a => a.startsWith(`--${k}=`))?.split('=')[1] ?? d;
 const N = Number(process.argv[2]) || 24, noise = Number(arg('noise', 0)), from = Number(arg('from', 1000));
@@ -28,14 +31,13 @@ const rows = [];
 let rng = 7;
 const rand = () => ((rng = (rng * 1103515245 + 12345) >>> 0) / 2 ** 32 - 0.5) * 2;
 for (let i = 0; i < N; i++) {
-  const style = STYLES[(i * 11) % STYLES.length];
-  const { audio, info } = radioSong({ seed: from + i, mood: 'all', style });
-  const sr = audio.sr;
-  // (Only the music: the song from its first bar, trimmed to 75 s so the run stays quick.)
-  const n = Math.min(audio.L.length, Math.round(75 * sr));
+  const style = STYLE_ORDER[i % STYLE_ORDER.length], song = writeSong({ seed: NEW + from + i, style }), until = (75 * song.bpm) / 60;
+  inHand(song, until);
+  // (The song from its first bar to 75 s, so the run stays quick.)
+  const audio = playScore(song, 32000, { until }), sr = audio.sr, n = audio.L.length;
   const L = audio.L.subarray(0, n).slice(), R = audio.R.subarray(0, n).slice();
   if (noise) for (let k = 0; k < n; k++) (L[k] += noise * rand()), (R[k] += noise * rand());
-  const bpm = info.bpm, beat = 60 / bpm;
+  const bpm = song.bpm, beat = 60 / bpm;
   const t0 = performance.now();
   const old = analyzeRecording([{ L, R }], sr);
   const t1 = performance.now();

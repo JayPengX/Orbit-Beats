@@ -246,11 +246,11 @@ async function boardOf(set) {
   const x = takenApart(set), sr = RADIO_SR, beat = 60 / x.sp.bpm, pieces = BAND_ROLES.map(() => null), SEAM = 0.012;
   // (Nothing here steps aside for a kick or opens a filter: a pad sounds the same whatever else is on.)
   const page = (song, parts, beats) => ({ ...song, beats, sections: [], kicks: [], parts, kit: { z: SHAKER, ...song.kit }, groups: Object.fromEntries(Object.entries(song.groups || {}).map(([k, { lp, ...g }]) => [k, g])) });
-  // A loop: written twice over and the second time round kept, so it begins on its own ring; its last hundredth of a
-  // second runs into what came before its first, and it goes round with no seam.
+  // A loop: written twice over and the second time round kept, so it begins on its own ring (three seconds of it is all
+  // there is to hear); its last hundredth of a second runs into what came before its first, and it goes round with no seam.
   const loops = [...x.rounds, ...x.beats].flatMap((job, k) => Object.entries(job.parts).map(([i, [parts, beats]]) => {
     const longest = Math.max(0, ...parts.flatMap(p => p.notes.map(q => q.d || 0)));
-    return { i, beats, before: Math.min(beats, Math.max(8, longest + 4)), score: page(k < x.rounds.length ? x.song : x.drums, parts.map(p => ({ ...p, notes: [0, beats].flatMap(add => p.notes.map(q => ({ ...q, t: q.t + add }))) })), 2 * beats + 4) };
+    return { i, beats, before: Math.min(beats, longest + 3 / beat), score: page(k < x.rounds.length ? x.song : x.drums, parts.map(p => ({ ...p, notes: [0, beats].flatMap(add => p.notes.map(q => ({ ...q, t: q.t + add }))) })), 2 * beats + 4) };
   }));
   // The single hits one after another on one tape, each with room to ring.
   const slots = [];

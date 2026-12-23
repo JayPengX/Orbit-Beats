@@ -47,7 +47,7 @@ const KEEP = {
   // (A bowed string is held as long as the note: from its second point back to its first.)
   ens: { secs: 4.4, from: 0.02, loop: { span: 1.7, cross: 0.5, speak: 0.4 } }
 };
-// The drum machines and hand drums the app had already (scripts/drums.mjs), one take each.
+// The drum machines and hand drums the app had already (public/samples/drums/), one take each.
 const HAD = ['tr808', 'electro', 'perc'];
 
 // ---- Files ----

@@ -899,11 +899,12 @@ export function mountJam(panel, api) {
     true
   );
   draw();
-  // (The built-in set made a while after the app opens, so it's there when the tab is; never while
-  // music is starting or playing, when reading its instruments would hold the song up. The tab
-  // opened makes it then.)
-  const warm = () => (navigator.mediaSession?.playbackState === 'playing' ? setTimeout(warm, 15000) : usingBand() && makeBand());
-  setTimeout(warm, 8000);
+  // (The built-in set made a while after the app opens, or as soon as 創作 is, so it's there for the tap on its card; never
+  // while music is starting or playing, when reading its instruments would hold the song up. The tab opened makes it then.)
+  const still = () => navigator.mediaSession?.playbackState !== 'playing';
+  const warm = () => void (still() && usingBand() && makeBand());
+  const later = () => (still() ? warm() : setTimeout(later, 15000));
+  setTimeout(later, 8000);
   return {
     // The kit, its tempo or its roles changed: the pads follow (and anything playing stops).
     kit() {
@@ -912,6 +913,7 @@ export function mountJam(panel, api) {
       if (!panel.hidden) draw();
     },
     shown: () => (draw(), ready()),
+    warm,
     level: () => (stop(), draw()),
     // (Another built-in set, from outside: 創作's 即興組合.)
     useSet: next => changeSet(next),

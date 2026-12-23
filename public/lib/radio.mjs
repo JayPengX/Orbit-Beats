@@ -74,7 +74,7 @@ export function songOf(spec) {
 }
 // Its sections by the names every screen knows. (A song that opens on its riff, or on a break, opens on an intro.)
 const PLAIN = { tease: 'intro', cold: 'break', riff: 'break', turn: 'break', groove: 'verse', build: 'pre', drop: 'hook', end: 'outro' };
-const planOf = sections => sections.map(({ kind, bars }, i) => [i || kind === 'verse' || kind === 'hook' ? PLAIN[kind] || kind : 'intro', bars]);
+const planOf = sections => sections.map(({ kind, bars }, i) => [i || ['verse', 'hook', 'drop'].includes(kind) ? PLAIN[kind] || kind : 'intro', bars]);
 
 // The stretch of a new song made alone, to play while the rest is: its opening (eight bars, never into its last section), or
 // eight bars from the bar line of `at` seconds in it. In beats; `ends`: it reaches the song's last bar.

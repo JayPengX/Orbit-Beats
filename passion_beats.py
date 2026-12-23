@@ -259,6 +259,8 @@ FAMILY = {'four':['four','broken','house','techno'],'broken':['broken','four','g
           'country':['country','rock','ballad']}
 STYLES = ['four','hiphop','trap','half','broken','house','dembow','afro','drill','boombap','jersey','amapiano','lofi','funk','garage','dnb','reggae','phonk','baile','techno',
           'jazz','bossa','samba','salsa','rock','punk','metal','citypop','kpop','synthwave','disco','gospel','neosoul','ballad','ambient','cinematic','chiptune','kizomba','highlife','cumbia','bhangra','dubstep','footwork','jungle','trance','hardstyle','chinese','blues','country']
+# (The ones songs pick from unless --styles says otherwise: the app's 16, engine.mjs STYLE_ORDER. The rest stay for songs already made from them.)
+STYLE_ORDER = ['lofi','hiphop','trap','kpop','house','jazz','citypop','dembow','ballad','chinese','synthwave','bossa','dnb','punk','ambient','chiptune']
 SECTIONS = ['intro','verse','pre','hook','break','bridge','outro']
 # the body is verse-hook pairs (each verse maybe with a pre-hook before its
 # hook, every one the same), maybe a break first, maybe a break or bridge
@@ -1032,7 +1034,7 @@ def main():
     ap.add_argument('--save-pieces', default=None, help='folder to also save the split pieces')
     ap.add_argument('--silence-db', type=float, default=-90, help='quieter than this is silence (default -90)')
     ap.add_argument('--min-gap', type=float, default=0.2, help='shortest silence between pieces, seconds (default 0.2)')
-    ap.add_argument('--styles', default=','.join(STYLES), help='drum styles songs pick from (default all: ' + ','.join(STYLES) + ')')
+    ap.add_argument('--styles', default=','.join(STYLE_ORDER), help='drum styles songs pick from (default: the first 16 of ' + ','.join(STYLE_ORDER + [x for x in STYLES if x not in STYLE_ORDER]) + ')')
     ap.add_argument('--humanize', type=float, default=100, help='swing and timing drift, percent (default 100; 0 is a strict grid)')
     ap.add_argument('--bpm', type=float, default=None, help='the tempo the pieces were recorded at (default: heard from them)')
     ap.add_argument('--roles', default='', help='set pieces\' roles, e.g. 3=riff,6-8=hat,12=off (roles: ' + ','.join(ROLES) + ')')

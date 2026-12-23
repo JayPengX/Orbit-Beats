@@ -4,7 +4,7 @@
 // made smaller (scripts/recordings.mjs; the older ones' scripts beside it).
 //
 // (Recordings that may not be used commercially are fine while Orbit isn't
-// commercial (Jay 12-20), each named here with its licence. None is in use now.)
+// commercial (Jay 12-22), each named here with its licence. None is in use now.)
 export const CREDITS = [
   // [[what zh, en], whose, licence, address]
   [['電貝斯與電吉他', 'Electric bass and guitars'], 'Karoryfer Samples: Growlybass, Black And Green Guitars, Emilyguitar', 'CC0', 'https://github.com/sfzinstruments/karoryfer.growlybass'],

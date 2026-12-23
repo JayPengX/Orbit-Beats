@@ -28,7 +28,7 @@ test('bars come from the tempo, and long songs become a plan', () => {
 });
 
 test('a song asked for at a length is about that long, in whole sections, the same song', () => {
-  for (const style of STYLE_ORDER) for (const seconds of [60, 120, 180, 240, 360, 480]) {
+  for (const style of STYLE_ORDER) for (const seconds of [30, 60, 120, 180, 240, 360, 480]) {
     const spec = { seed: 1e9 + 77, style }, was = songOf(spec), s = songOf({ ...spec, seconds });
     assert.ok(Math.abs(s.seconds - seconds) < 25, `${style}: asked for ${clock(seconds)}, ${clock(s.seconds)}`);
     assert.deepEqual([s.hook, s.band, s.bpm], [was.hook, was.band, was.bpm], style);
