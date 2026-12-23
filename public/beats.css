@@ -144,9 +144,6 @@ html[data-app] .bt-part-names > span.on {
   color: var(--q-label);
   font-weight: 600;
 }
-html[data-app] .bt-now.idle .bt-time {
-  display: none;
-}
 html[data-app] .bt-time {
   margin-top: calc(-1 * var(--q-s-2));
   display: flex;
@@ -198,6 +195,12 @@ html[data-app] .bt-play svg {
 /* (The card on screen: the mini player steps aside.) */
 html[data-app] body.bt-now-seen:not(.own-sound) .player {
   display: none;
+}
+
+/* (A line of Chinese too long for its place turns at its comma, not mid-word.) */
+html[data-app] .q-empty p {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
 /* ---------- Song rows ---------- */

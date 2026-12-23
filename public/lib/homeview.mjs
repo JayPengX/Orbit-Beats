@@ -178,13 +178,12 @@ export function mountHome(panel, api) {
       cardKey = key;
       if (cover.getAttribute('src') !== c) cover.src = c;
       title.textContent = t.title;
-      sub.textContent = [subOf(t), live ? '' : clock(t.seconds || 0)].filter(Boolean).join(' · ');
+      sub.textContent = subOf(t);
       // (The card in the song's colour, and the page's light with it while 首頁 shows.)
       tint = colorOfTrack(t);
       card.setAttribute('style', kitUI.heroStyle?.(tint) || '');
       if (!panel.hidden) kitUI.setGlow?.(tint);
       drawParts(t, plan);
-      card.classList.toggle('idle', !live);
       kit.fitNames(card);
     }
     paintTime();
