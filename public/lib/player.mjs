@@ -7,7 +7,7 @@
 // told what follows (`follow`) and runs one song into the next by itself; the queue
 // moves on with it ('moved').
 import * as Q from './queue.mjs';
-import { coverSvg, coverUrl } from './cover.mjs';
+import { coverSvg, coverUrl, coverColor } from './cover.mjs';
 import { askOf, isOld } from './radio.mjs';
 import { sleepClock, sleepGain, sleepLeft, sleepSet } from './listen.mjs';
 import { STYLES } from '../engine.mjs';
@@ -30,6 +30,8 @@ export function coverOfTrack(t, { text = false } = {}) {
   }
   return covers.get(k);
 }
+// A track's colour, its cover's (coverColor): the player's card and the page's light.
+export const colorOfTrack = t => (t ? coverColor(coverSpec(t)) : '');
 
 // d: { radio, audio, songOf(track) -> song | null, hasSound(song) -> its own sound is here (else the radio plays it from
 //      its recipe), playSong(song, at, part) -> Promise, nowSong() -> the song playing from its file | null,

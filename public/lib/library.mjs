@@ -202,7 +202,8 @@ export function libraryView({ panel, row, goMake, zip, play, cover = () => '', s
   }
   function drawRoot() {
     const has = songs.length > 0;
-    const top = ui.navTitle(W('資料庫', 'Library'));
+    // (Its line: how many songs and lists are kept, once there are any.)
+    const top = ui.navTitle(W('資料庫', 'Library'), { line: has ? [W(`${songs.length} 首歌`, `${songs.length} songs`), lists.length ? W(`${lists.length} 個清單`, `${lists.length} playlists`) : ''].filter(Boolean).join(' · ') : '' });
     const [rows, ...sections] = sideOf();
     if (has) {
       const grid = h('div', { class: 'lib-grid' }, recentOf(songs).map(s => {
@@ -235,7 +236,7 @@ export function libraryView({ panel, row, goMake, zip, play, cover = () => '', s
             ? ui.empty({ icon: icon('heart'), title: W('讀不到資料庫', 'Couldn’t read your Library'), body: W('你收藏的歌還在這支手機上。', 'Your kept songs are still on this phone.'), action: { label: W('再試一次', 'Try again'), onTap: () => draw() } })
             : nodes.length
               ? h('section', { class: 'lib-shelf' }, [h('h2', { text: W('最近播放', 'Recently played') }), h('ol', { class: 'lib-recs' }, nodes)])
-              : ui.empty({ icon: icon('heart'), title: W('還沒有收藏的歌', 'No songs kept yet'), body: W('按愛心或做一首歌，就會在這裡。', 'Heart a song or make one: it shows up here.') }),
+              : ui.empty({ art: 'beats-library', icon: icon('heart'), title: W('還沒有收藏的歌', 'No songs kept yet'), body: W('按愛心或做一首歌，就會在這裡。', 'Heart a song or make one: it shows up here.') }),
           h('div', { class: 'lib-actions' }, [
             h('button', { class: 'primary', type: 'button', html: `${icon('radio')}<span>${W('聽電台', 'Listen to Radio')}</span>`, onclick: goListen }),
             h('button', { class: 'secondary', type: 'button', html: `${icon('create')}<span>${W('去做歌', 'Make songs')}</span>`, onclick: goMake })
