@@ -1028,10 +1028,14 @@ export function mountRadio(panel, api) {
     emit('state');
   }
   const paintNext = () => emit('next');
+  // The queue has played out and its last hit rings away: at that song's end, not back at its start.
+  const rung = here => Boolean(here?.item.hush && cur && !q.skip && tape.cut == null && tape.feed.item === SILENT && over());
   const songTime = () => {
     if (jump && (jump.t === Infinity || (tape && (audio.currentTime < jump.t - 0.005 || !tape.marks.some(m => m.t >= jump.t - 0.02))))) return jump.at;
     jump = null;
-    return (cur?.from || 0) + (tape ? onTape()?.at ?? 0 : audio.currentTime || 0);
+    const here = tape && onTape();
+    if (rung(here)) return cur.seconds;
+    return (cur?.from || 0) + (tape ? here?.at ?? 0 : audio.currentTime || 0);
   };
   function paintTime() {
     if (!cur) return;
@@ -1075,7 +1079,7 @@ export function mountRadio(panel, api) {
       // (The hush after a tap, while the song asked for is made: nothing playing, said so. The one after the queue's
       // last song: its last hit rings away, and it waits there to be played again.)
       if (here?.item.hush) {
-        if (cur && !q.skip && tape.cut == null && tape.feed.item === SILENT && over()) {
+        if (rung(here)) {
           const after = tape.marks.slice(tape.marks.findLastIndex(m => m.item === cur) + 1).find(m => m.item.hush);
           if (then === 'wait') emit('ended');
           else if (after && audio.currentTime - after.t >= Math.min(4, cur.ring || 0)) rest();

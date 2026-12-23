@@ -692,9 +692,13 @@ export function mountGame(host, api) {
     if (document.hidden) menuEl.hidden = false;
     else resume();
   }
-  // (Its opening nearly over and the rest still being made: the round holds still till it's here.)
+  // (Its opening nearly over and the rest still being made: the round holds still till it's here. The last tap's word
+  // is let go: half faded, it would stand behind the card.)
   function waitFor() {
+    const now = performance.now();
     R.waits = R.paused = true;
+    R.pop = null;
+    draw(clockAt(now), 0, now);
     R.ctx.suspend().catch(() => {});
     loadS.textContent = W('正在做這一關…', 'Making the level…');
     load.classList.add('mid');
