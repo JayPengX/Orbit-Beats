@@ -25,6 +25,7 @@ import { toast } from './ui.mjs';
 import { stationFilter, stationId, stationName } from './stations.mjs';
 import { MOODS, RADIO_SR, askOf, isOld, radioId, radioPick, radioQueue, songOf, specKey, stationStyles, stretchOf, trackSpec, versionOf } from './radio.mjs';
 import { heardKey, heardHas, heardHasNow, heardHead, heardItem, keepHeard } from './heard.mjs';
+import { pickHere } from './sampleload.mjs';
 import { FRAME, CODECS, bytesOf, endAt, frameAt, tapeInit, tapeSegment, tapeFragment, tapeFeed, wavPcm, pickStream, timescaleOf, audioData } from './tape.mjs';
 import { STYLE_NAMES, name } from './names.mjs';
 import { W } from './lang.mjs';
@@ -127,7 +128,7 @@ export function mountRadio(panel, api) {
     return it ? dress({ ...it, role: 'turn', begun: false, start: 0, loop: null, url: null, art: null, artShown: false, kept: true }) : null;
   }
   // (Not one waiting on the phone either: it may well play next.)
-  const pickOf = f => radioPick(f.mood, [...Object.values(nexts), ...last], undefined, f.styles || f.bpm ? f : null);
+  const pickOf = f => pickHere(() => radioPick(f.mood, [...Object.values(nexts), ...last], undefined, f.styles || f.bpm ? f : null));
   // Two ahead of the one playing (on the tape, one already laid down counts); one more as soon as one is used.
   // (Out of sight, one: a song is about 20 MB waiting, and the phone closes the heaviest page it can when the
   // app in front wants memory. The next is still made a couple of minutes before it's due.)

@@ -16,7 +16,7 @@ import { SECTION_NAMES, name } from './names.mjs';
 import { stationFilter, stationName, homeRows, dailyPicks, dayKey, nowStation } from './stations.mjs';
 import { coverSvg, coverUrl } from './cover.mjs';
 import { coverOfTrack } from './player.mjs';
-import { onLong, subOf } from './playerview.mjs';
+import { onLong, subOf, waiting } from './playerview.mjs';
 import { clock } from './length.mjs';
 import * as kitAI from '#kit/ai.mjs';
 import { readVibe, vibeStation, TEMPO } from './say.mjs';
@@ -174,7 +174,7 @@ export function mountHome(panel, api) {
     const { s, t, cover: c, live } = shown();
     const playing = Boolean(s?.playing || s?.busy);
     const from = s?.source === 'radio' ? stationName(s.station || radio.station()) : s?.source === 'song' ? W('你的歌', 'Your song') : '';
-    kick.replaceChildren(...(live ? [h('i', { class: `bt-dot${playing ? ' on' : ''}` }), h('span', { text: playing ? W('正在播放', 'Playing') : W('已暫停', 'Paused') }), from ? h('span', { class: 'bt-from', text: `· ${from}` }) : null] : [h('span', { text: W('今天的第一首', 'Today’s first') })]));
+    kick.replaceChildren(...(live ? [h('i', { class: `bt-dot${playing ? ' on' : ''}` }), h('span', { text: s.busy ? waiting(s) : playing ? W('正在播放', 'Playing') : W('已暫停', 'Paused') }), from ? h('span', { class: 'bt-from', text: `· ${from}` }) : null] : [h('span', { text: W('今天的第一首', 'Today’s first') })]));
     play.innerHTML = icon(playing ? 'pause' : 'play');
     play.setAttribute('aria-label', playing ? W('暫停', 'Pause') : W('播放', 'Play'));
     next.hidden = !live;

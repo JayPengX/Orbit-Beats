@@ -12,6 +12,8 @@
 //     each(path, sound): as each comes
 
 import { notesOf, useBanks } from './samples.mjs';
+import { needsOf, tapePath } from './tapes.mjs';
+import { writeSong } from './writer.mjs';
 import { OCTAVE } from './synth.mjs';
 
 const RATE = 32000;
@@ -43,9 +45,14 @@ async function fetchFile(path) {
   const how = globalThis.ORBIT_TEST?.flags?.instruments;
   if (how === 'fail') throw new Error('test: instruments fail');
   if (how === 'slow') await new Promise(ok => setTimeout(ok, 2000));
-  const r = await fetch(BASE + path, { signal: AbortSignal.timeout?.(FETCH_LIMIT) });
-  if (!r.ok) throw new Error(String(r.status));
-  return r.arrayBuffer();
+  const get = async () => {
+    const r = await fetch(BASE + path, { signal: AbortSignal.timeout?.(FETCH_LIMIT) });
+    if (!r.ok) throw new Error(String(r.status));
+    return r.arrayBuffer();
+  };
+  const buf = await (here?.has(path) ? get() : timed(get));
+  here?.add(path);
+  return buf;
 }
 // (One decoder for every file, not one made for each.)
 let ctx = null;
@@ -103,6 +110,43 @@ function load(path, both, first, gone) {
 export async function recordings(files, { first = false, gone = () => false, each = null } = {}) {
   const got = await Promise.all(files.map(async ([path, both]) => { const s = await load(path, both, first, gone); if (!gone()) await each?.(path, s); return [path, s]; }));
   return Object.fromEntries(got);
+}
+
+// ---- With no connection, or a weak one ----
+
+// The recordings kept on this phone, by path (sw.js keeps each for good); null while the connection is a good one.
+let here = null, weak = false;
+async function look() {
+  if (!weak && globalThis.navigator?.onLine !== false) return void (here = null);
+  const kept = await caches.open('orbit-beats-samples-v1').then(c => c.keys()).catch(() => []);
+  here = new Set(kept.map(r => new URL(r.url).pathname.split('/samples/')[1]));
+}
+for (const on of ['offline', 'online']) globalThis.addEventListener?.(on, look);
+look();
+// How fast they come, over each stretch with some on their way: under 80 KB a second is a weak connection. (Told from 60 KB
+// of them, or five seconds: a link that says it's there and brings nothing is one too.)
+let coming = 0, since = 0, came = 0;
+async function timed(get) {
+  if (!coming++) (since = performance.now()), (came = 0);
+  try {
+    const buf = await get();
+    came += buf.byteLength;
+    return buf;
+  } finally {
+    const ms = performance.now() - since, slow = came / ms < 80;
+    if (!--coming && (came > 60000 || ms > 5000) && slow !== weak) (weak = slow), look();
+  }
+}
+// The next song, `pick()`. Then, of eight of them, the one with the most of its recordings here. What it lacks without a
+// connection is played from the nearest note there is (lib/tapes.mjs): after ten songs heard, a few in a hundred.
+export function pickHere(pick) {
+  if (!here) return pick();
+  let best = null;
+  for (let k = 0; k < 8 && !(best?.n > 0.95); k++) {
+    const song = pick(), files = needsOf(writeSong(song)).map(tapePath), n = files.filter(f => here.has(f)).length / (files.length || 1);
+    if (!best || n > best.n) best = { song, n };
+  }
+  return best.song;
 }
 
 // ---- 樂器's instruments and kits (lib/samples.mjs), played on the page itself ----

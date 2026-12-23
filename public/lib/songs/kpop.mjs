@@ -2,7 +2,6 @@
 
 import { C, loop, tune, chordsOver, under, strays } from './book.mjs';
 import { page, pair, bandOf, bound, laid, marks, hits, HARD, LEAD, deep, stepUnder, below, clear, told } from './page.mjs';
-import * as V from '../tones.mjs';
 import { FX, bassGuitar, hp, pk, hi, lo, rec, made, saws, pluck, air, rhodes, sub, body, sung, picked, chops } from './rack.mjs';
 
 // ---- What it is made of ----
@@ -213,19 +212,19 @@ const KITS = {
   // K-pop: a tight electronic kick, a clap over a real snare, small bright tops.
   pop: {
     ...FX,
-    k: { layers: [made(sr => V.thump(sr, { top: 235, end: 51, fall: 0.021, hold: 0.05, len: 0.1, click: 0.45, drive: 1.5 })), rec('punk.kick', { db: -9, eq: [hp(1100)], len: 0.12 })], db: 0 },
-    s: { layers: [made(sr => V.clap(sr, { hz: 1350, tail: 0.085 })), rec('punk.snare', { semi: 3, len: 0.2, db: -1, eq: [hp(190)] }), made(sr => V.crack(sr, { hz: 215, tone: 0.06, noise: 0.45, tail: 0.08 }), { db: -5 })], db: 0 },
-    h: { layers: [made(sr => V.tick(sr, { d: 0.02, hz: 7600 })), rec('punk.hat', { db: -7, len: 0.07, eq: [hp(5000)] })], db: 0, pan: 0.12 },
-    o: { layers: [made(sr => V.tick(sr, { d: 0.075, hz: 7000 })), rec('punk.open', { db: -4, len: 0.2, eq: [hp(4500)] })], db: 0, pan: -0.1, choke: ['h'] },
+    k: { layers: [made((V, sr) => V.thump(sr, { top: 235, end: 51, fall: 0.021, hold: 0.05, len: 0.1, click: 0.45, drive: 1.5 })), rec('punk.kick', { db: -9, eq: [hp(1100)], len: 0.12 })], db: 0 },
+    s: { layers: [made((V, sr) => V.clap(sr, { hz: 1350, tail: 0.085 })), rec('punk.snare', { semi: 3, len: 0.2, db: -1, eq: [hp(190)] }), made((V, sr) => V.crack(sr, { hz: 215, tone: 0.06, noise: 0.45, tail: 0.08 }), { db: -5 })], db: 0 },
+    h: { layers: [made((V, sr) => V.tick(sr, { d: 0.02, hz: 7600 })), rec('punk.hat', { db: -7, len: 0.07, eq: [hp(5000)] })], db: 0, pan: 0.12 },
+    o: { layers: [made((V, sr) => V.tick(sr, { d: 0.075, hz: 7000 })), rec('punk.open', { db: -4, len: 0.2, eq: [hp(4500)] })], db: 0, pan: -0.1, choke: ['h'] },
     z: { layers: [rec('perc.shaker1', { eq: [hp(3500)] })], db: 0, pan: -0.35 },
     p: { layers: [rec('tr808.rim', { eq: [hp(500)] })], db: 0, pan: 0.4 }
   },
   // The lighter one: a round kick, a snap, a rim.
   air: {
     ...FX,
-    k: { layers: [made(sr => V.thump(sr, { top: 170, end: 47, fall: 0.028, hold: 0.06, len: 0.13, click: 0.25, drive: 0.9 })), rec('brk.kick', { db: -10, eq: [hp(900)], len: 0.1 })], db: 0 },
-    s: { layers: [made(sr => V.snap(sr), { db: -2 }), rec('brk.snare', { semi: 1, len: 0.16, eq: [hp(200)] }), made(sr => V.clap(sr, { hz: 1700, tail: 0.06, seed: 8 }), { db: -6 })], db: 0 },
-    h: { layers: [rec('brk.hat', { len: 0.06, eq: [hp(4500)] }), made(sr => V.tick(sr, { d: 0.016, hz: 8200, tone: 0.25 }), { db: -4 })], db: 0, pan: 0.15 },
+    k: { layers: [made((V, sr) => V.thump(sr, { top: 170, end: 47, fall: 0.028, hold: 0.06, len: 0.13, click: 0.25, drive: 0.9 })), rec('brk.kick', { db: -10, eq: [hp(900)], len: 0.1 })], db: 0 },
+    s: { layers: [made((V, sr) => V.snap(sr), { db: -2 }), rec('brk.snare', { semi: 1, len: 0.16, eq: [hp(200)] }), made((V, sr) => V.clap(sr, { hz: 1700, tail: 0.06, seed: 8 }), { db: -6 })], db: 0 },
+    h: { layers: [rec('brk.hat', { len: 0.06, eq: [hp(4500)] }), made((V, sr) => V.tick(sr, { d: 0.016, hz: 8200, tone: 0.25 }), { db: -4 })], db: 0, pan: 0.15 },
     o: { layers: [rec('brk.open', { len: 0.16, eq: [hp(4500)] })], db: 0, pan: -0.12, choke: ['h'] },
     z: { layers: [rec('perc.shaker2', { eq: [hp(3500)] })], db: 0, pan: -0.35 },
     p: { layers: [rec('punk.side', { semi: 4, len: 0.09 })], db: 0, pan: 0.42 }
@@ -272,7 +271,7 @@ export const BANDS = [
     }
   },
   {
-    id: 'gloss', kit: 'pop', ...kpopMix, sounds: { s: { layers: [rec('punk.snare', { semi: 1, len: 0.3 }), made(sr => V.clap(sr, { hz: 1500, tail: 0.07 }), { db: -4 })], db: 0 }, p: { layers: [rec('perc.conga2')], db: 0, pan: 0.4 } }, parts: {
+    id: 'gloss', kit: 'pop', ...kpopMix, sounds: { s: { layers: [rec('punk.snare', { semi: 1, len: 0.3 }), made((V, sr) => V.clap(sr, { hz: 1500, tail: 0.07 }), { db: -4 })], db: 0 }, p: { layers: [rec('perc.conga2')], db: 0, pan: 0.4 } }, parts: {
       ...kpopDrums,
       bass: bassGuitar(),
       chords: [chops({ lv: -21, pan: 0.35 }), rhodes({ lv: -22.5, duck: 0.3, plate: -18, pan: -0.25 })],

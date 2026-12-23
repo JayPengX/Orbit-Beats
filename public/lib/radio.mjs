@@ -10,6 +10,7 @@
 
 import { makeRng, STYLE_ORDER } from '../engine.mjs';
 import { SONGS, factsOf, tempoOf } from './writer.mjs';
+import { titleAt } from './titles.mjs';
 
 export const RADIO_SR = 32000;
 export const NEW = 1e9;
@@ -98,7 +99,8 @@ const TRIES = 80;
 // { seed, mood, style }: the song after `recent` (what played lately, oldest first: songs, or just their genres).
 // The genre: one of the mood's, not heard in the last few, of another kind and another tempo than the last. Then, of
 // many songs of it, the one that shares least with what was heard: another tune than the last twenty, another band
-// than the genre's last three, other chords, another tempo, key and form. (The first looked at is `seed` itself.)
+// than the genre's last three, other chords, another tempo, key and form; and never a title of the last twenty. (The
+// first looked at is `seed` itself.)
 export function radioPick(mood, recent = [], seed = newSeed(), station = null) {
   const R = makeRng(seed), styles = station ? stationStyles({ mood, ...station }) : moodStyles(mood), under = MOODS[mood] || /^style:/.test(mood) ? mood : 'all';
   const past = recent.map(x => (typeof x === 'string' ? x : x?.style)).filter(Boolean), last = past.at(-1), was = songOf(recent.at(-1));
@@ -112,6 +114,7 @@ export function radioPick(mood, recent = [], seed = newSeed(), station = null) {
   const style = pool.find(s => (at -= weight(s)) < 0) || pool.at(-1);
 
   const heard = recent.slice(-MEMORY).map(songOf).filter(Boolean).reverse(), own = heard.filter(f => f.style === style);
+  const titles = new Set(recent.slice(-MEMORY).filter(x => x?.seed != null).map(x => titleAt(x.seed)));
   // (How many songs ago: 1 the last one.)
   const ago = (list, same) => { const i = list.findIndex(same); return i < 0 ? Infinity : i + 1; };
   const score = f =>
@@ -121,7 +124,7 @@ export function radioPick(mood, recent = [], seed = newSeed(), station = null) {
   const MOST = 2 * MEMORY + 24 + 8 + 14;
   let best = null;
   for (let k = 0; k < TRIES && !(best?.n >= MOST); k++) {
-    const s = k || isOld(seed) ? newSeed(R.random) : seed, n = score(songOf({ seed: s, style }));
+    const s = k || isOld(seed) ? newSeed(R.random) : seed, n = score(songOf({ seed: s, style })) - (titles.has(titleAt(s)) ? MOST : 0);
     if (!best || n > best.n) best = { s, n };
   }
   return { seed: best.s, mood: under, style };

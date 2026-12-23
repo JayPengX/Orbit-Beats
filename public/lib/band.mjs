@@ -123,7 +123,7 @@ function kitOf(kit, sr, beat) {
         s = drum(takes[k % takes.length], sr);
         if (l.semi) { const r = 2 ** (l.semi / 12); s = { L: reel(s.L, r, 60, 0.01, sr), R: reel(s.R, r, 60, 0.01, sr) }; }
       } else {
-        const q = l.made(sr, beat, l.of && drum(hitsAt(l.of, 1)[0], sr));
+        const q = l.made(V, sr, beat, l.of && drum(hitsAt(l.of, 1)[0], sr));
         s = { L: q.L.slice(), R: q.R === q.L ? q.L.slice() : q.R.slice() };
       }
       if (l.eq) T.eqBoth(s.L, s.R, sr, l.eq);

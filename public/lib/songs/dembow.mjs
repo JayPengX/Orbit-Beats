@@ -2,7 +2,6 @@
 
 import { chain, tune, chordsOver } from './book.mjs';
 import { page, pair, second, bandOf, bound, laid, hands, clear, told } from './page.mjs';
-import * as V from '../tones.mjs';
 import { FX, hp, pk, rec, made, pluck, air, rhodes, sub, body, sung, picked, machine, mix, grand, nylon, marimba, boom808, strings, silk } from './rack.mjs';
 
 // ---- What it is made of ----
@@ -145,17 +144,17 @@ const KITS = {
   // A tight club kick; a snare that is half drum, half stick.
   club: {
     ...FX,
-    k: { layers: [made(sr => V.thump(sr, { top: 190, end: 50, fall: 0.022, hold: 0.05, len: 0.1, click: 0.45, drive: 1.4 })), rec('brk.kick', { db: -9, eq: [hp(900)], len: 0.1 })], db: 0 },
-    s: { layers: [made(sr => V.crack(sr, { hz: 238, body: 0.9, tone: 0.055, noise: 0.5, tail: 0.065, bright: 0.6 })), rec('punk.side', { semi: 1, db: -4 }), rec('brk.snare', { semi: 4, len: 0.11, db: -7, eq: [hp(300)] })], db: 0 },
+    k: { layers: [made((V, sr) => V.thump(sr, { top: 190, end: 50, fall: 0.022, hold: 0.05, len: 0.1, click: 0.45, drive: 1.4 })), rec('brk.kick', { db: -9, eq: [hp(900)], len: 0.1 })], db: 0 },
+    s: { layers: [made((V, sr) => V.crack(sr, { hz: 238, body: 0.9, tone: 0.055, noise: 0.5, tail: 0.065, bright: 0.6 })), rec('punk.side', { semi: 1, db: -4 }), rec('brk.snare', { semi: 4, len: 0.11, db: -7, eq: [hp(300)] })], db: 0 },
     x: { layers: [rec('punk.tomH', { semi: 9, len: 0.13, eq: [hp(260)] }), rec('tr808.rim', { db: -6 })], db: -1, pan: 0.12 },
-    h: { layers: [made(sr => V.tick(sr, { d: 0.018, hz: 7600 }))], db: -1, pan: 0.15 }, o: { layers: [made(sr => V.tick(sr, { d: 0.075, hz: 6900 })), rec('brk.open', { db: -4, len: 0.2, eq: [hp(4500)] })], db: 0, pan: -0.1, choke: ['h'] },
+    h: { layers: [made((V, sr) => V.tick(sr, { d: 0.018, hz: 7600 }))], db: -1, pan: 0.15 }, o: { layers: [made((V, sr) => V.tick(sr, { d: 0.075, hz: 6900 })), rec('brk.open', { db: -4, len: 0.2, eq: [hp(4500)] })], db: 0, pan: -0.1, choke: ['h'] },
     z: { layers: [rec('perc.shaker2', { eq: [hp(3500)] })], db: 0, pan: -0.35 }, p: { layers: [rec('perc.bongo1')], db: -1, pan: 0.36 }, q: { layers: [rec('perc.conga2')], db: 0, pan: -0.3 }, t: { layers: [rec('punk.tomH', { semi: 6, len: 0.3 })], db: 0, pan: 0.2 }
   },
   // Rounder, for the slower ones.
   casa: {
     ...FX,
-    k: { layers: [made(sr => V.thump(sr, { top: 150, end: 46, fall: 0.028, hold: 0.06, len: 0.13, click: 0.25, drive: 1 })), rec('brk.kick', { db: -9, eq: [hp(700)], len: 0.12 })], db: 0 },
-    s: { layers: [rec('brk.snare', { semi: 3, len: 0.15, eq: [hp(220)] }), rec('tr808.rim', { db: -5 }), made(sr => V.clap(sr, { hz: 1500, tail: 0.05 }), { db: -8 })], db: 0 },
+    k: { layers: [made((V, sr) => V.thump(sr, { top: 150, end: 46, fall: 0.028, hold: 0.06, len: 0.13, click: 0.25, drive: 1 })), rec('brk.kick', { db: -9, eq: [hp(700)], len: 0.12 })], db: 0 },
+    s: { layers: [rec('brk.snare', { semi: 3, len: 0.15, eq: [hp(220)] }), rec('tr808.rim', { db: -5 }), made((V, sr) => V.clap(sr, { hz: 1500, tail: 0.05 }), { db: -8 })], db: 0 },
     x: { layers: [rec('punk.side', { semi: 2 }), rec('tr808.rim', { db: -8 })], db: -1, pan: 0.1 },
     h: { layers: [rec('brk.hat', { len: 0.05, eq: [hp(4500)] })], db: -1, pan: 0.15 }, o: { layers: [rec('brk.open', { len: 0.2, eq: [hp(4200)] })], db: 0, pan: -0.1, choke: ['h'] },
     z: { layers: [rec('perc.shaker1', { eq: [hp(3500)] })], db: 0, pan: -0.35 }, p: { layers: [rec('perc.bongo2')], db: -1, pan: 0.36 }, q: { layers: [rec('perc.conga1')], db: 0, pan: -0.3 }, t: { layers: [rec('punk.tomH', { semi: 6, len: 0.3 })], db: 0, pan: 0.2 }

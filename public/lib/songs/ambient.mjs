@@ -1,7 +1,6 @@
 // Ambient: no beat, only a slow clock. Chords that breathe two bars each, a figure turning over quietly, and a tune of a few long notes that comes back like a thought.
 
 import { chain, tune, chordsOver } from './book.mjs';
-import * as V from '../tones.mjs';
 import { page, pair, bandsOf, bound, deep, formOf, laid, hands, clear, told } from './page.mjs';
 import { FX, hp, lp, pk, hi, lo, made, needle, rhodes, picked, mix, grand, vibes, nylon, felt, flute, strings, fm } from './rack.mjs';
 
@@ -88,7 +87,7 @@ export function write(R, ask) {
 // ---- Its kit ----
 
 // (Nothing to hit: only the shore.)
-const KITS = { shore: { ...FX, dust: { layers: [made((sr, beat) => V.surf((beat * 16) / sr, sr))], db: 0 } } };
+const KITS = { shore: { ...FX, dust: { layers: [made((V, sr, beat) => V.surf((beat * 16) / sr, sr))], db: 0 } } };
 
 // ---- Its bands ----
 

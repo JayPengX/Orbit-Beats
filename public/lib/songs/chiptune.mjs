@@ -2,7 +2,6 @@
 
 import { chain, tune, chordsOver } from './book.mjs';
 import { page, pair, second, bandOf, bound, formOf, laid, hands, clear, told } from './page.mjs';
-import * as V from '../tones.mjs';
 import { FX, hp, lp, pk, hi, lo, made, air, sub, body, machine, mix, marimba } from './rack.mjs';
 
 // ---- What it is made of ----
@@ -108,17 +107,17 @@ export function write(R, ask) {
 // ---- Its kits ----
 
 // The chip has one voice for drums, noise; here it is a little rounder, and the kick is a triangle falling.
-const noise = (more = {}) => made(sr => V.crack(sr, { hz: 210, body: 0.55, tone: 0.045, noise: 0.75, tail: 0.075, bright: 0.2, ...more }));
+const noise = (more = {}) => made((V, sr) => V.crack(sr, { hz: 210, body: 0.55, tone: 0.045, noise: 0.75, tail: 0.075, bright: 0.2, ...more }));
 const KITS = {
   chip: {
     ...FX,
-    k: { layers: [made(sr => V.thump(sr, { top: 260, end: 58, fall: 0.026, hold: 0.03, len: 0.07, click: 0.15, drive: 0.8 }))], db: 0 }, s: { layers: [noise()], eq: [lp(7000)], db: 0 },
-    h: { layers: [made(sr => V.tick(sr, { d: 0.014, hz: 6800, tone: 0.1 }))], eq: [lp(9500)], db: 0, pan: 0.12 }, o: { layers: [made(sr => V.tick(sr, { d: 0.06, hz: 6200, tone: 0.1 }))], eq: [lp(9000)], db: 0, pan: 0.12, choke: ['h'] }
+    k: { layers: [made((V, sr) => V.thump(sr, { top: 260, end: 58, fall: 0.026, hold: 0.03, len: 0.07, click: 0.15, drive: 0.8 }))], db: 0 }, s: { layers: [noise()], eq: [lp(7000)], db: 0 },
+    h: { layers: [made((V, sr) => V.tick(sr, { d: 0.014, hz: 6800, tone: 0.1 }))], eq: [lp(9500)], db: 0, pan: 0.12 }, o: { layers: [made((V, sr) => V.tick(sr, { d: 0.06, hz: 6200, tone: 0.1 }))], eq: [lp(9000)], db: 0, pan: 0.12, choke: ['h'] }
   },
   crunch: {
     ...FX,
-    k: { layers: [made(sr => V.thump(sr, { top: 210, end: 52, fall: 0.022, hold: 0.045, len: 0.09, click: 0.3, drive: 1.4 }))], db: 0 }, s: { layers: [noise({ hz: 185, tail: 0.1 }), made(sr => V.clap(sr, { hz: 1250, tail: 0.08 }), { db: -7 })], eq: [lp(7500)], db: 0 },
-    h: { layers: [made(sr => V.tick(sr, { d: 0.018, hz: 7200, tone: 0.2 }))], eq: [lp(10000)], db: 0, pan: 0.12 }, o: { layers: [made(sr => V.tick(sr, { d: 0.07, hz: 6500, tone: 0.2 }))], eq: [lp(9500)], db: 0, pan: 0.12, choke: ['h'] }
+    k: { layers: [made((V, sr) => V.thump(sr, { top: 210, end: 52, fall: 0.022, hold: 0.045, len: 0.09, click: 0.3, drive: 1.4 }))], db: 0 }, s: { layers: [noise({ hz: 185, tail: 0.1 }), made((V, sr) => V.clap(sr, { hz: 1250, tail: 0.08 }), { db: -7 })], eq: [lp(7500)], db: 0 },
+    h: { layers: [made((V, sr) => V.tick(sr, { d: 0.018, hz: 7200, tone: 0.2 }))], eq: [lp(10000)], db: 0, pan: 0.12 }, o: { layers: [made((V, sr) => V.tick(sr, { d: 0.07, hz: 6500, tone: 0.2 }))], eq: [lp(9500)], db: 0, pan: 0.12, choke: ['h'] }
   }
 };
 

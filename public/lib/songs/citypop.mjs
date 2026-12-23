@@ -2,7 +2,6 @@
 
 import { chain, tune, chordsOver } from './book.mjs';
 import { page, pair, second, bandsOf, bound, laid, hands, clear, told } from './page.mjs';
-import * as V from '../tones.mjs';
 import { FX, hp, lp, pk, hi, lo, rec, made, air, rhodes, sung, picked, bassGuitar, chops, drummer, mix, grand, vibes, nylon, flute, strings, silk, cp80, fm } from './rack.mjs';
 import { GROOVES, FILLS } from '../grooves.mjs';
 
@@ -117,8 +116,8 @@ const KITS = {
   // A studio kit from the early eighties: dry, close, a fat snare.
   studio: {
     ...FX,
-    k: { layers: [rec('brk.kick', { eq: [hp(35), pk(70, 2, 1), pk(3200, 3, 1)] }), made(sr => V.thump(sr, { top: 130, end: 52, fall: 0.026, hold: 0.035, len: 0.09, click: 0.15, drive: 0.7 }), { db: -4 })], db: 0 },
-    s: { layers: [rec('brk.snare', { eq: [hp(130), pk(210, 3, 1), pk(4200, 2, 0.9)] }), made(sr => V.clap(sr, { hz: 1350, tail: 0.08 }), { db: -11 })], db: 0 }, x: { layers: [rec('brk.side')], db: -2 },
+    k: { layers: [rec('brk.kick', { eq: [hp(35), pk(70, 2, 1), pk(3200, 3, 1)] }), made((V, sr) => V.thump(sr, { top: 130, end: 52, fall: 0.026, hold: 0.035, len: 0.09, click: 0.15, drive: 0.7 }), { db: -4 })], db: 0 },
+    s: { layers: [rec('brk.snare', { eq: [hp(130), pk(210, 3, 1), pk(4200, 2, 0.9)] }), made((V, sr) => V.clap(sr, { hz: 1350, tail: 0.08 }), { db: -11 })], db: 0 }, x: { layers: [rec('brk.side')], db: -2 },
     h: { layers: [rec('brk.hat', { len: 0.09, eq: [hp(3000), hi(9000, 1.5)] })], db: 0, pan: 0.22 }, o: { layers: [rec('brk.open', { len: 0.3, eq: [hp(3000)] })], db: -1, pan: 0.22, choke: ['h', 'p', 'o'] }, p: { layers: [rec('brk.pedal', { len: 0.08, eq: [hp(2500)] })], db: -4, pan: 0.22 },
     r: { layers: [rec('brk.ride', { len: 0.6 })], db: -4, pan: -0.25 }, b: { layers: [rec('brk.ride', { len: 0.6 })], db: -4, pan: -0.25 }, c: { layers: [rec('punk.crash', { eq: [hp(400)] })], db: -3, pan: -0.2 }, d: { layers: [rec('brk.crash', { eq: [hp(400)] })], db: -3, pan: 0.2 },
     t: { layers: [rec('brk.tomM', { semi: 4 })], db: 0, pan: 0.28 }, m: { layers: [rec('brk.tomM', { semi: 1 })], db: 0, pan: 0.05 }, f: { layers: [rec('brk.tomL')], db: 0, pan: -0.25 },

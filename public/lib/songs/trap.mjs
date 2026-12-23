@@ -2,7 +2,6 @@
 
 import { chain, tune, chordsOver } from './book.mjs';
 import { page, pair, second, bandOf, bound, laid, hands, clear, told } from './page.mjs';
-import * as V from '../tones.mjs';
 import { FX, hp, pk, hi, lo, rec, made, pluck, air, rhodes, sung, picked, machine, mix, grand, nylon, felt, flute, zither, strings, silk, boom808 } from './rack.mjs';
 
 // ---- What it is made of ----
@@ -123,18 +122,18 @@ const KITS = {
   // A short kick that leaves room for its long note, a clap with a snare inside, thin fast hats.
   trap: {
     ...FX,
-    k: { layers: [made(sr => V.thump(sr, { top: 220, end: 52, fall: 0.018, hold: 0.03, len: 0.06, click: 0.5, drive: 1.6 })), rec('brk.kick', { db: -8, eq: [hp(600)], len: 0.08 })], db: 0 },
-    s: { layers: [made(sr => V.clap(sr, { hz: 1450, tail: 0.12 })), made(sr => V.crack(sr, { hz: 205, body: 0.8, tone: 0.06, noise: 0.6, tail: 0.1, bright: 0.7 }), { db: -2 }), rec('brk.snare', { db: -8, len: 0.14, eq: [hp(250)] })], db: 0 },
-    h: { layers: [made(sr => V.tick(sr, { d: 0.013, hz: 8000, tone: 0.5 })), rec('tr808.hh', { db: -4, len: 0.04, eq: [hp(5000)] })], db: 0, pan: 0.12 },
-    o: { layers: [made(sr => V.tick(sr, { d: 0.09, hz: 7000 })), rec('tr808.oh', { db: -4, len: 0.3, eq: [hp(4500)] })], db: 0, pan: -0.12, choke: ['h'] },
-    p: { layers: [rec('tr808.rim', { eq: [hp(500)] })], db: 0, pan: 0.4 }, q: { layers: [made(sr => V.snap(sr))], db: -2, pan: -0.35 }
+    k: { layers: [made((V, sr) => V.thump(sr, { top: 220, end: 52, fall: 0.018, hold: 0.03, len: 0.06, click: 0.5, drive: 1.6 })), rec('brk.kick', { db: -8, eq: [hp(600)], len: 0.08 })], db: 0 },
+    s: { layers: [made((V, sr) => V.clap(sr, { hz: 1450, tail: 0.12 })), made((V, sr) => V.crack(sr, { hz: 205, body: 0.8, tone: 0.06, noise: 0.6, tail: 0.1, bright: 0.7 }), { db: -2 }), rec('brk.snare', { db: -8, len: 0.14, eq: [hp(250)] })], db: 0 },
+    h: { layers: [made((V, sr) => V.tick(sr, { d: 0.013, hz: 8000, tone: 0.5 })), rec('tr808.hh', { db: -4, len: 0.04, eq: [hp(5000)] })], db: 0, pan: 0.12 },
+    o: { layers: [made((V, sr) => V.tick(sr, { d: 0.09, hz: 7000 })), rec('tr808.oh', { db: -4, len: 0.3, eq: [hp(4500)] })], db: 0, pan: -0.12, choke: ['h'] },
+    p: { layers: [rec('tr808.rim', { eq: [hp(500)] })], db: 0, pan: 0.4 }, q: { layers: [made((V, sr) => V.snap(sr))], db: -2, pan: -0.35 }
   },
   // Drier and deeper.
   cellar: {
     ...FX,
-    k: { layers: [made(sr => V.thump(sr, { top: 170, end: 48, fall: 0.022, hold: 0.035, len: 0.07, click: 0.3, drive: 1.2 })), rec('tr808.bd', { db: -8, len: 0.1, eq: [hp(120)] })], db: 0 },
-    s: { layers: [rec('punk.snare', { semi: 2, len: 0.16, eq: [hp(200)] }), made(sr => V.clap(sr, { hz: 1200, tail: 0.1, seed: 8 }), { db: -1 })], db: 0 },
-    h: { layers: [rec('tr808.hh', { len: 0.05, eq: [hp(4500)] }), made(sr => V.tick(sr, { d: 0.011, hz: 8600, tone: 0.35 }), { db: -3 })], db: 0, pan: 0.12 },
+    k: { layers: [made((V, sr) => V.thump(sr, { top: 170, end: 48, fall: 0.022, hold: 0.035, len: 0.07, click: 0.3, drive: 1.2 })), rec('tr808.bd', { db: -8, len: 0.1, eq: [hp(120)] })], db: 0 },
+    s: { layers: [rec('punk.snare', { semi: 2, len: 0.16, eq: [hp(200)] }), made((V, sr) => V.clap(sr, { hz: 1200, tail: 0.1, seed: 8 }), { db: -1 })], db: 0 },
+    h: { layers: [rec('tr808.hh', { len: 0.05, eq: [hp(4500)] }), made((V, sr) => V.tick(sr, { d: 0.011, hz: 8600, tone: 0.35 }), { db: -3 })], db: 0, pan: 0.12 },
     o: { layers: [rec('tr808.oh', { len: 0.32, eq: [hp(4500)] })], db: 0, pan: -0.12, choke: ['h'] },
     p: { layers: [rec('perc.claves1', { semi: -5, eq: [hp(400)] })], db: -1, pan: 0.4 }, q: { layers: [rec('perc.shaker1', { eq: [hp(3000)] })], db: -3, pan: -0.35 }
   }

@@ -2,7 +2,6 @@
 
 import { loop, chordsOver, under } from './book.mjs';
 import { page, pair, bandOf, bound, laid, marks, hits, HARD, deep, stepUnder, below, LETTERS, told } from './page.mjs';
-import * as V from '../tones.mjs';
 import { FX, pickBass, hp, pk, hi, rec, made } from './rack.mjs';
 import { GROOVES, FILLS, hitsOf } from '../grooves.mjs';
 
@@ -146,10 +145,10 @@ const KITS = {
   // Punk: a real kit, close, with a made kick, snare and hat under its own for the punch and the clean top.
   punk: {
     ...FX,
-    k: { layers: [rec('punk.kick', { eq: [pk(70, 3), pk(380, -8, 0.8), pk(3500, 5, 0.9)], len: 0.3 }), made(sr => V.thump(sr, { top: 190, end: 58, fall: 0.02, hold: 0.04, len: 0.08, click: 0.3, drive: 1.2 }), { db: -2 })], db: 0 },
-    s: { layers: [rec('punk.snare', { eq: [hp(120), pk(220, 3), pk(600, -5, 0.9), pk(5000, 3, 0.8)], len: 0.35 }), made(sr => V.crack(sr, { hz: 200, body: 0.8, tone: 0.08, noise: 0.7, tail: 0.11, bright: 0.6 }), { db: -3 }), made(sr => V.clap(sr, { hz: 1500, tail: 0.06, seed: 6 }), { db: -10 })], db: 0 }, x: { layers: [rec('punk.side')], db: -2 },
-    h: { layers: [made(sr => V.tick(sr, { d: 0.022, hz: 7200 })), rec('punk.hat', { db: -5, len: 0.09, eq: [hp(4000)] })], db: 0, pan: -0.22 }, p: { layers: [made(sr => V.tick(sr, { d: 0.018, hz: 7600 })), rec('punk.pedal', { db: -5, len: 0.08, eq: [hp(4000)] })], db: -4, pan: -0.22 },
-    o: { layers: [made(sr => V.tick(sr, { d: 0.085, hz: 6800 })), rec('punk.slosh', { db: -4, len: 0.4, eq: [hp(3500)] })], db: 0, pan: -0.22, choke: ['h', 'p', 'o'] },
+    k: { layers: [rec('punk.kick', { eq: [pk(70, 3), pk(380, -8, 0.8), pk(3500, 5, 0.9)], len: 0.3 }), made((V, sr) => V.thump(sr, { top: 190, end: 58, fall: 0.02, hold: 0.04, len: 0.08, click: 0.3, drive: 1.2 }), { db: -2 })], db: 0 },
+    s: { layers: [rec('punk.snare', { eq: [hp(120), pk(220, 3), pk(600, -5, 0.9), pk(5000, 3, 0.8)], len: 0.35 }), made((V, sr) => V.crack(sr, { hz: 200, body: 0.8, tone: 0.08, noise: 0.7, tail: 0.11, bright: 0.6 }), { db: -3 }), made((V, sr) => V.clap(sr, { hz: 1500, tail: 0.06, seed: 6 }), { db: -10 })], db: 0 }, x: { layers: [rec('punk.side')], db: -2 },
+    h: { layers: [made((V, sr) => V.tick(sr, { d: 0.022, hz: 7200 })), rec('punk.hat', { db: -5, len: 0.09, eq: [hp(4000)] })], db: 0, pan: -0.22 }, p: { layers: [made((V, sr) => V.tick(sr, { d: 0.018, hz: 7600 })), rec('punk.pedal', { db: -5, len: 0.08, eq: [hp(4000)] })], db: -4, pan: -0.22 },
+    o: { layers: [made((V, sr) => V.tick(sr, { d: 0.085, hz: 6800 })), rec('punk.slosh', { db: -4, len: 0.4, eq: [hp(3500)] })], db: 0, pan: -0.22, choke: ['h', 'p', 'o'] },
     r: { layers: [rec('punk.ride', { eq: [hp(1200), pk(3000, -3, 0.9)], len: 0.6 })], db: -2, pan: 0.32 }, b: { layers: [rec('punk.bell', { eq: [hp(900)], len: 0.6 })], db: -2, pan: 0.32 }, c: { layers: [rec('punk.crash', { eq: [hp(700), pk(3000, -3, 0.8)] })], db: 0, pan: -0.2 }, d: { layers: [rec('punk.crash2', { eq: [hp(700), pk(3000, -3, 0.8)] })], db: 0, pan: 0.25 },
     t: { layers: [rec('punk.tomH', { eq: [pk(450, -5, 0.8)] })], db: 0, pan: -0.2 }, m: { layers: [rec('punk.tomM', { eq: [pk(420, -5, 0.8)] })], db: 0, pan: 0.08 }, f: { layers: [rec('punk.tomL', { eq: [pk(380, -5, 0.8)] })], db: 0, pan: 0.34 }
   }

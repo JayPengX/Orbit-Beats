@@ -2,7 +2,6 @@
 
 import { chain, tune, chordsOver } from './book.mjs';
 import { page, pair, second, bandOf, bound, formOf, laid, hands, clear, told } from './page.mjs';
-import * as V from '../tones.mjs';
 import { FX, hp, pk, hi, lo, rec, made, saws, pluck, air, sung, picked, sub, body, machine, mix, fm, felt } from './rack.mjs';
 
 // ---- What it is made of ----
@@ -121,22 +120,22 @@ export function write(R, ask) {
 
 // ---- Its kits ----
 
-const TOM = (semi, pan) => ({ layers: [made(sr => V.thump(sr, { top: 300 * 2 ** (semi / 12), end: 92 * 2 ** (semi / 12), fall: 0.06, hold: 0.05, len: 0.1, click: 0.1, drive: 0.7 })), made(sr => V.gated(sr, { hz: 120 * 2 ** (semi / 12), secs: 0.2, body: 0.3, noise: 0.3 }), { db: -10 })], db: 0, pan });
+const TOM = (semi, pan) => ({ layers: [made((V, sr) => V.thump(sr, { top: 300 * 2 ** (semi / 12), end: 92 * 2 ** (semi / 12), fall: 0.06, hold: 0.05, len: 0.1, click: 0.1, drive: 0.7 })), made((V, sr) => V.gated(sr, { hz: 120 * 2 ** (semi / 12), secs: 0.2, body: 0.3, noise: 0.3 }), { db: -10 })], db: 0, pan });
 const KITS = {
   // The drum computer of 1984 and its shut room.
   gate: {
     ...FX,
-    k: { layers: [made(sr => V.thump(sr, { top: 190, end: 50, fall: 0.024, hold: 0.05, len: 0.1, click: 0.45, drive: 1.3 })), rec('punk.kick', { db: -10, eq: [hp(1000)], len: 0.12 })], db: 0 },
-    s: { layers: [made(sr => V.gated(sr, { secs: 0.24 })), rec('brk.snare', { semi: -1, db: -5, len: 0.2 })], db: 0 },
-    h: { layers: [made(sr => V.tick(sr, { d: 0.02, hz: 8000, tone: 0.35 })), rec('electro.hh', { db: -5, len: 0.06, eq: [hp(5000)] })], db: 0, pan: 0.15 }, o: { layers: [made(sr => V.tick(sr, { d: 0.1, hz: 7000 })), rec('electro.oh', { db: -5, len: 0.28, eq: [hp(4500)] })], db: 0, pan: 0.15, choke: ['h'] },
-    p: { layers: [made(sr => V.clap(sr, { hz: 1300, tail: 0.1 }))], db: 0, pan: -0.25 }, t: TOM(7, 0.35), m: TOM(3, 0), f: TOM(-2, -0.35)
+    k: { layers: [made((V, sr) => V.thump(sr, { top: 190, end: 50, fall: 0.024, hold: 0.05, len: 0.1, click: 0.45, drive: 1.3 })), rec('punk.kick', { db: -10, eq: [hp(1000)], len: 0.12 })], db: 0 },
+    s: { layers: [made((V, sr) => V.gated(sr, { secs: 0.24 })), rec('brk.snare', { semi: -1, db: -5, len: 0.2 })], db: 0 },
+    h: { layers: [made((V, sr) => V.tick(sr, { d: 0.02, hz: 8000, tone: 0.35 })), rec('electro.hh', { db: -5, len: 0.06, eq: [hp(5000)] })], db: 0, pan: 0.15 }, o: { layers: [made((V, sr) => V.tick(sr, { d: 0.1, hz: 7000 })), rec('electro.oh', { db: -5, len: 0.28, eq: [hp(4500)] })], db: 0, pan: 0.15, choke: ['h'] },
+    p: { layers: [made((V, sr) => V.clap(sr, { hz: 1300, tail: 0.1 }))], db: 0, pan: -0.25 }, t: TOM(7, 0.35), m: TOM(3, 0), f: TOM(-2, -0.35)
   },
   // Drier and darker.
   night: {
     ...FX,
-    k: { layers: [made(sr => V.thump(sr, { top: 165, end: 47, fall: 0.026, hold: 0.055, len: 0.11, click: 0.3, drive: 1.1 }))], db: 0 },
-    s: { layers: [made(sr => V.gated(sr, { hz: 160, secs: 0.17, bright: 0.2 })), made(sr => V.clap(sr, { hz: 1200, tail: 0.1 }), { db: -5 })], db: 0 },
-    h: { layers: [made(sr => V.tick(sr, { d: 0.016, hz: 7600, tone: 0.3 }))], db: 0, pan: 0.15 }, o: { layers: [made(sr => V.tick(sr, { d: 0.08, hz: 6600 }))], db: 0, pan: 0.15, choke: ['h'] },
+    k: { layers: [made((V, sr) => V.thump(sr, { top: 165, end: 47, fall: 0.026, hold: 0.055, len: 0.11, click: 0.3, drive: 1.1 }))], db: 0 },
+    s: { layers: [made((V, sr) => V.gated(sr, { hz: 160, secs: 0.17, bright: 0.2 })), made((V, sr) => V.clap(sr, { hz: 1200, tail: 0.1 }), { db: -5 })], db: 0 },
+    h: { layers: [made((V, sr) => V.tick(sr, { d: 0.016, hz: 7600, tone: 0.3 }))], db: 0, pan: 0.15 }, o: { layers: [made((V, sr) => V.tick(sr, { d: 0.08, hz: 6600 }))], db: 0, pan: 0.15, choke: ['h'] },
     p: { layers: [rec('tr808.rim', { eq: [hp(450)] })], db: 0, pan: -0.3 }, t: TOM(5, 0.35), m: TOM(1, 0), f: TOM(-4, -0.35)
   }
 };

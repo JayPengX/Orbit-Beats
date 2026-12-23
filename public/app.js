@@ -9,7 +9,7 @@
 // offline; the Orbit Pass keeps the settings, each kit's tempo and roles
 // and the styles you keep (your taste); the sound never leaves the phone.
 import './testing.mjs';
-import { recordings, setKits, soundsOf } from './lib/sampleload.mjs';
+import { pickHere, recordings, setKits, soundsOf } from './lib/sampleload.mjs';
 import { withKit } from './lib/samples.mjs';
 import { orbitSession, storedAccount, topActions, installGate, watchUpdates, keepOffline, tabBar, ask } from '#kit/orbit.mjs';
 import * as kit from '#kit/orbit.mjs';
@@ -36,10 +36,10 @@ import { mountJam, readSet, setCover } from './lib/jamview.mjs';
 import { specOf, setOf } from './lib/jamset.mjs';
 import { W, en, lang } from './lib/lang.mjs';
 import { shows, levelCss, makeSettings, makeWith, easyMood, EASY_MOODS } from './lib/easy.mjs';
+import { titleOf } from './lib/titles.mjs';
 import { MOODS, newSeed, radioId, radioPick, seedFrom, songOf, trackSpec, versionOf, isOld } from './lib/radio.mjs';
 import { tasteFrom, grooveItem, LISTEN_DONE, LISTEN_SKIP, LISTENED_OLD, oldListening } from './lib/listen.mjs';
 import { mountRadio } from './lib/radioview.mjs';
-import { mountGame } from './lib/gameview.mjs';
 import { recordsOf } from './lib/game.mjs';
 import { TERM_ORDER, TOUR, EXAMPLES, term, info } from './lib/help.mjs';
 import { CREDITS } from './lib/credits.mjs';
@@ -56,52 +56,8 @@ import { LENGTH_MIN, LENGTH_MAX, LENGTH_STEP, LENGTH_PRESETS, askedPlan, clampLe
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const MAX_SONGS = 30;
-// A key as words: "A 小調", "E♭ major".
-// Each song's title, from its seed: two words that go together (霓虹夜行, Neon Drive), or now
-// and then a whole phrase (別說晚安, Don't Say Goodnight). Over two thousand in all.
-const TITLE_A = [
-  ['霓虹', 'Neon'], ['午夜', 'Midnight'], ['潮汐', 'Tidal'], ['微光', 'Glow'], ['星塵', 'Stardust'], ['熱浪', 'Heatwave'], ['晨霧', 'Morning'], ['雨季', 'Rainy'],
-  ['海風', 'Sea'], ['黃昏', 'Golden'], ['冷焰', 'Cold'], ['銀河', 'Galaxy'], ['街角', 'Corner'], ['迴旋', 'Spiral'], ['心跳', 'Heart'], ['低語', 'Whisper'],
-  ['遠方', 'Faraway'], ['電光', 'Electric'], ['月色', 'Moonlit'], ['沙漠', 'Desert'], ['夏日', 'Summer'], ['冬夜', 'Winter'], ['琥珀', 'Amber'], ['紫色', 'Violet'],
-  ['玻璃', 'Glass'], ['天鵝絨', 'Velvet'], ['絲綢', 'Silk'], ['鉻金', 'Chrome'], ['極光', 'Aurora'], ['彗星', 'Comet'], ['城市', 'City'], ['屋頂', 'Rooftop'],
-  ['地鐵', 'Subway'], ['高速', 'Highway'], ['港口', 'Harbor'], ['島嶼', 'Island'], ['森林', 'Forest'], ['野火', 'Wildfire'], ['寂靜', 'Silent'], ['無重力', 'Weightless'],
-  ['秘密', 'Hidden'], ['失眠', 'Sleepless'], ['甜蜜', 'Sugar'], ['蜜桃', 'Peach'], ['檸檬', 'Lemon'], ['薄荷', 'Mint'], ['咖啡', 'Coffee'], ['日落', 'Sunset'],
-  ['破曉', 'Daybreak'], ['光速', 'Lightspeed'], ['磁浮', 'Magnetic'], ['數位', 'Digital'], ['類比', 'Analog'], ['復古', 'Retro'], ['永恆', 'Forever'], ['最後', 'Last']
-];
-const TITLE_B = [
-  ['夜行', 'Drive'], ['漂流', 'Drift'], ['飛行', 'Flight'], ['狂想', 'Dream'], ['節拍', 'Groove'], ['之歌', 'Song'], ['派對', 'Party'], ['邊境', 'Border'],
-  ['旅程', 'Journey'], ['迷宮', 'Maze'], ['訊號', 'Signal'], ['脈搏', 'Pulse'], ['花火', 'Sparks'], ['引擎', 'Engine'], ['浪潮', 'Waves'], ['序曲', 'Prelude'],
-  ['回聲', 'Echo'], ['奔跑', 'Run'], ['慢舞', 'Sway'], ['密語', 'Secrets'], ['電台', 'Radio'], ['來信', 'Letters'], ['禮物', 'Gift'], ['天空', 'Sky'],
-  ['燈塔', 'Lighthouse'], ['公路', 'Road'], ['碎片', 'Pieces'], ['倒影', 'Mirror'], ['花園', 'Garden'], ['宇宙', 'Cosmos'], ['列車', 'Express'], ['漫步', 'Stroll'],
-  ['戀曲', 'Romance'], ['藍調', 'Blues'], ['煙火', 'Fireworks'], ['熱線', 'Hotline'], ['日記', 'Diary'], ['明信片', 'Postcard'], ['樂園', 'Paradise'], ['之心', 'Heart'],
-  ['軌道', 'Orbit'], ['風暴', 'Storm'], ['雨滴', 'Raindrops'], ['氣泡', 'Bubbles'], ['霓光', 'Lights'], ['舞池', 'Dancefloor'], ['時差', 'Jetlag'], ['盡頭', 'Horizon'],
-  ['頻率', 'Frequency'], ['迴路', 'Circuit'], ['幻影', 'Mirage'], ['輪廓', 'Silhouette'], ['溫度', 'Fever'], ['速度', 'Velocity'], ['季節', 'Season'], ['約定', 'Promise']
-];
-const TITLE_WHOLE = [
-  ['別說晚安', "Don't Say Goodnight"], ['再一次就好', 'Just One More'], ['今晚不回家', 'Not Going Home'], ['把燈關掉', 'Lights Off'], ['等你下班', 'After Your Shift'],
-  ['三點半的雨', '3:30 Rain'], ['不要停', "Don't Stop"], ['最後一班車', 'Last Train'], ['想你的時候', 'When I Miss You'], ['夏天還沒走', 'Summer Stays'],
-  ['走路回家', 'Walking Home'], ['窗外的海', 'Sea Outside'], ['慢慢來', 'Take It Slow'], ['晚風吹過', 'Evening Breeze'], ['你的名字', 'Your Name'],
-  ['留一盞燈', 'Leave a Light On'], ['我們的歌', 'Our Song'], ['起飛前', 'Before Takeoff'], ['天亮以前', 'Before Dawn'], ['一起跳舞', 'Dance With Me'],
-  ['城市睡了', 'City Asleep'], ['沒有地圖', 'No Map'], ['十七歲', 'Seventeen'], ['星期五', 'Friday'], ['星期天早上', 'Sunday Morning'],
-  ['冰淇淋融化', 'Melting Ice Cream'], ['打開收音機', 'Turn the Radio On'], ['在路上', 'On the Road'], ['兩個人', 'Just Us Two'], ['不想長大', 'Never Grow Up'],
-  ['跟著節奏', 'Follow the Beat'], ['好天氣', 'Good Weather'], ['像風一樣', 'Like the Wind'], ['往南開', 'Driving South'], ['月亮代班', 'Moon on Duty'],
-  ['迷路也好', 'Lost Is Fine'], ['第一千次', 'The Thousandth Time'], ['我在這裡', "I'm Right Here"], ['雨停了', 'Rain Stopped'], ['回到原點', 'Back to Start'],
-  ['你先睡', 'You Sleep First'], ['偷偷喜歡', 'Secret Crush'], ['頂樓的風', 'Rooftop Wind'], ['熱帶低壓', 'Tropical Low'], ['加速前進', 'Full Speed'],
-  ['一路順風', 'Safe Travels'], ['半夜的麵', 'Midnight Noodles'], ['時間暫停', 'Time Stands Still'], ['重新開始', 'Start Over'], ['夢的另一邊', 'Other Side of a Dream']
-];
-// (The seed is mixed first, so neighbouring seeds don't share a word.)
-const songTitle = seed => {
-  let x = Math.imul((seed >>> 0) ^ 0x9e3779b9, 0x85ebca6b) >>> 0;
-  x = Math.imul(x ^ (x >>> 13), 0xc2b2ae35) >>> 0;
-  x = (x ^ (x >>> 16)) >>> 0;
-  if (x % 7 === 0) {
-    const w = TITLE_WHOLE[Math.floor(x / 7) % TITLE_WHOLE.length];
-    return en ? w[1] : w[0];
-  }
-  const a = TITLE_A[(x >>> 3) % TITLE_A.length];
-  const b = TITLE_B[(x >>> 11) % TITLE_B.length];
-  return en ? `${a[1]} ${b[1]}` : `${a[0]}${b[0]}`;
-};
+// Each song's title, from its seed (lib/titles.mjs).
+const songTitle = seed => titleOf(seed)[en ? 1 : 0];
 const ICON = { play: icon('play'), pause: icon('pause'), heart: icon('heart'), hearted: icon('heart-fill'), more: icon('more') };
 document.documentElement.lang = en ? 'en' : 'zh-Hant';
 // The page's own words in English (each element's data-en; labels and placeholders too).
@@ -266,7 +222,6 @@ ui.edgeBack?.({ target: () => (SUBS.includes(tabNow) ? $(`panel-${tabNow}`) : nu
 // rows that say what each does (樂器, 做歌 with how many pieces wait there, 節奏遊戲), then your
 // songs as rows (or, before there are any, ways to begin). Wide: 即興 on the left, the rest beside it.
 let hubDraw = () => {};
-let game = null;
 {
   const cover = h('img', { alt: '', class: 'cr-cover', draggable: 'false' });
   const style = h('span', { class: 'cr-title' });
@@ -324,7 +279,7 @@ let game = null;
     const tools = [
       { icon: icon('create'), color: 'var(--accent)', title: W('樂器', 'Studio'), sub: W('一格一格寫節奏和旋律', 'Write beats and tunes step by step'), onClick: () => showTab('studio') },
       { icon: icon('note'), color: 'var(--accent)', title: W('做歌', 'Songs'), sub: n ? W('用你的片段做成整首歌', 'Whole songs from your pieces') : W('用片段或內建樂團做成歌', 'Songs from pieces or the band'), value: n ? W(`${n} 個片段`, `${n} pieces`) : '', onClick: () => showTab('make') },
-      { icon: icon('trophy'), color: 'var(--accent)', title: W('節奏遊戲', 'Rhythm game'), sub: W('每首歌都是一關', 'Every song is a level'), onClick: () => game?.open() }
+      { icon: icon('trophy'), color: 'var(--accent)', title: W('節奏遊戲', 'Rhythm game'), sub: W('每首歌都是一關', 'Every song is a level'), onClick: () => game.open() }
     ];
     ways.replaceChildren(wide ? wayTilesOf(tools) : ui.rowCard(tools));
     const songApi = { P, trackMenu: (t, a) => trackMenuOf(t, a), openNow: () => openNowOf() };
@@ -1267,7 +1222,7 @@ const lib = libraryView({
     return [
       kits.length && { icon: 'wave', title: W('我的套組', 'My kits'), value: kits.length, onClick: () => kitsSheet() },
       pieces.length && { icon: 'cut', title: W('做歌的片段', 'Pieces in Make'), value: pieces.length, onClick: () => showTab('make') },
-      played && { icon: 'trophy', title: W('節奏遊戲紀錄', 'Rhythm game records'), value: played, onClick: () => game?.open('records') }
+      played && { icon: 'trophy', title: W('節奏遊戲紀錄', 'Rhythm game records'), value: played, onClick: () => game.open('records') }
     ].filter(Boolean);
   }
 });
@@ -1432,7 +1387,7 @@ function bandBatch(count) {
   songs = [];
   const recent = [];
   for (let k = 0; k < count; k++) {
-    const spec = radioPick(cfg().mood, recent);
+    const spec = pickHere(() => radioPick(cfg().mood, recent));
     recent.push(spec);
     songs.push(bandSong({ ...spec, seconds: settings.length }));
   }
@@ -1522,7 +1477,7 @@ function songSheet(x, anchor, { np = false, list = null, after = () => {} } = {}
       { label: W('分享', 'Share'), icon: 'share', onClick: () => songFor(x).then(s => s && shareSong(s)) }
     ],
     [
-      ...(band ? [{ label: W('玩節奏遊戲', 'Play the rhythm game'), icon: 'grid', onClick: () => game?.open(t) }] : []),
+      ...(band ? [{ label: W('玩節奏遊戲', 'Play the rhythm game'), icon: 'grid', onClick: () => game.open(t) }] : []),
       { label: W('重新混音', 'Remix'), icon: 'shuffle', onClick: () => remixOf(x) },
       { label: W('取出片段', 'Take a clip'), icon: 'cut', onClick: () => clipOf(x) },
       ...(can
@@ -1923,12 +1878,13 @@ setInterval(() => {
   if (stuck >= 3) (stuck = 0), revive();
 }, 1000);
 // The lock screen's controls and its title (iOS's Now Playing): whatever played last (a song, or the radio) has them.
-// artwork: the song's own cover first when there's one (the radio's, a 512 px JPEG), the app's icon always after it.
+// artwork: the song's own cover when there's one (the radio's, a 512 px JPEG), else the app's icon, the small one: the phone
+// asks for the picture each time this is set, and the big one took half of a slow connection from the song's own sounds.
 function sessionMeta({ title, artist, album = '', artwork = null }) {
   const ms = navigator.mediaSession;
   if (!ms || !globalThis.MediaMetadata) return;
   try {
-    ms.metadata = new MediaMetadata({ title, artist, album, artwork: [...(artwork ? [{ src: artwork, sizes: '512x512', type: 'image/jpeg' }] : []), { src: new URL('./icons/icon-512.png', location.href).href, sizes: '512x512', type: 'image/png' }] });
+    ms.metadata = new MediaMetadata({ title, artist, album, artwork: [artwork ? { src: artwork, sizes: '512x512', type: 'image/jpeg' } : { src: new URL('./icons/icon-192.png', location.href).href, sizes: '192x192', type: 'image/png' }] });
   } catch {}
 }
 // (The lock screen's back and forward are the queue's, whichever is playing.)
@@ -2016,7 +1972,7 @@ async function takePass(theirs) {
   const before = JSON.stringify(kept.settings) + JSON.stringify(kept.kits);
   kept = merge(kept, theirs);
   // (The rhythm game's records from the other phones.)
-  if (kept.game) game?.take(kept.game);
+  if (kept.game) game.take(kept.game);
   if (JSON.stringify(kept.settings) + JSON.stringify(kept.kits) !== before) {
     settings = settingsOf(kept.settings, settings);
     applyLevel();
@@ -2614,6 +2570,46 @@ function helpSheet() {
 // 簡單 / 進階 is a setting of the app: in the account sheet, with the Pass's own.
 const appSettings = () => h('div', {}, [h('h3', { class: 'q-sheet-h', text: W('模式', 'Mode') }), h('div', { class: 'q-rows' }, [h('div', { class: 'q-cell' }, [h('span', { class: 'level-label', text: W('使用方式', 'Tools') }), seg([['simple', W('簡單', 'Simple')], ['pro', W('進階', 'Advanced')]], settings.level, setLevel)])])]);
 
+// ---- 節奏遊戲 ----
+
+// Its code (lib/gameview.mjs, the largest screen here) is read once the app is open, or on its first tap: the first screen
+// never waits for it. What it's asked meanwhile is done as it comes.
+let gameHere = null;
+function theGame() {
+  gameHere ||= import('./lib/gameview.mjs').then(
+    ({ mountGame }) => {
+      const g = mountGame(document.body, {
+        make,
+        audio: audioCtx,
+        quiet: () => quiet(),
+        title: songTitle,
+        keep: t => keepOf(t),
+        kept: id => lib.has(id),
+        // (Its records with Beats' copy on the Pass: every phone's records one, Jay 11-29.)
+        records: r => {
+          kept.game = mergeGame(kept.game || null, r);
+          keep();
+        }
+      });
+      // (What the Pass brought, and what this phone had before its records went up.)
+      if (kept.game) g.take(kept.game);
+      const mine = g.records();
+      if (mine && Object.keys(mine.bests).length && JSON.stringify(mergeGame(kept.game || null, mine)) !== JSON.stringify(kept.game)) {
+        kept.game = mergeGame(kept.game || null, mine);
+        keep();
+      }
+      return g;
+    },
+    // (Not to be had, no connection yet: asked for again by the next tap.)
+    error => ((gameHere = null), Promise.reject(error))
+  );
+  return gameHere;
+}
+const game = {
+  open: what => theGame().then(g => g.open(what), () => toast(W('節奏遊戲打不開，等一下再試', "The rhythm game didn't open. Try again in a moment"))),
+  take: records => gameHere?.then(g => g.take(records), () => {})
+};
+
 // ---- Opening ----
 
 const BUILD = document.querySelector('meta[name="build-version"]')?.content || 'dev';
@@ -2682,33 +2678,11 @@ async function boot() {
     // (Every song's ⋯ is the one sheet, songSheet.)
     menu: (t, anchor, o) => songSheet(t, anchor, o)
   };
-  game = mountGame(document.body, {
-    make,
-    audio: audioCtx,
-    quiet: () => quiet(),
-    title: songTitle,
-    keep: t => keepOf(t),
-    kept: id => lib.has(id),
-    // (Its records with Beats' copy on the Pass: every phone's records one, Jay 11-29.)
-    records: g => {
-      kept.game = mergeGame(kept.game || null, g);
-      keep();
-    }
-  });
-  // (What the Pass brought, and what this phone had before its records went up.)
-  if (kept.game) game.take(kept.game);
-  {
-    const mine = game.records();
-    if (mine && Object.keys(mine.bests).length && JSON.stringify(mergeGame(kept.game || null, mine)) !== JSON.stringify(kept.game)) {
-      kept.game = mergeGame(kept.game || null, mine);
-      keep();
-    }
-  }
   const view = mountPlayerView(P, core, { mini: $('player') });
   trackMenuOf = view.trackMenu;
   openNowOf = view.openNow;
   home = mountHome($('panel-home'), {
-    game: () => game?.open(),
+    game: () => game.open(),
     P,
     radio,
     taste,
@@ -2772,7 +2746,7 @@ async function boot() {
   // (#game read before the first tab writes its own hash over it.)
   const wantsGame = location.hash === '#game';
   showTab(firstTab());
-  if (wantsGame) game?.open();
+  if (wantsGame) await game.open();
   await lib.read();
   // (創作's 你的歌 too: drawn before 資料庫 was read, it showed 從這裡開始 over kept songs.)
   songsShown();
@@ -2780,6 +2754,7 @@ async function boot() {
   // boot check says false while it reloads to one. Still here after 8 s: the app opens as it is.)
   if (!(await kit.updateChecked())) await new Promise(r => setTimeout(r, 8000));
   $('loading').hidden = true;
+  setTimeout(() => theGame().catch(() => {}), 1500);
   setTimeout(() => slimLibrary().catch(() => {}), 4000);
   const first = await q.start().catch(() => null);
   signedIn();

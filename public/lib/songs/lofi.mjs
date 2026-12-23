@@ -2,7 +2,6 @@
 
 import { chain, tune, chordsOver } from './book.mjs';
 import { page, pair, bandOf, bound, laid, hands, clear, told } from './page.mjs';
-import * as V from '../tones.mjs';
 import { FX, hp, lp, pk, hi, lo, rec, made, air, rhodes, sub, picked, drummer, mix, nylon, wurli, felt, vibes, upright, needle, dusty } from './rack.mjs';
 import { GROOVES, FILLS } from '../grooves.mjs';
 
@@ -93,7 +92,7 @@ const KITS = {
   // A small drum set in the next room.
   worn: {
     ...FX, dust: dusty({ pops: 6 }),
-    k: { layers: [rec('brk.kick', { eq: [lp(3200)] }), made(sr => V.thump(sr, { top: 110, end: 50, fall: 0.034, hold: 0.04, len: 0.11, click: 0.04, drive: 0.6 }), { db: -2 })], db: 0 },
+    k: { layers: [rec('brk.kick', { eq: [lp(3200)] }), made((V, sr) => V.thump(sr, { top: 110, end: 50, fall: 0.034, hold: 0.04, len: 0.11, click: 0.04, drive: 0.6 }), { db: -2 })], db: 0 },
     s: { layers: [rec('brk.snare', { semi: -1, eq: [hp(140), pk(200, 2, 1), lp(6500)] }), rec('brk.side', { db: -7, eq: [lp(6000)] })], db: 0 },
     x: { layers: [rec('brk.side', { eq: [lp(6500)] })], db: 0 }, h: { layers: [rec('brk.hat', { len: 0.08, eq: [hp(2500), lp(8500)] })], db: 0, pan: 0.18 }, o: { layers: [rec('brk.open', { len: 0.28, eq: [hp(2500), lp(8500)] })], db: -1, pan: 0.18, choke: ['h', 'p', 'o'] }, p: { layers: [rec('brk.pedal', { len: 0.08, eq: [hp(2000), lp(8000)] })], db: -5, pan: 0.18 },
     r: { layers: [rec('brk.ride', { len: 0.5, eq: [lp(8000)] })], db: -6, pan: -0.2 }, b: { layers: [rec('brk.ride', { len: 0.5, eq: [lp(8000)] })], db: -6, pan: -0.2 }, c: { layers: [rec('brk.crash', { eq: [lp(8000)] })], db: -5 }, d: { layers: [rec('brk.crash', { eq: [lp(8000)] })], db: -5 }, t: { layers: [rec('brk.tomM', { semi: 3 })], db: -1, pan: 0.2 }, m: { layers: [rec('brk.tomM')], db: -1, pan: 0.05 }, f: { layers: [rec('brk.tomL')], db: -1, pan: -0.15 }

@@ -8,19 +8,18 @@
 //     duck  how far it steps aside for the kick, over `duckFor` beats
 //     plate, room, echo   how much of it goes to each, dB
 
-import * as V from '../tones.mjs';
-
 export const hp = f => ['hp', f, 0, 0.7], lp = f => ['lp', f, 0, 0.7], pk = (f, d, q = 1) => ['peak', f, d, q], hi = (f, d) => ['high', f, d], lo = (f, d) => ['low', f, d];
-// (A made one may start from a recorded one, `of`.)
+// (A made one is given what makes it, lib/tones.mjs, by the band: the page, which only chooses songs, never loads that.
+// It may start from a recorded one, `of`.)
 export const rec = (name, more = {}) => ({ rec: name, ...more }), made = (f, more = {}) => ({ made: f, ...more });
 
 // What the sweeps and hits between sections are made of, whatever the kit. (LEAD in page.mjs: how long the sweeps are.)
 export const FX = {
   crash: { layers: [rec('punk.crash')], eq: [hp(420), hi(7000, -1.5)], db: -3 },
-  suck: { layers: [made((sr, beat, crash) => V.backwards(crash, (beat * 3) / sr, sr), { of: 'punk.crash' })], eq: [hp(500)], db: -5 },
-  rise: { layers: [made((sr, beat) => V.rise((beat * 16) / sr, sr, { from: 350, to: 7500 }))], eq: [hp(300)], db: -7 },
-  rise2: { layers: [made((sr, beat) => V.rise((beat * 8) / sr, sr, { from: 500, to: 7000 }))], eq: [hp(300)], db: -8 },
-  boom: { layers: [made(sr => V.boom(sr))], db: -4 }
+  suck: { layers: [made((V, sr, beat, crash) => V.backwards(crash, (beat * 3) / sr, sr), { of: 'punk.crash' })], eq: [hp(500)], db: -5 },
+  rise: { layers: [made((V, sr, beat) => V.rise((beat * 16) / sr, sr, { from: 350, to: 7500 }))], eq: [hp(300)], db: -7 },
+  rise2: { layers: [made((V, sr, beat) => V.rise((beat * 8) / sr, sr, { from: 500, to: 7000 }))], eq: [hp(300)], db: -8 },
+  boom: { layers: [made((V, sr) => V.boom(sr))], db: -4 }
 };
 
 // ---- Instruments several bands share ----
@@ -65,7 +64,7 @@ export const drummer = (db = {}, room = -14) => ({
   perc: drums(db.perc ?? -15, { room, tail: 1 }), shake: drums(db.shake ?? -20, { room: room - 4, tail: 0.6 }), fx: { group: 'music', play: 'sound', db: db.fx ?? -7, plate: -16, tail: 8 }
 });
 // A record going round: its dust as a sound of the kit, and the channel it's on.
-export const dusty = (p = {}) => ({ layers: [made((sr, beat) => V.dust((beat * 16) / sr, sr, p))], db: 0 }), needle = (more = {}) => ({ group: 'music', play: 'sound', db: -33, tail: 0.1, ...more });
+export const dusty = (p = {}) => ({ layers: [made((V, sr, beat) => V.dust((beat * 16) / sr, sr, p))], db: 0 }), needle = (more = {}) => ({ group: 'music', play: 'sound', db: -33, tail: 0.1, ...more });
 // Drawbars: an organ is a few sines, let go of at once.
 export const organ = (bars, more = {}, p = {}) => ({ play: 'synth', p: { osc: bars.map(([semi, g]) => ({ w: 'sine', semi, g })), amp: [0.004, 1.2, 0.9, 0.05], drive: 0.35, ...p }, eq: [hp(150)], ...more });
 export const grand = (more = {}) => ({ play: 'tape', inst: 'piano', rel: 0.12, eq: [hp(150), pk(380, -2, 0.8), pk(2600, 1.5, 0.9)], comp: { thr: -24, ratio: 2.5, atk: 0.012, rel: 0.14 }, ...more });

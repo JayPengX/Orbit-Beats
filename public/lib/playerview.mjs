@@ -47,7 +47,7 @@ export function onLong(el, fn) {
 }
 
 // (A song not made yet: a moment.)
-const waiting = s => (s.source === 'song' ? W('準備中…', 'Getting it ready…') : W('調頻中…', 'Tuning in…'));
+export const waiting = s => (s.source === 'song' ? W('準備中…', 'Getting it ready…') : W('調頻中…', 'Tuning in…'));
 
 // core: { menu(track, anchor, o) (the ⋯ sheet), kept(track), toggleKeep(track), clip(track)? }
 export function mountPlayerView(P, core, { mini, npHost = document.body }) {

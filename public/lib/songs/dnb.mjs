@@ -2,7 +2,6 @@
 
 import { C, loop, chordsOver, under } from './book.mjs';
 import { page, pair, bandOf, bound, laid, marks, hits, HARD, deep, stepUnder, clear, LEAD, told } from './page.mjs';
-import * as V from '../tones.mjs';
 import { FX, hp, pk, hi, rec, made, pluck, air, rhodes, sub, body, picked } from './rack.mjs';
 import { GROOVES, FILLS, hitsOf } from '../grooves.mjs';
 
@@ -114,11 +113,11 @@ const KITS = {
   // D&B: a hard, short kick and snare made for the speed, and a drummer's kit pitched up over them.
   dnb: {
     ...FX,
-    k: { layers: [made(sr => V.thump(sr, { top: 260, end: 56, fall: 0.017, hold: 0.035, len: 0.075, click: 0.6, drive: 1.8 })), rec('brk.kick', { db: -5, eq: [hp(140)], len: 0.16 })], db: 0 },
-    s: { layers: [made(sr => V.crack(sr, { hz: 205, body: 0.9, tone: 0.075, noise: 0.7, tail: 0.1, bright: 0.8 })), rec('brk.snare', { eq: [hp(170)] }), made(sr => V.clap(sr, { hz: 1800, tail: 0.05 }), { db: -9 })], db: 0 },
-    h: { layers: [made(sr => V.tick(sr, { d: 0.024, hz: 7800 })), rec('brk.hat', { db: -3, eq: [hp(4000)] })], db: 0, pan: 0.14 },
-    bk: { layers: [rec('brk.kick')], db: 0 }, bs: { layers: [rec('brk.snare')], db: 0 }, bx: { layers: [rec('brk.side')], db: -2 }, bh: { layers: [made(sr => V.tick(sr, { d: 0.02, hz: 7000 })), rec('brk.hat', { db: -4, len: 0.08, eq: [hp(3500)] })], db: 0, pan: -0.2 }, bo: { layers: [made(sr => V.tick(sr, { d: 0.07, hz: 6800 })), rec('brk.open', { db: -4, len: 0.25, eq: [hp(3500)] })], db: 0, pan: -0.2, choke: ['bh', 'bp', 'bo'] }, bp: { layers: [rec('brk.pedal', { eq: [hp(3000)], len: 0.08 })], db: -4, pan: -0.2 },
-    br: { layers: [made(sr => V.tick(sr, { d: 0.03, hz: 7600, tone: 0.3, seed: 15 })), rec('brk.ride', { db: -8, len: 0.18, eq: [hp(4000)] })], db: -3, pan: 0.25 }, bm: { layers: [rec('brk.tomM')], db: 0, pan: 0.1 }, bf: { layers: [rec('brk.tomL')], db: 0, pan: -0.1 }, c: { layers: [rec('brk.crash')], db: 0 }
+    k: { layers: [made((V, sr) => V.thump(sr, { top: 260, end: 56, fall: 0.017, hold: 0.035, len: 0.075, click: 0.6, drive: 1.8 })), rec('brk.kick', { db: -5, eq: [hp(140)], len: 0.16 })], db: 0 },
+    s: { layers: [made((V, sr) => V.crack(sr, { hz: 205, body: 0.9, tone: 0.075, noise: 0.7, tail: 0.1, bright: 0.8 })), rec('brk.snare', { eq: [hp(170)] }), made((V, sr) => V.clap(sr, { hz: 1800, tail: 0.05 }), { db: -9 })], db: 0 },
+    h: { layers: [made((V, sr) => V.tick(sr, { d: 0.024, hz: 7800 })), rec('brk.hat', { db: -3, eq: [hp(4000)] })], db: 0, pan: 0.14 },
+    bk: { layers: [rec('brk.kick')], db: 0 }, bs: { layers: [rec('brk.snare')], db: 0 }, bx: { layers: [rec('brk.side')], db: -2 }, bh: { layers: [made((V, sr) => V.tick(sr, { d: 0.02, hz: 7000 })), rec('brk.hat', { db: -4, len: 0.08, eq: [hp(3500)] })], db: 0, pan: -0.2 }, bo: { layers: [made((V, sr) => V.tick(sr, { d: 0.07, hz: 6800 })), rec('brk.open', { db: -4, len: 0.25, eq: [hp(3500)] })], db: 0, pan: -0.2, choke: ['bh', 'bp', 'bo'] }, bp: { layers: [rec('brk.pedal', { eq: [hp(3000)], len: 0.08 })], db: -4, pan: -0.2 },
+    br: { layers: [made((V, sr) => V.tick(sr, { d: 0.03, hz: 7600, tone: 0.3, seed: 15 })), rec('brk.ride', { db: -8, len: 0.18, eq: [hp(4000)] })], db: -3, pan: 0.25 }, bm: { layers: [rec('brk.tomM')], db: 0, pan: 0.1 }, bf: { layers: [rec('brk.tomL')], db: 0, pan: -0.1 }, c: { layers: [rec('brk.crash')], db: 0 }
   }
 };
 

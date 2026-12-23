@@ -2,7 +2,6 @@
 
 import { chain, tune, chordsOver } from './book.mjs';
 import { page, pair, bandOf, bound, laid, hands, clear, told } from './page.mjs';
-import * as V from '../tones.mjs';
 import { FX, hp, lp, pk, hi, lo, rec, made, air, rhodes, sub, body, sung, picked, drummer, mix, grand, nylon, wurli, vibes, strings, silk, flute, upright, bassGuitar, organ, chops, needle, dusty } from './rack.mjs';
 import { GROOVES, FILLS } from '../grooves.mjs';
 
@@ -102,17 +101,17 @@ const KITS = {
   // An old record's drums: a wide soft kick, a snare with some box in it, hats without their top.
   dusty: {
     ...FX, dust: dusty(),
-    k: { layers: [rec('brk.kick', { eq: [lp(5000)] }), made(sr => V.thump(sr, { top: 125, end: 53, fall: 0.03, hold: 0.04, len: 0.1, click: 0.08, drive: 0.8 }), { db: -2 })], db: 0 },
-    s: { layers: [rec('brk.snare', { eq: [hp(150), pk(210, 2.5, 1), hi(7000, -2)] }), made(sr => V.clap(sr, { hz: 1100, tail: 0.06 }), { db: -12 })], db: 0 },
+    k: { layers: [rec('brk.kick', { eq: [lp(5000)] }), made((V, sr) => V.thump(sr, { top: 125, end: 53, fall: 0.03, hold: 0.04, len: 0.1, click: 0.08, drive: 0.8 }), { db: -2 })], db: 0 },
+    s: { layers: [rec('brk.snare', { eq: [hp(150), pk(210, 2.5, 1), hi(7000, -2)] }), made((V, sr) => V.clap(sr, { hz: 1100, tail: 0.06 }), { db: -12 })], db: 0 },
     x: { layers: [rec('brk.side')], db: -1 }, h: { layers: [rec('brk.hat', { len: 0.09, eq: [hp(3000), hi(9000, -3)] })], db: 0, pan: 0.16 }, o: { layers: [rec('brk.open', { len: 0.3, eq: [hp(3000), hi(9000, -3)] })], db: 0, pan: 0.16, choke: ['h', 'p', 'o'] }, p: { layers: [rec('brk.pedal', { len: 0.08, eq: [hp(2500)] })], db: -5, pan: 0.16 },
     r: { layers: [rec('brk.ride', { len: 0.6 })], db: -4, pan: -0.2 }, b: { layers: [rec('brk.ride', { len: 0.6 })], db: -4, pan: -0.2 }, c: { layers: [rec('brk.crash')], db: -2 }, d: { layers: [rec('brk.crash')], db: -2 }, t: { layers: [rec('brk.tomM', { semi: 3 })], db: 0, pan: 0.2 }, m: { layers: [rec('brk.tomM')], db: 0, pan: 0.05 }, f: { layers: [rec('brk.tomL')], db: 0, pan: -0.15 }
   },
   // A drum machine's weight under a drummer's hands.
   heavy: {
     ...FX, dust: dusty(),
-    k: { layers: [made(sr => V.thump(sr, { top: 165, end: 47, fall: 0.026, hold: 0.055, len: 0.14, click: 0.3, drive: 1.3 })), rec('brk.kick', { db: -6, eq: [hp(200)], len: 0.12 })], db: 0 },
-    s: { layers: [rec('punk.snare', { len: 0.2, eq: [hp(170), hi(8000, -2)] }), made(sr => V.clap(sr, { hz: 1350, tail: 0.09 }), { db: -4 })], db: 0 },
-    x: { layers: [rec('punk.side')], db: -1 }, h: { layers: [made(sr => V.tick(sr, { d: 0.018, hz: 7400, tone: 0.3 })), rec('brk.hat', { db: -2, len: 0.06, eq: [hp(4000)] })], db: 0, pan: 0.16 }, o: { layers: [rec('brk.open', { len: 0.25, eq: [hp(4000)] })], db: 0, pan: 0.16, choke: ['h', 'p', 'o'] }, p: { layers: [rec('brk.pedal', { len: 0.06, eq: [hp(3000)] })], db: -6, pan: 0.16 },
+    k: { layers: [made((V, sr) => V.thump(sr, { top: 165, end: 47, fall: 0.026, hold: 0.055, len: 0.14, click: 0.3, drive: 1.3 })), rec('brk.kick', { db: -6, eq: [hp(200)], len: 0.12 })], db: 0 },
+    s: { layers: [rec('punk.snare', { len: 0.2, eq: [hp(170), hi(8000, -2)] }), made((V, sr) => V.clap(sr, { hz: 1350, tail: 0.09 }), { db: -4 })], db: 0 },
+    x: { layers: [rec('punk.side')], db: -1 }, h: { layers: [made((V, sr) => V.tick(sr, { d: 0.018, hz: 7400, tone: 0.3 })), rec('brk.hat', { db: -2, len: 0.06, eq: [hp(4000)] })], db: 0, pan: 0.16 }, o: { layers: [rec('brk.open', { len: 0.25, eq: [hp(4000)] })], db: 0, pan: 0.16, choke: ['h', 'p', 'o'] }, p: { layers: [rec('brk.pedal', { len: 0.06, eq: [hp(3000)] })], db: -6, pan: 0.16 },
     r: { layers: [rec('brk.ride', { len: 0.5 })], db: -5, pan: -0.2 }, b: { layers: [rec('brk.ride', { len: 0.5 })], db: -5, pan: -0.2 }, c: { layers: [rec('brk.crash')], db: -2 }, d: { layers: [rec('brk.crash')], db: -2 }, t: { layers: [rec('punk.tomH')], db: 0, pan: 0.2 }, m: { layers: [rec('punk.tomM')], db: 0, pan: 0.05 }, f: { layers: [rec('punk.tomL')], db: 0, pan: -0.15 }
   }
 };

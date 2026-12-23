@@ -1,7 +1,6 @@
 // 中國風: a five-note tune, as a zither, an erhu or a flute would bend it, over the piano, the strings and the soft beat of a Taiwanese pop song.
 
 import { chain, tune, chordsOver } from './book.mjs';
-import * as V from '../tones.mjs';
 import { page, pair, second, bandsOf, bound, formOf, laid, hands, clear, told } from './page.mjs';
 import { FX, hp, lp, pk, hi, rec, made, rhodes, bassGuitar, machine, mix, grand, nylon, felt, zither, flute, erhu, strings, silk } from './rack.mjs';
 
@@ -137,8 +136,8 @@ const KITS = {
   // Soft and round: a kick with weight, a stick on the rim or a snare with a hand clap in it, a wood block far off.
   hall: {
     ...FX, gong: { layers: [rec('club.crash', { semi: -9, eq: [lp(4200)] })], db: -4 },
-    k: { layers: [rec('punk.kick', { eq: [pk(70, 2, 1), lp(5000)] }), made(sr => V.thump(sr, { top: 130, end: 50, fall: 0.03, hold: 0.05, len: 0.13, click: 0.06, drive: 0.8 }), { db: -2 })], db: 0 },
-    s: { layers: [rec('punk.snare', { semi: -1, len: 0.24, eq: [hp(140), pk(200, 1.5, 1), hi(8000, -1.5)] }), made(sr => V.clap(sr, { hz: 1200, tail: 0.1 }), { db: -8 })], db: 0 }, x: { layers: [rec('club.side')], db: 0 },
+    k: { layers: [rec('punk.kick', { eq: [pk(70, 2, 1), lp(5000)] }), made((V, sr) => V.thump(sr, { top: 130, end: 50, fall: 0.03, hold: 0.05, len: 0.13, click: 0.06, drive: 0.8 }), { db: -2 })], db: 0 },
+    s: { layers: [rec('punk.snare', { semi: -1, len: 0.24, eq: [hp(140), pk(200, 1.5, 1), hi(8000, -1.5)] }), made((V, sr) => V.clap(sr, { hz: 1200, tail: 0.1 }), { db: -8 })], db: 0 }, x: { layers: [rec('club.side')], db: 0 },
     h: { layers: [rec('punk.hat', { len: 0.08, eq: [hp(3500), hi(9000, -1)] })], db: 0, pan: 0.2 }, o: { layers: [rec('punk.open', { len: 0.3, eq: [hp(3000)] })], db: -1, pan: 0.2, choke: ['h', 'o'] }, q: { layers: [rec('perc.claves1', { semi: -9, eq: [lp(4500)] })], db: 0, pan: -0.35 },
     c: { layers: [rec('punk.crash')], db: -2, pan: -0.2 }, t: { layers: [rec('punk.tomH')], db: 0, pan: 0.25 }, m: { layers: [rec('punk.tomM')], db: 0 }, f: { layers: [rec('punk.tomL')], db: 0, pan: -0.25 }
   }
