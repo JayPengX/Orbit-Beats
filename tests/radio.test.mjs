@@ -1,101 +1,112 @@
-// 聽's parts: what's picked next, the sections, the cut and the join, the
-// wait at the outro, the maker's way to it; and the engine's fixes that keep
-// any kit's song from going silent.
+// 聽's parts: what a song is before it's made, what comes next, the cut and the wait at the outro, the stretch made first,
+// the maker's way to it; and the engine's fixes that keep any kit's song from going silent.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MOODS, moodStyles, radioPick, radioSpec, radioPlan, radioQueue, segment, cutOf, holdOf, RADIO_SR } from '../public/lib/radio.mjs';
-import { makeRng, makeSong, STYLES, grooveHits, drumKit, analyzeRecording, parseWav } from '../public/engine.mjs';
+import { MOODS, MEMORY, NEW, RADIO_SR, askOf, cutOf, holdOf, isOld, moodStyles, newSeed, radioId, radioPick, radioQueue, seedFrom, songOf, specKey, stretchOf, trackSpec, versionOf } from '../public/lib/radio.mjs';
+import { makeSong, STYLE_ORDER, grooveHits, drumKit, analyzeRecording, parseWav } from '../public/engine.mjs';
 import { renderClip, voice } from '../public/lib/synth.mjs';
 import { maker } from '../public/lib/maker.mjs';
+import * as make from '../public/lib/make.mjs';
+import { titleAt } from '../public/lib/titles.mjs';
 
-test('the next song: a new groove of the mood each time (never the one just played), one groove when one is picked', () => {
+const heard = (mood, n, from = 1) => {
+  const songs = [];
+  for (let k = 0; k < n; k++) songs.push(radioPick(mood, songs, seedFrom(k * 7919 + from)));
+  return songs;
+};
+
+test('the next song: a genre of the mood, never the one just played, no tune or title of the last twenty', () => {
   for (const mood of Object.keys(MOODS)) {
-    const recent = [];
-    for (let k = 0; k < 40; k++) {
-      const s = radioPick(mood, recent.slice(-3), k * 7919 + 1);
+    const songs = heard(mood, 60);
+    for (const [k, s] of songs.entries()) {
       assert.ok(MOODS[mood].styles.includes(s.style), `${mood}: ${s.style}`);
-      assert.notEqual(s.style, recent.at(-1), `${mood}: two ${s.style} in a row`);
       assert.equal(s.mood, mood);
-      recent.push(s.style);
+      if (k) assert.notEqual(s.style, songs[k - 1].style, `${mood}: two ${s.style} in a row`);
+      const near = songs.slice(Math.max(0, k - MEMORY), k), tune = x => `${x.style} ${songOf(x).hook}`;
+      assert.ok(!near.some(x => tune(x) === tune(s)), `${mood} #${k}: ${tune(s)} again`);
+      assert.ok(!near.some(x => titleAt(x.seed) === titleAt(s.seed)), `${mood} #${k}: a title again`);
     }
-    assert.ok(new Set(recent).size >= Math.min(5, MOODS[mood].styles.length), `${mood} varies`);
+    assert.ok(new Set(songs.map(s => s.style)).size >= Math.min(5, MOODS[mood].styles.length), `${mood} varies`);
   }
+});
+
+test('one genre asked for plays that genre, another tune each time; one Beats no longer has plays them all', () => {
   assert.deepEqual(moodStyles('style:lofi'), ['lofi']);
-  assert.equal(radioPick('style:lofi', ['lofi']).style, 'lofi', 'one groove asked for: that one, again');
-  assert.equal(radioPick('polka', []).mood, 'all');
-  assert.deepEqual(moodStyles('polka'), STYLES);
-  assert.deepEqual(radioQueue(), { ready: [], busy: false, skip: false, gen: 0 });
-  // The same seed, the same song's makings.
-  assert.deepEqual(radioSpec(5, 'chill', 'lofi'), radioSpec(5, 'chill', 'lofi'));
-  assert.ok(MOODS.chill.styles.includes(radioSpec(5, 'chill', 'trap').style), 'a groove not of the mood: the mood picks');
-});
-
-test('the sections: an intro, verse–hook pairs, an outro, all four or eight bars, about the length asked at any tempo (up to 96 bars)', () => {
-  for (let k = 0; k < 200; k++) {
-    const R = makeRng(k);
-    const bpm = 70 + (k % 107);
-    const plan = radioPlan(R, bpm, 80 + (k % 131));
-    assert.equal(plan[0][0], 'intro');
-    assert.equal(plan.at(-1)[0], 'outro');
-    assert.ok(plan.some(([t]) => t === 'hook') && plan.some(([t]) => t === 'verse'), JSON.stringify(plan));
-    assert.ok(plan.every(([, n]) => n === 4 || n === 8), JSON.stringify(plan));
-    const bars = plan.reduce((s, [, n]) => s + n, 0);
-    assert.ok(bars >= 24 && bars <= 96, `${bars} bars`);
-    const secs = (bars * 240) / bpm;
-    assert.ok(secs >= 55 && secs <= 250, `${bpm} BPM: ${secs.toFixed(0)} s`);
+  const songs = heard('style:lofi', 15);
+  assert.ok(songs.every(s => s.style === 'lofi'));
+  assert.equal(new Set(songs.map(s => songOf(s).hook)).size, 15, 'fifteen tunes');
+  for (const gone of ['style:techno', 'style:afro', 'classic', 'polka']) {
+    assert.deepEqual(moodStyles(gone), STYLE_ORDER, gone);
+    assert.ok(STYLE_ORDER.includes(radioPick(gone, []).style), gone);
   }
+  assert.equal(radioPick('polka', []).mood, 'all');
+  assert.deepEqual(radioQueue(), { ready: [], busy: false, skip: false, gen: 0 });
 });
 
-test('the join: a song to its cut, the last one’s ring under its start, rising in; the ring after the cut kept for the next', () => {
-  const sr = 1000;
-  const a = { sr, L: new Float32Array(3000).fill(0.5), R: new Float32Array(3000).fill(-0.5) };
-  const first = segment(a, 2500);
-  assert.equal(first.L.length, 2500);
-  assert.equal(first.L[0], 0.5, 'the first song: from its start as it is');
-  assert.equal(first.tail.L.length, 500);
-  const b = { sr, L: new Float32Array(4000).fill(0.2), R: new Float32Array(4000).fill(0.2) };
-  const second = segment(b, 3600, first.tail);
-  assert.equal(second.L.length, 3600);
-  assert.ok(Math.abs(second.L[0] - 0.5) < 1e-6, 'the ring, untouched, the next song from nothing');
-  assert.ok(second.L[250] > 0.5 && second.L[250] < 0.7, 'rising in under it');
-  assert.ok(Math.abs(second.R[499] - (-0.5 + 0.2 * Math.sin((499 / 500) * (Math.PI / 2)))) < 1e-6);
-  assert.equal(second.L[600], Math.fround(0.2), 'after the ring: the song as it is');
-  // Two loud together: eased under full scale, never past it.
-  const loud = segment({ sr, L: new Float32Array(3000).fill(0.95), R: new Float32Array(3000).fill(0.95) }, 2000, { L: new Float32Array(1500).fill(0.9), R: new Float32Array(1500).fill(0.9) });
-  assert.ok(loud.L.every(x => Math.abs(x) <= 1));
-  // The cut: just before the downbeat after the last bar.
-  assert.equal(cutOf({ bars: 10, bpm: 120 }, 1000), Math.round((20 - 0.06) * 1000));
-  // The wait: back from the outro's first bar to the last hook's.
-  assert.deepEqual(holdOf({ bpm: 120, plan: [['intro', 4], ['verse', 8], ['hook', 8], ['verse', 8], ['hook', 8], ['outro', 4]] }), { from: 28 * 2, to: 36 * 2 });
+test('a new song is numbered from a thousand million up; one from before, below it, is told apart', () => {
+  for (let i = 0; i < 200; i++) { const s = newSeed(); assert.ok(s >= NEW && s < 2 ** 32 && Number.isInteger(s)); }
+  assert.equal(newSeed(() => 0), NEW);
+  assert.ok(!isOld(seedFrom(4294967295)) && !isOld(seedFrom(0)));
+  assert.ok(isOld(123456) && isOld(NEW - 1) && !isOld(NEW));
+  assert.deepEqual([versionOf(5), versionOf(NEW)], [21, 22]);
+  assert.equal(songOf({ seed: 123456, style: 'house' }), null, 'known only by what was kept of it');
+  assert.equal(songOf({ seed: NEW, style: 'techno' }), null);
+});
+
+test("a song's name wherever songs are told apart: its number, mood and genre, and what was chosen of it", () => {
+  const plain = { seed: NEW + 5, mood: 'chill', style: 'lofi' }, choice = { ...plain, bpm: 90, shift: 2 };
+  assert.equal(specKey(plain), `${NEW + 5}:chill:lofi`);
+  assert.equal(askOf(plain), null);
+  assert.deepEqual(askOf(choice), { bpm: 90, shift: 2 });
+  assert.notEqual(specKey(choice), specKey(plain));
+  assert.equal(specKey(choice), specKey({ ...plain, shift: 2, bpm: 90 }), 'in whatever order');
+  assert.equal(radioId(choice), `radio:${specKey(choice)}`);
+  // (As a queue's track keeps it: what was chosen is its `ask`.)
+  assert.deepEqual(trackSpec({ ...plain, title: 'x', ask: { bpm: 90, shift: 2 } }), choice);
+});
+
+test('the cut, the wait at the outro, and the stretch made first', () => {
+  // The cut: the downbeat after the last bar. The wait: back from the outro's first bar to the last hook's.
+  assert.equal(cutOf({ bars: 10, bpm: 120 }, 1000), 20000);
+  const plan = [['intro', 4], ['verse', 8], ['hook', 8], ['verse', 8], ['hook', 8], ['outro', 4]];
+  assert.deepEqual(holdOf({ bpm: 120, plan }), { from: 28 * 2, to: 36 * 2 });
   assert.equal(holdOf({ bpm: 120, plan: [['verse', 8]] }), null);
+  // Its opening: eight bars. A place tapped: from that bar's line, eight bars, to the song's end at most.
+  const song = { bpm: 120, plan, bars: 40 };
+  assert.deepEqual(stretchOf(song), { from: 0, until: 32, ends: false });
+  assert.deepEqual(stretchOf(song, 21), { from: 40, until: 72, ends: false });
+  assert.deepEqual(stretchOf(song, 75), { from: 148, until: 160, ends: true });
+  assert.deepEqual(stretchOf(song, 999), { from: 152, until: 160, ends: true });
 });
 
-test("the maker makes the radio's songs without a kit: whole, its cut and its ring its own, the same song from the same seed", async () => {
-  const m = maker('lib/maker.worker.mjs');
-  const spec = { seed: 9, mood: 'groove', style: 'house' };
-  const one = await m.radio(spec, null);
-  assert.equal(one.id, 'radio:9:groove:house');
-  const wav = parseWav(one.wav);
+test('the maker makes the songs with no kit: its opening is the song from its first sample, its place too, its ring its own', async () => {
+  const m = maker('lib/maker.worker.mjs'), spec = { seed: NEW + 9, mood: 'groove', style: 'house' };
+  const one = await m.radio(spec), wav = parseWav(one.wav), info = songOf(spec);
+  assert.equal(one.id, radioId(spec));
   assert.equal(wav.sr, RADIO_SR);
-  // (V21: the whole song, ring and all; `seconds` where the next may start, `ring` what rings on after it.)
-  assert.ok(Math.abs(one.seconds + one.ring - wav.L.length / RADIO_SR) < 1e-6);
-  assert.ok(one.ring > 0 && one.ring < 10);
+  assert.ok(Math.abs(one.seconds + one.ring - wav.L.length / RADIO_SR) < 1e-6, 'the whole song, ring and all');
+  assert.ok(Math.abs(one.seconds - info.seconds) < 1, "as long as it's said to be before it's made");
   assert.ok(one.hold && one.hold.from < one.hold.to && one.hold.to <= one.seconds);
-  assert.equal(one.info.style, 'house');
-  const whole = await m.radioWav(spec);
-  assert.equal(parseWav(whole.wav).L.length, Math.round(one.info.seconds * RADIO_SR), 'the whole song, ring and all');
-  // A song made after another starts as it is: never on the last one's crash (Jay 2026-11-10). The ring is the tape's to play.
-  const two = await m.radio({ seed: 10, mood: 'groove', style: 'afro' }, one.id);
-  const alone = parseWav((await m.radioWav({ seed: 10, mood: 'groove', style: 'afro' })).wav);
-  const joined = parseWav(two.wav);
-  let diff = 0;
-  for (let j = 0; j < RADIO_SR; j++) diff += Math.abs(joined.L[j] - alone.L[j]);
-  assert.ok(diff < 0.01 * RADIO_SR, 'its start as it is');
+  assert.deepEqual([one.info.style, one.info.bpm, one.info.hook], ['house', info.bpm, info.hook]);
+  const o = await m.radioStart(spec), start = parseWav(o.wav);
+  let far = 0;
+  for (let j = 0; j < start.L.length; j++) far = Math.max(far, Math.abs(start.L[j] - wav.L[j]));
+  assert.ok(far <= 1 / 32768, `the opening is the song: ${far}`);
+  assert.ok(o.quick && o.id === one.id && o.length > (8 * 240) / info.bpm - 0.1, 'eight bars of it at least');
   // Played file by file: the ring's first second and a half, easing out.
-  const file = await m.radio(spec, null, 'blob');
-  const f = parseWav(new Uint8Array(await file.blob.arrayBuffer()));
+  const file = await m.radio(spec, null, 'blob'), f = parseWav(new Uint8Array(await file.blob.arrayBuffer()));
   assert.ok(Math.abs(f.L.length / RADIO_SR - (file.seconds + Math.min(1.5, one.ring))) < 0.01);
   assert.ok(Math.abs(f.L.at(-1)) < 0.01);
+});
+
+test('its parts add up to it, and a clip is its bars at the tempo', async () => {
+  const spec = { seed: NEW + 21, mood: 'all', style: 'lofi', seconds: 60 }, recipe = { print: 'radio', radio: spec }, info = songOf(spec);
+  const k = info.plan.findIndex(([t]) => t === 'hook'), c = await make.clip(recipe, k), x = parseWav(c.wav);
+  assert.equal(c.bars, info.plan[k][1]);
+  assert.equal(x.L.length, Math.round(((c.bars * 240) / info.bpm) * RADIO_SR));
+  assert.ok(c.peak > 0.2);
+  for (const part of ['drums', 'bass', 'music', 'lead']) assert.ok((await make.clip(recipe, k, part)).peak > 0.02, part);
+  assert.ok((await make.stems(recipe)) instanceof Uint8Array);
 });
 
 // A kit with a four-bar riff and no phrases, and drums.
@@ -153,7 +164,7 @@ test('a worker that stops answering: its calls are answered on the page, not lef
   };
   try {
     const m = maker('x', { limit: 30 });
-    const one = await m.radio({ seed: 3, mood: 'chill', style: 'lofi' }, null);
+    const one = await m.radio({ seed: NEW + 3, mood: 'chill', style: 'lofi', seconds: 60 }, null);
     assert.ok(workers[0].dead, 'the silent worker let go');
     assert.equal(one.info.style, 'lofi');
   } finally {

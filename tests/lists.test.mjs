@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { listsOf, makeList, renameList, deleteList, addTo, removeFrom, dropSong, songsOf, MOST_LISTS } from '../public/lib/lists.mjs';
+import { listsOf, makeList, renameList, deleteList, addTo, removeFrom, dropSong, putBack, songsOf, MOST_LISTS } from '../public/lib/lists.mjs';
 
 test('lists as kept: bad entries dropped, songs once each', () => {
   assert.deepEqual(listsOf(null), []);
@@ -39,6 +39,15 @@ test('a song out of 歌單 leaves every list; a list plays what it still has, in
   const songs = [{ id: 's3' }, { id: 's2' }, { id: 's1' }];
   assert.deepEqual(songsOf({ songs: ['s3', 'gone', 's1'] }, songs).map(s => s.id), ['s3', 's1']);
   assert.deepEqual(songsOf(null, songs), []);
+});
+
+test('a song put back (復原) returns to each list it was in, where it was; a list changed or gone since is left alone', () => {
+  const was = [{ id: 'a', name: 'A', songs: ['1', '2', '3'], at: 1 }, { id: 'b', name: 'B', songs: ['2'], at: 1 }, { id: 'c', name: 'C', songs: ['3'], at: 1 }];
+  const now = dropSong(was, '2'), back = putBack(now, was, '2');
+  assert.deepEqual(back.map(l => l.songs), was.map(l => l.songs));
+  assert.deepEqual(putBack(now.slice(1), was, '2').map(l => l.id), ['b', 'c'], 'one deleted meanwhile stays deleted');
+  assert.equal(putBack(back, was, '2'), back, 'there already: nothing changes');
+  assert.equal(putBack(now, [], '2'), now);
 });
 
 test('library helpers: recent kept songs, list cover, shuffle', async () => {

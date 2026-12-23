@@ -1,11 +1,10 @@
-// The engine's newer parts: 20 grooves, pre-hooks, arrangements by hand
+// The engine that makes songs of your own pieces: its grooves, pre-hooks, arrangements by hand
 // (planOf), forced styles, songs as events, renderEvents, the jam's drums.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { STYLES, SECTIONS, FAMILY, FORMS, MAX_PLAN_BARS, makeRng, planSong, planOf, makeSong, renderEvents, drumKit, grooveHits, demoRecording, splitPieces, analyzeRecording } from '../public/engine.mjs';
+import { STYLES, STYLE_ORDER, SECTIONS, FAMILY, FORMS, MAX_PLAN_BARS, makeRng, planSong, planOf, makeSong, renderEvents, drumKit, grooveHits, demoRecording, splitPieces, analyzeRecording } from '../public/engine.mjs';
 import { MIX, CEILING } from '../public/lib/mix.mjs';
 import { DEFAULTS } from '../public/lib/kits.mjs';
-import { GROOVE_STYLES } from '../public/lib/synth.mjs';
 
 const rec = demoRecording();
 const pieces = splitPieces(rec);
@@ -14,7 +13,7 @@ const roles = analysis.roles;
 const kit = drumKit(roles);
 const bpm = 125;
 
-test('forty-nine grooves, each its family led by itself, every relative a groove; the studio writes each', () => {
+test("every groove songs were ever made on still plays them, the sixteen on offer among them; each one's family led by itself", () => {
   assert.equal(STYLES.length, 49);
   assert.equal(new Set(STYLES).size, 49);
   assert.deepEqual(Object.keys(FAMILY).sort(), [...STYLES].sort());
@@ -23,7 +22,8 @@ test('forty-nine grooves, each its family led by itself, every relative a groove
     assert.equal(new Set(FAMILY[s]).size, FAMILY[s].length, `${s}: no relative twice`);
     for (const x of FAMILY[s]) assert.ok(STYLES.includes(x), `${s} -> ${x}`);
   }
-  assert.deepEqual([...GROOVE_STYLES].sort(), [...STYLES].sort());
+  assert.equal(STYLE_ORDER.length, 16);
+  assert.ok(STYLE_ORDER.every(s => STYLES.includes(s)));
   assert.deepEqual(SECTIONS, ['intro', 'verse', 'pre', 'hook', 'break', 'bridge', 'outro']);
   assert.ok(FORMS.some(f => f.includes('pre')) && FORMS.some(f => !f.includes('pre')));
   assert.equal(new Set(FORMS.map(f => f.join())).size, FORMS.length, 'no form twice');

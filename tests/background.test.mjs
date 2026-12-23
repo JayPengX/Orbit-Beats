@@ -1,31 +1,34 @@
 // Orbit Beats out of sight (Jay 2026-11-10: the music stopped in the background while he used the other
 // Orbit apps and swiped them off). iOS closes the heaviest background pages when the app in front wants
 // memory, and WebKit lets a web app's audio session go between sounds unless the page names it. So:
-// the workers let go of their recorded instruments when the page is out of sight (handed back at the
-// next call), and the app's sound is music ('playback') from its first sound, never as it opens.
+// the workers let go of the recordings they hold when the page is out of sight (asked for again at the
+// next song), and the app's sound is music ('playback') from its first sound, never as it opens.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { maker } from '../public/lib/maker.mjs';
 import * as make from '../public/lib/make.mjs';
-import { bankOf, bankGen, useBanks } from '../public/lib/samples.mjs';
+import { NEW } from '../public/lib/radio.mjs';
 
-const bank = inst => ({ inst, sr: 32000, notes: [{ midi: 60, x: new Int16Array(3200) }] });
-
-test('a worker lets go of its instruments (and the notes made from them), and is handed them again', () => {
-  useBanks({ piano: bank('piano'), bass: bank('bass') });
-  assert.ok(bankOf('piano') && bankOf('bass'));
-  const gen = bankGen();
-  assert.equal(make.letGo(), 2);
-  assert.equal(bankOf('piano'), null);
-  assert.ok(bankGen() > gen, 'the notes rendered before are not used again');
-  assert.equal(make.letGo(), 0, 'nothing to let go: nothing changes');
-  useBanks({ piano: bank('piano') });
-  assert.ok(bankOf('piano'));
-  make.letGo();
+test('the maker lets go of the recordings it holds between songs, and asks for them again', async () => {
+  const asks = [];
+  make.setReader(async files => (asks.push(files.map(f => f[0])), Object.fromEntries(files.map(([path, both]) => [path, both ? { L: new Int16Array(6400), R: new Int16Array(6400) } : { x: new Int16Array(6400) }]))));
+  try {
+    const spec = { seed: NEW + 11, mood: 'all', style: 'jazz', seconds: 40 };
+    await make.radioStart(spec);
+    assert.ok(asks[0].length > 5);
+    await make.radioStart(spec);
+    assert.equal(asks.length, 1, 'in hand: not asked for twice');
+    make.letGo();
+    await make.radioStart(spec);
+    assert.deepEqual([...asks[1]].sort(), [...asks[0]].sort(), 'let go, then the same again');
+  } finally {
+    make.letGo();
+    make.setReader(async () => ({}));
+  }
 });
 
-test('letGo goes in line with the calls: one already handed its instruments is made with them, the next is handed them again', async () => {
+test('letGo goes in line with the calls, after what is being made; the page, making songs itself, never lets go', async () => {
   const workers = [];
   class FakeWorker {
     constructor() {
@@ -34,24 +37,20 @@ test('letGo goes in line with the calls: one already handed its instruments is m
     }
     postMessage(m) {
       this.sent.push(m);
-      // (Answered at once, as the worker does, in order.)
       queueMicrotask(() => this.onmessage({ data: { id: m.id, ok: true, value: m.fn } }));
     }
     terminate() {}
   }
   globalThis.Worker = FakeWorker;
   try {
-    const prep = async (fn, args, sent) => (fn === 'radio' && !sent.has('piano') ? (sent.add('piano'), { piano: bank('piano') }) : null);
-    const m = maker('lib/maker.worker.mjs', { prep });
-    const first = m.radio({ seed: 1 }, null);
+    const m = maker('lib/maker.worker.mjs');
+    const first = m.radio({ seed: NEW + 1 }, null);
     assert.equal(m.letGo(), true);
-    const second = m.radio({ seed: 2 }, 'radio:1');
+    const second = m.radio({ seed: NEW + 2 }, null);
     await Promise.all([first, second]);
-    await new Promise(r => setTimeout(r, 20));
-    assert.deepEqual(workers[0].sent.map(s => s.fn), ['setSamples', 'radio', 'letGo', 'setSamples', 'radio']);
-    // (The page's maker, with no worker: never lets go, its instruments are the page's own.)
+    assert.deepEqual(workers[0].sent.map(s => s.fn), ['radio', 'letGo', 'radio']);
     delete globalThis.Worker;
-    assert.equal(maker('x', { prep }).letGo(), false);
+    assert.equal(maker('x').letGo(), false);
   } finally {
     delete globalThis.Worker;
   }

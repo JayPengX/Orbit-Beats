@@ -7,6 +7,7 @@ import { maker } from '../public/lib/maker.mjs';
 import { MIX } from '../public/lib/mix.mjs';
 import { readMidi } from '../public/lib/midi.mjs';
 import { demoRecording, splitPieces, analyzeRecording, parseWav } from '../public/engine.mjs';
+import { NEW } from '../public/lib/radio.mjs';
 
 const rec = demoRecording();
 const pieces = splitPieces(rec);
@@ -28,14 +29,16 @@ test('no Worker: every call answered on the page, a promise all the same, errors
 });
 
 // The worker's own module, run by hand: it answers by id, moves the bytes, says what went wrong.
-async function loadWorker() {
+// (A module runs once: the second test talks to the same one.)
+let loaded = null;
+function loadWorker() {
   const posted = [];
-  globalThis.self = { postMessage: (msg, moved) => posted.push({ msg, moved }) };
-  await import('../public/lib/maker.worker.mjs');
-  return posted;
+  globalThis.self ||= { onmessage: null };
+  self.postMessage = (msg, moved) => posted.push({ msg, moved });
+  return (loaded ||= import('../public/lib/maker.worker.mjs')).then(() => posted);
 }
 
-test('the worker: answers each call by its id, hands the bytes over, errors as messages', async () => {
+test('the worker: answers each call by its id, in the order asked, hands the bytes over, errors as messages', async () => {
   const posted = await loadWorker();
   const ask = (id, fn, ...args) => self.onmessage({ data: { id, fn, args } });
   ask(1, 'setKit', kit);
@@ -43,12 +46,32 @@ test('the worker: answers each call by its id, hands the bytes over, errors as m
   ask(3, 'midi', recipe);
   ask(4, 'nothing');
   ask(5, 'song', { jam: [{ i: 9, beat: 0 }], mix: MIX });
+  while (posted.length < 5) await new Promise(r => setTimeout(r, 5));
   assert.deepEqual(posted.map(p => [p.msg.id, p.msg.ok]), [[1, true], [2, true], [3, true], [4, false], [5, true]]);
   assert.equal(posted[0].msg.value, true);
   assert.equal(posted[1].moved[0], posted[1].msg.value.wav.buffer, 'the WAV moved, not copied');
   assert.equal(posted[2].moved[0], posted[2].msg.value.buffer);
   assert.deepEqual(posted[0].moved, []);
   assert.match(posted[3].msg.error, /not a function/);
+});
+
+test('the worker asks the page for the recordings a song plays, the first bars it is waiting on first, and takes each as it comes', async () => {
+  const posted = await loadWorker(), wants = () => posted.filter(p => p.msg.want).map(p => p.msg);
+  self.onmessage({ data: { id: 9, fn: 'radioStart', args: [{ seed: NEW + 4, mood: 'all', style: 'lofi' }] } });
+  while (!posted.some(p => p.msg.id === 9)) {
+    await new Promise(r => setTimeout(r, 5));
+    for (const m of wants().filter(m => !m.answered)) {
+      m.answered = true;
+      assert.equal(m.first, true);
+      assert.ok(m.files.length > 5 && m.files.every(([path, both]) => /^(v3|drums)\//.test(path) && (both === 0 || both === 1)), JSON.stringify(m.files[0]));
+      // (One comes, the rest don't: the band's stand-ins play.)
+      self.onmessage({ data: { want: m.want, path: m.files[0][0], sound: m.files[0][1] ? { L: new Int16Array(3200), R: new Int16Array(3200) } : { x: new Int16Array(3200) } } });
+      self.onmessage({ data: { want: m.want, done: true } });
+    }
+  }
+  const answer = posted.find(p => p.msg.id === 9).msg;
+  assert.ok(answer.ok, answer.error);
+  assert.ok(answer.value.wav.length > 44);
 });
 
 test('through a worker: answers matched to their calls whatever the order; a worker that dies hands its calls to the page', async () => {

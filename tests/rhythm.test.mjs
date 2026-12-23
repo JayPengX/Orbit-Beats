@@ -4,7 +4,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { monoOf, planCuts, frames, onsets, pulseOf, tempoOf, trackBeats } from '../public/lib/rhythm.mjs';
 import { planAll, splitAll, beatTempo, cutWay } from '../public/lib/sources.mjs';
-import { radioSong } from '../public/lib/radio.mjs';
+import { NEW } from '../public/lib/radio.mjs';
+import { writeSong } from '../public/lib/writer.mjs';
+import { playScore } from '../public/lib/band.mjs';
 
 const SR = 44100;
 let seed = 1;
@@ -123,17 +125,13 @@ test('the kit: a long take cut by its bars, each piece exactly whole bars, the t
   assert.equal(splitAll(kit, opts).length, 3);
 });
 
-test("the radio's own songs: tempo heard (or an octave off), beats tracked", () => {
-  let right = 0;
-  const songs = [['hiphop', 11], ['house', 12], ['lofi', 13], ['rock', 14]];
-  for (const [style, s] of songs) {
-    const { audio, info } = radioSong({ seed: s, mood: 'all', style });
-    const n = Math.min(audio.L.length, 45 * audio.sr);
-    const m = monoOf({ sr: audio.sr, L: audio.L.subarray(0, n), R: audio.R.subarray(0, n) });
-    const p = planCuts(m.x, m.sr);
-    if (p.bpm && [1, 2, 0.5].some(k => near(p.bpm, info.bpm * k, 0.04))) right++;
+test("the app's own songs, brought in as recordings: tempo heard (or an octave off), beats tracked", () => {
+  const songs = ['hiphop', 'house', 'citypop', 'punk'], wrong = [];
+  for (const [k, style] of songs.entries()) {
+    const score = writeSong({ seed: NEW + 11 + k, style }), audio = playScore(score, 32000, { until: Math.min(score.beats, (45 * score.bpm) / 60) }), m = monoOf(audio), p = planCuts(m.x, m.sr);
+    if (!(p.bpm && [1, 2, 0.5].some(k => near(p.bpm, score.bpm * k, 0.04)))) wrong.push(`${style}: ${p.bpm} for ${score.bpm}`);
   }
-  assert.ok(right >= 3, `${right} of ${songs.length}`);
+  assert.ok(wrong.length <= 1, wrong.join(', '));
 });
 
 test('the pulse weighs the low end in, and the tracker keeps the tempo', () => {

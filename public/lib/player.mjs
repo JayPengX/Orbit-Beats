@@ -107,7 +107,7 @@ export function createPlayer(d) {
     if (active === 'radio') {
       const r = radio.state();
       // (The one asked for, on its way, before the one still playing.)
-      const track = named(q.now?.kind === 'radio' && q.now.id !== r.cur?.id ? q.now : r.cur && q.now ? { ...r.cur, title: q.now.title, own: q.now.own } : r.cur);
+      const track = named(q.now?.kind === 'radio' && q.now.id !== r.cur?.id ? q.now : r.cur && q.now?.id === r.cur.id ? { ...r.cur, title: q.now.title, own: q.now.own } : r.cur);
       const same = r.cur && track && r.cur.id === track.id;
       const secs = same ? r.seconds : track?.seconds || 0;
       return { source: track?.own ? 'song' : 'radio', track, cover: track?.own ? coverOfTrack(track) : same ? r.cover : track ? coverOfTrack(track) : radio.idle().cover, playing: r.playing, busy: r.busy || Boolean(track && !same), t: same || !r.cur ? Math.min(r.t, secs) : 0, seconds: secs, canSeek: Boolean(same && r.seconds && (r.upTo ?? r.seconds) > 1), upTo: same ? (r.upTo ?? r.seconds) : 0, station: r.station, want: r.want, loop: same ? r.loop : null };
@@ -205,11 +205,12 @@ export function createPlayer(d) {
       if (audio.paused) audio.play().catch(() => {});
     } else if (q.now || s.track) start(q.now || s.track);
   }
-  // Forward: the queue's next, else the station's (the radio's own next song).
+  // Forward: the queue's next, else the station's (the radio's own next song). Tapped on a list's last song: the
+  // radio's, another song being what was asked for (one that ends by itself there stops, unless 自動播放 is on).
   async function forward({ auto = false } = {}) {
     const r = Q.next(q, { auto });
     if (r.restart) return restart();
-    if (r.handoff === 'radio') {
+    if (r.handoff === 'radio' || (!r.item && !auto)) {
       const was = active;
       if (!auto) awake();
       active = 'radio';
@@ -225,7 +226,7 @@ export function createPlayer(d) {
       return emit('state');
     }
     // (Nothing left: a song's end leaves it paused at its start; the radio sees to that itself.)
-    if (!r.item) return void (auto && active === 'song' && (audio.currentTime = 0));
+    if (!r.item) return void (active === 'song' && (audio.currentTime = 0));
     set(r.q);
     if (!(await start(r.item))) forward();
   }

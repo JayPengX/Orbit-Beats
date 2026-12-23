@@ -1,27 +1,29 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { radioPick, radioSpec, stationStyles, MOODS } from '../public/lib/radio.mjs';
-import { STYLES } from '../public/engine.mjs';
+import { NEW, radioPick, seedFrom, songOf, stationStyles, MOODS } from '../public/lib/radio.mjs';
+import { STYLE_ORDER } from '../public/engine.mjs';
 import { stationFilter, stationId, homeRows, tasteList, TEMPOS, POPULAR, dailyPicks, nowStation, dayKey } from '../public/lib/stations.mjs';
 
 test('a station filter narrows the grooves, never to none', () => {
   assert.deepEqual(stationStyles({ mood: 'chill', styles: ['lofi', 'trap', 'jazz'] }).sort(), ['lofi']);
-  assert.deepEqual(stationStyles({ styles: ['trap', 'drill'] }).sort(), ['drill', 'trap']);
+  assert.deepEqual(stationStyles({ styles: ['trap', 'dnb'] }).sort(), ['dnb', 'trap']);
+  // (One Beats no longer has leaves the others.)
+  assert.deepEqual(stationStyles({ styles: ['trap', 'drill'] }), ['trap']);
   // (none of the asked in the mood: the asked ones)
   assert.deepEqual(stationStyles({ mood: 'chill', styles: ['trap'] }), ['trap']);
-  assert.deepEqual(stationStyles({ styles: ['nope'] }), STYLES);
-  assert.deepEqual(stationStyles({}), STYLES);
+  assert.deepEqual(stationStyles({ styles: ['nope'] }), STYLE_ORDER);
+  assert.deepEqual(stationStyles({}), STYLE_ORDER);
   const slow = stationStyles({ bpm: [60, 95] });
   assert.ok(slow.includes('lofi') && !slow.includes('dnb') && !slow.includes('trap'));
   assert.deepEqual(stationStyles({ mood: 'hype', bpm: [0, 5] }), MOODS.hype.styles);
 });
 
 test('radioPick keeps to the station: styles, tempo, and still varies', () => {
-  const styles = ['lofi', 'jazz', 'bossa', 'reggae'];
+  const styles = ['lofi', 'jazz', 'bossa', 'ballad'];
   let recent = [];
   const seen = [];
   for (let i = 0; i < 12; i++) {
-    const p = radioPick('all', recent, 1000 + i * 7919, { styles });
+    const p = radioPick('all', recent, seedFrom(1000 + i * 7919), { styles });
     assert.ok(styles.includes(p.style), p.style);
     seen.push(p.style);
     recent = [...recent, p];
@@ -35,15 +37,15 @@ test('a tempo station makes songs in its range', () => {
   for (const t of Object.values(TEMPOS)) {
     let recent = [];
     for (let i = 0; i < 8; i++) {
-      const p = radioPick('all', recent, 31 + i * 104729, { bpm: t.bpm });
-      const bpm = radioSpec(p.seed, p.mood, p.style).bpm;
+      const p = radioPick('all', recent, seedFrom(31 + i * 104729), { bpm: t.bpm });
+      const { bpm } = songOf(p);
       assert.ok(bpm >= t.bpm[0] && bpm <= t.bpm[1], `${p.style} ${bpm} in ${t.bpm}`);
       recent = [...recent, p];
     }
   }
 });
 
-test('a mood plus a tempo, and the old picks, are unchanged', () => {
+test('a mood plus a tempo; no filter is the mood itself', () => {
   const p = radioPick('chill', [], 5, { bpm: [60, 95] });
   assert.ok(MOODS.chill.styles.includes(p.style));
   assert.equal(p.mood, 'chill');
@@ -55,12 +57,16 @@ test('station ids become filters', () => {
   assert.deepEqual(stationFilter('chill'), { mood: 'chill' });
   assert.deepEqual(stationFilter('style:trap'), { mood: 'style:trap' });
   assert.deepEqual(stationFilter('tempo:fast'), { mood: 'all', bpm: TEMPOS.fast.bpm });
-  assert.deepEqual(stationFilter('taste', { jazz: 5, lofi: 9, rock: 1 }), { mood: 'all', styles: ['lofi', 'jazz', 'rock'] });
+  assert.deepEqual(stationFilter('taste', { jazz: 5, lofi: 9, rock: 1 }), { mood: 'all', styles: ['lofi', 'jazz'] });
   assert.deepEqual(stationFilter('taste', {}), { mood: 'all', styles: POPULAR });
   assert.deepEqual(stationFilter('???'), { mood: 'all' });
   assert.equal(stationId('tempo:mid'), 'tempo:mid');
   assert.equal(stationId('tempo:zzz'), 'all');
   assert.equal(stationId('style:lofi'), 'style:lofi');
+  // (A station kept from before for a genre or a mood that's gone: 隨機, never silence.)
+  for (const gone of ['style:techno', 'classic', 'world']) assert.equal(stationId(gone), 'all', gone);
+  assert.equal(stationId('say:lofi.jazz@60-95'), 'say:lofi.jazz@60-95');
+  assert.equal(stationId('say:techno'), 'all');
   assert.equal(stationId(undefined), 'all');
 });
 
@@ -71,7 +77,7 @@ test('the home rows: your taste, moods, eight grooves to browse', () => {
   assert.deepEqual(homeRows({})[0].ids, [], 'nothing kept: no row, 今日精選 speaks for it');
   assert.deepEqual(rows[2].ids, POPULAR.map(s => `style:${s}`));
   assert.equal(rows[2].ids.length, 8);
-  assert.deepEqual(tasteList({ jazz: 0, bogus: 4, rock: 2 }), [['rock', 2]]);
+  assert.deepEqual(tasteList({ jazz: 0, bogus: 4, rock: 9, punk: 2 }), [['punk', 2]], 'a genre that is gone is no taste');
 });
 
 test('今日精選: a day gives the same songs, each differing from the one before; another day, others', () => {
@@ -82,7 +88,7 @@ test('今日精選: a day gives the same songs, each differing from the one befo
   assert.deepEqual(a, dailyPicks('2026-10-19', 8, dailyPicks('2026-10-19', 3)));
   assert.notDeepEqual(a.map(x => x.seed), dailyPicks('2026-10-20').map(x => x.seed));
   for (const [i, x] of a.entries()) {
-    assert.ok(Number.isInteger(x.seed) && STYLES.includes(x.style) && x.mood === 'all' && x.bpm > 40 && x.key && x.seconds > 0);
+    assert.ok(x.seed >= NEW && Number.isInteger(x.seed) && STYLE_ORDER.includes(x.style) && x.mood === 'all' && x.bpm > 40 && x.key && x.seconds > 0);
     if (i) assert.notEqual(x.style, a[i - 1].style, 'no groove twice in a row');
   }
   assert.ok(new Set(a.map(x => x.style)).size >= 6, 'many grooves in one day');
@@ -105,13 +111,10 @@ test('適合現在: a station for the hour', () => {
   assert.equal(dayKey(new Date(Date.UTC(2026, 9, 5, 4))), '2026-10-05');
 });
 
-test('今日精選 says each song’s length as it’s made (3:39 shown for a song of 2:40)', async () => {
-  const { radioSpec, radioPlan } = await import('../public/lib/radio.mjs');
-  const { makeRng } = await import('../public/engine.mjs');
-  for (const day of ['2026-11-15', '2026-11-17'])
-    for (const e of dailyPicks(day, 8)) {
-      const sp = radioSpec(e.seed, e.mood, e.style);
-      const bars = radioPlan(makeRng(e.seed ^ 0x1b873593), sp.bpm, sp.seconds).reduce((a, [, b]) => a + b, 0);
-      assert.ok(Math.abs(e.seconds - (bars * 240) / sp.bpm) <= 0.5, `${day} ${e.style}`);
-    }
+test('今日精選 says each song’s length as it’s made (3:39 shown for a song of 2:40)', () => {
+  for (const day of ['2026-11-15', '2026-11-17']) for (const e of dailyPicks(day, 8)) {
+    const song = songOf(e), bars = song.plan.reduce((n, [, b]) => n + b, 0);
+    assert.equal(bars, song.bars);
+    assert.ok(Math.abs(e.seconds - (bars * 240) / song.bpm) <= 0.5, `${day} ${e.style}`);
+  }
 });

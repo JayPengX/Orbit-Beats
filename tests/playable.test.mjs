@@ -1,17 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { radioSong, MOODS } from '../public/lib/radio.mjs';
-import { chartsOf, LEVELS, LANES } from '../public/lib/game.mjs';
+import { NEW, songOf } from '../public/lib/radio.mjs';
+import { writeSong } from '../public/lib/writer.mjs';
+import { STYLE_ORDER } from '../public/engine.mjs';
+import { chartsOf, soundsOf, LEVELS, LANES } from '../public/lib/game.mjs';
 
-// Every chart can be played with two thumbs (the left on lanes 0 and 1, the right on 2 and 3), on many songs of
-// every mood. The limits here are a hand's, kept apart from the generator's own (which keeps a little inside them).
-// (A low rate makes the songs quickly; their notes land at the same beats.)
-const SR = 8000;
-const moods = Object.keys(MOODS);
-const SONGS = Array.from({ length: 16 }, (_, i) => ({ seed: 31 + i * 7919, mood: moods[i % moods.length] })).map(spec => {
-  const s = radioSong(spec, SR);
-  return { spec, events: s.events, roles: s.roles, tunes: s.tunes, sr: s.audio.sr, bpm: s.info.bpm, plan: s.info.plan, seconds: s.info.seconds };
-});
+// Every chart can be played with two thumbs (the left on lanes 0 and 1, the right on 2 and 3), on three songs of
+// every genre. The limits here are a hand's, kept apart from the generator's own (which keeps a little inside them).
+const SONGS = STYLE_ORDER.flatMap((style, i) => [1, 2, 3].map(k => {
+  const spec = { seed: NEW + 7919 * (i * 3 + k), style }, info = songOf(spec);
+  return { spec, sounds: soundsOf(writeSong(spec), info.seconds), bpm: info.bpm, plan: info.plan, seconds: info.seconds };
+}));
 // The least time between two notes of one thumb (s), and the most notes in any one second, each level.
 const HAND = { easy: { same: 0.45, dense: 3 }, normal: { same: 0.3, dense: 5 }, hard: { same: 0.2, dense: 8 }, expert: { same: 0.15, dense: 10 } };
 const LET_GO = 0.1; // after a hold, before that thumb taps again (s)
@@ -53,7 +52,7 @@ test('every chart of every song is playable with two thumbs', () => {
     const c = chartsOf(song, song.spec.seed);
     for (const lv of LEVELS) {
       const bad = faults(c[lv], lv);
-      assert.deepEqual(bad.slice(0, 5), [], `${song.spec.mood} #${song.spec.seed} (${bad.length} faults)`);
+      assert.deepEqual(bad.slice(0, 5), [], `${song.spec.style} #${song.spec.seed} (${bad.length} faults)`);
     }
   }
 });
@@ -70,4 +69,14 @@ test('density fits the level: each harder level busier, easy and normal gentle',
   const v = LEVELS.map(l => nps[l]);
   for (let i = 1; i < v.length; i++) assert.ok(v[i] > v[i - 1] * 1.1, v.map(x => x.toFixed(2)).join(' '));
   assert.ok(nps.easy < 1.5 && nps.normal < 2.5 && nps.hard < 4 && nps.expert < 5, v.map(x => x.toFixed(2)).join(' '));
+});
+
+test("a song's notes are its own sounds: every one on something played then, all through the song", () => {
+  for (const song of SONGS) {
+    const { hard } = chartsOf(song, song.spec.seed), times = song.sounds.map(x => x.t), first = hard.notes[0].t, last = hard.notes.at(-1).t;
+    for (const n of hard.notes) assert.ok(times.some(t => Math.abs(t - n.t) < 0.002), `${song.spec.style}: a note at ${n.t} s with nothing played`);
+    assert.ok(first < song.seconds * 0.2 && last > song.seconds * 0.8, `${song.spec.style}: ${first} to ${last} of ${song.seconds} s`);
+    const gaps = hard.notes.slice(1).map((n, i) => n.t - (hard.notes[i].end ?? hard.notes[i].t));
+    assert.ok(Math.max(...gaps) < 12, `${song.spec.style} #${song.spec.seed}: ${Math.max(...gaps).toFixed(1)} s with nothing to tap`);
+  }
 });

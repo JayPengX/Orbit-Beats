@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TAP_RESET, tapper, tempoOf } from '../public/lib/tap.mjs';
-import { STYLE_NAMES, SECTION_NAMES, ROLE_NAMES, BUS_NAMES, name } from '../public/lib/names.mjs';
+import { STYLE_NAMES, SECTION_NAMES, ROLE_NAMES, BUS_NAMES, TRACK_NAMES, name } from '../public/lib/names.mjs';
 import { fileName } from '../public/lib/download.mjs';
 import { STYLES, SECTIONS, ROLES } from '../public/engine.mjs';
 import { STEMS } from '../public/lib/mix.mjs';
@@ -56,7 +56,8 @@ test('names: every style, section, role, bus and stem, drum and instrument in bo
   both(STYLE_NAMES, STYLES, 'style');
   both(SECTION_NAMES, SECTIONS, 'section');
   both(ROLE_NAMES, ROLES, 'role');
-  both(BUS_NAMES, STEMS, 'bus');
+  both(BUS_NAMES, [...STEMS, 'music', 'lead'], 'bus');
+  for (const w of Object.values(TRACK_NAMES)) assert.ok(w.length === 2 && w.every(x => x.trim()), 'a MIDI track');
   both(DRUM_NAMES, ALL_DRUMS, 'drum');
   both(INSTRUMENT_NAMES, INSTRUMENTS, 'instrument');
   // Under Node, Chinese (the app's first language); an id with no words is itself.

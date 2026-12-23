@@ -102,7 +102,7 @@ test('sleep timer: full until the last ten seconds, then down to nothing', () =>
 });
 
 test('recently played: newest first, once each, twenty at most, read back safely', () => {
-  const item = seed => ({ spec: { seed, mood: 'all' }, info: { style: 'trap', bpm: 140, key: { tonic: 3, minor: true, extra: 1 } }, seconds: 90 });
+  const item = (seed, over = {}) => ({ id: `radio:${seed}:all:trap`, title: `T${seed}`, spec: { seed, mood: 'all', style: 'trap', ...over }, info: { style: 'trap', bpm: 140, key: { tonic: 3, minor: true, extra: 1 } }, seconds: 90 });
   let list = [];
   for (let i = 0; i < 24; i++) list = recentAdd(list, recentEntry(item(i)));
   assert.equal(list.length, RECENT_MAX);
@@ -111,6 +111,9 @@ test('recently played: newest first, once each, twenty at most, read back safely
   assert.equal(list[0].seed, 9);
   assert.equal(list.filter(e => e.seed === 9).length, 1);
   assert.deepEqual(list[0].key, { tonic: 3, minor: true });
+  assert.deepEqual([list[0].id, list[0].title], ['radio:9:all:trap', 'T9']);
+  // A remix of it is another song.
+  assert.equal(recentAdd(list, recentEntry(item(9, { bpm: 90 }))).filter(e => e.seed === 9).length, 2);
   assert.deepEqual(recentParse(JSON.stringify(list)), list);
   assert.deepEqual(recentParse('nope'), []);
   assert.deepEqual(recentParse('{"a":1}'), []);

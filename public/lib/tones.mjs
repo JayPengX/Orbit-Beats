@@ -88,8 +88,8 @@ export function synth(midi, secs, vel, sr, p, salt = 0) {
     const q = p.lp, kq = 1 / (q.q || 0.8), top = q.f * 2 ** (((q.key || 0) * (midi - 60)) / 12 + (q.vel || 0) * (vel - 0.8)), two = q.poles === 4;
     const st = new Float64Array(8);
     for (let b = 0, i = 0; b < blocks; b++) {
-      const t = (b * STEP) / sr, env = t < q.a ? t / q.a : (q.s || 0) + (1 - (q.s || 0)) * Math.exp(-(t - q.a) / q.d);
-      const fc = Math.min(sr * 0.45, top * 2 ** ((q.env || 0) * env)), g = Math.tan((Math.PI * fc) / sr), a1 = 1 / (1 + g * (g + kq)), a2 = g * a1, a3 = g * a2, e = Math.min(n, i + STEP);
+      const t = (b * STEP) / sr, env = !q.env ? 0 : t < q.a ? t / q.a : (q.s || 0) + (1 - (q.s || 0)) * Math.exp(-(t - q.a) / q.d);
+      const fc = Math.min(sr * 0.45, env ? top * 2 ** (q.env * env) : top), g = Math.tan((Math.PI * fc) / sr), a1 = 1 / (1 + g * (g + kq)), a2 = g * a1, a3 = g * a2, e = Math.min(n, i + STEP);
       for (; i < e; i++) {
         let v3 = L[i] - st[1], v1 = a1 * st[0] + a2 * v3, v2 = st[1] + a2 * st[0] + a3 * v3;
         st[0] = 2 * v1 - st[0]; st[1] = 2 * v2 - st[1];

@@ -259,16 +259,16 @@ test('always recording: 存下来 ends the take on its bar and the next begins t
   assert.equal(k.rotate(0.5), 8);
 });
 
-test('a take is kept at its last 32 bars, cut where a 16-beat cycle begins, the rest shifted', () => {
+test('a take is kept at its last 32 bars, cut where a 32-beat cycle begins, the rest shifted', () => {
   const hits = Array.from({ length: 200 }, (_, k) => ({ i: 1, beat: k * 2 }));
   assert.deepEqual(trimTake(hits.slice(0, 10), 20), { hits: hits.slice(0, 10), beats: 20 }, 'short ones as they are');
   const t = trimTake(hits, 400);
-  assert.ok(t.beats <= 128 && t.beats > 112);
-  assert.equal(400 - t.beats, 272);
+  assert.ok(t.beats <= 128 && t.beats > 96);
+  assert.equal(400 - t.beats, 288);
   assert.equal(t.hits[0].beat, 0);
-  assert.equal(t.hits.length, (400 - 272) / 2);
+  assert.equal(t.hits.length, (400 - 288) / 2);
   // Counted from where the take began on the cycle.
   const u = trimTake(hits, 400, 8);
-  assert.equal((400 - u.beats + 8) % 16, 0);
+  assert.equal((400 - u.beats + 8) % 32, 0);
   assert.ok(u.beats <= 128);
 });

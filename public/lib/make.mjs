@@ -20,7 +20,7 @@ import { retime, clipSpan, partOf } from './remix.mjs';
 import { BAND_ROLES, setOf } from './jamset.mjs';
 import { laneOf } from './gridbook.mjs';
 import { takenApart } from './jamband.mjs';
-import { fromOffsets } from './jam.mjs';
+import { LOOPING, fromOffsets } from './jam.mjs';
 import { chartsOf, soundsOf } from './game.mjs';
 import { MIX, dbGain, master, mixOf } from './mix.mjs';
 import { planCuts } from './rhythm.mjs';
@@ -296,7 +296,10 @@ async function take(recipe) {
     for (let j = 0; j < n; j++) (p.L[j] *= g), (p.R[j] *= g), (out.L[j] += p.L[j]), (out.R[j] += p.R[j]);
   }
   master(out, sr);
-  return { audio: out, info: { ...info, key: sp.key, style: sp.style, seconds: n / sr } };
+  // (Its bars: to where its last loop ends, not where its last hit starts.)
+  const beat = (60 / sp.bpm) * sr, ends = recipe.jam.map(h => h.beat + Math.min(h.len ?? Infinity, LOOPING.has(roles[h.i]) ? pieces[h.i].L.length / beat - (h.off || 0) : 1));
+  const bars = Math.max(1, Math.ceil(Math.max(...ends) / 4 - 1e-3)), plan = recipe.plan ? info.plan : Array.from({ length: Math.ceil(bars / 16) }, (_, k) => ['verse', Math.min(16, bars - k * 16)]);
+  return { audio: out, info: { ...info, bars, plan, key: sp.key, style: sp.style, seconds: n / sr } };
 }
 
 // ---- 樂器's drums (lib/studio.mjs) ----

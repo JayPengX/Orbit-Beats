@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { LEVELS, PRO_ONLY, SIMPLE_ONLY, shows, levelCss, SIMPLE_MAKE, makeSettings, makeWith, easyMood, EASY_MOODS } from '../public/lib/easy.mjs';
 import { MOODS } from '../public/lib/radio.mjs';
 import { ICON_NAMES } from '../public/lib/icons.mjs';
-import { STYLES } from '../public/engine.mjs';
+import { STYLE_ORDER } from '../public/engine.mjs';
 import { MIX } from '../public/lib/mix.mjs';
 import { TERMS, TERM_ORDER, EXAMPLES, TOUR, term } from '../public/lib/help.mjs';
 import { DEFAULTS, settingsOf, keptSettings, decode, encode } from '../public/lib/kits.mjs';
@@ -40,13 +40,13 @@ test('the level is a kept setting: everyone opens simple, settings from before t
 });
 
 test("simple makes songs on its own fixed settings: Advanced's never read there, never written, and all there on the way back", () => {
-  const advanced = settingsOf({ at: 3, count: 17, minBars: 40, maxBars: 60, styles: ['trap', 'drill'], humanize: 0, seed: '42', bits: 32, silenceDb: -50, minGap: 1.5, mood: 'hype', smart: true, mix: { on: false, reverb: 0.9 }, level: 'pro' });
+  const advanced = settingsOf({ at: 3, count: 17, minBars: 40, maxBars: 60, styles: ['trap', 'house'], humanize: 0, seed: '42', bits: 32, silenceDb: -50, minGap: 1.5, mood: 'hype', smart: true, mix: { on: false, reverb: 0.9 }, level: 'pro' });
   const before = structuredClone(advanced);
   const simple = makeSettings('simple', { ...advanced, level: 'simple' });
   // Whatever Advanced says, Simple's are the same.
   assert.deepEqual(simple, makeSettings('simple', { ...DEFAULTS, level: 'simple' }));
   for (const [k, v] of Object.entries(SIMPLE_MAKE)) assert.deepEqual(simple[k], v, k);
-  assert.deepEqual(simple.styles, STYLES, 'every groove');
+  assert.deepEqual(simple.styles, STYLE_ORDER, 'every genre');
   assert.deepEqual(simple.mix, MIX, 'the mixer as it opens');
   // Simple's own copy: changing it changes nothing of Advanced's.
   simple.styles.push('x');
@@ -103,10 +103,10 @@ test('each "hear it" plays the same bar without the thing and with it, and they 
 });
 
 test("簡單's 情境 cards: a mood narrows the grooves and the feel, none leaves every groove, and 進階 never reads it", () => {
-  assert.deepEqual(EASY_MOODS, ['chill', 'hype', 'groove', 'classic']);
+  assert.deepEqual(EASY_MOODS, ['chill', 'hype', 'groove', 'pop']);
   for (const id of EASY_MOODS) assert.ok(MOODS[id], id);
   assert.equal(easyMood('hype'), 'hype');
-  for (const bad of ['pop', 'all', '', null, undefined, 'style:lofi']) assert.equal(easyMood(bad), 'all', String(bad));
+  for (const bad of ['classic', 'all', '', null, undefined, 'style:lofi']) assert.equal(easyMood(bad), 'all', String(bad));
   const mine = settingsOf({ level: 'simple', count: 9 });
   assert.deepEqual(makeWith('simple', mine, 'all'), makeSettings('simple', mine), 'no card: as before');
   assert.deepEqual(makeWith('simple', mine, 'nonsense'), makeSettings('simple', mine));

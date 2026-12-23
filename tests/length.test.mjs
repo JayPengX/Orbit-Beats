@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { clock, clampLength, barsFor, kitLength, LENGTH_PRESETS, LENGTH_MIN, LENGTH_MAX, speedKey } from '../public/lib/length.mjs';
-import { radioPlan, radioSong } from '../public/lib/radio.mjs';
-import { makeRng, planOf, planSong } from '../public/engine.mjs';
+import { askedPlan, clock, clampLength, barsFor, kitLength, LENGTH_PRESETS, LENGTH_MIN, LENGTH_MAX, RING_BARS, speedKey } from '../public/lib/length.mjs';
+import { songOf } from '../public/lib/radio.mjs';
+import { makeRng, planOf, planSong, STYLE_ORDER } from '../public/engine.mjs';
 
 test('lengths read as minutes and seconds, clamped to 0:30 to 8:00', () => {
   assert.equal(clock(30), '0:30');
@@ -27,33 +27,26 @@ test('bars come from the tempo, and long songs become a plan', () => {
   for (let b = 8; b <= 64; b += 2) assert.ok(planSong(makeRng(b), b - 2 < 8 ? 8 : b - 2, b).length >= 3, `a form fits ${b} bars`);
 });
 
-test('every length from 0:30 to 8:00 plans to about that many bars, in sections the engine takes', () => {
-  for (const bpm of [70, 100, 140, 176]) for (const secs of [30, 60, 120, 240, 360, 480]) {
-    const plan = radioPlan(makeRng(secs + bpm), bpm, secs, true);
-    const bars = plan.reduce((a, [, n]) => a + n, 0);
-    const want = barsFor(secs, bpm);
-    assert.ok(Math.abs(bars - want) <= 8, `${bpm} BPM ${secs}s: ${bars} bars for ${want}`);
-    assert.doesNotThrow(() => planOf(plan));
-    assert.equal(plan[0][0], 'intro');
-    assert.equal(plan.at(-1)[0], 'outro');
+test('a song asked for at a length is about that long, in whole sections, the same song', () => {
+  for (const style of STYLE_ORDER) for (const seconds of [60, 120, 180, 240, 360, 480]) {
+    const spec = { seed: 1e9 + 77, style }, was = songOf(spec), s = songOf({ ...spec, seconds });
+    assert.ok(Math.abs(s.seconds - seconds) < 25, `${style}: asked for ${clock(seconds)}, ${clock(s.seconds)}`);
+    assert.deepEqual([s.hook, s.band, s.bpm], [was.hook, was.band, was.bpm], style);
+    assert.equal(s.plan.reduce((a, [, n]) => a + n, 0), s.bars);
+    // (A hook in it, however short.)
+    assert.ok(s.plan.some(([k]) => k === 'hook' || k === 'drop'), `${style} ${seconds}`);
   }
-  // (The radio's own, no length asked: 24 to 96 bars.)
-  const own = radioPlan(makeRng(3), 100, 90);
-  const n = own.reduce((a, [, x]) => a + x, 0);
-  assert.ok(n >= 24 && n <= 96);
 });
 
-test('a song made for a length is about that long', () => {
-  const short = radioSong({ seed: 7, mood: 'all', style: 'lofi', seconds: 30 });
-  const longer = radioSong({ seed: 7, mood: 'all', style: 'lofi', seconds: 120 });
-  assert.ok(short.info.seconds >= 25 && short.info.seconds < 45, `${short.info.seconds}`);
-  assert.ok(Math.abs(longer.info.seconds - 120) < 25, `${longer.info.seconds}`);
-});
-
-test('a batch song at a long length: the same 種子, the same sections (they were drawn at random each time)', async () => {
-  const { askedPlan } = await import('../public/lib/radio.mjs');
+test('a batch song of your own pieces at a long length: the same 種子, the same sections (they were drawn at random each time)', () => {
   assert.ok(kitLength(180, 120).plan);
   assert.deepEqual(askedPlan(868613560, 120, 180), askedPlan(868613560, 120, 180));
-  const seeds = [1, 2, 3, 4, 5, 6].map(s => JSON.stringify(askedPlan(s, 120, 180)));
-  assert.ok(new Set(seeds).size > 1);
+  assert.ok(new Set([1, 2, 3, 4, 5, 6].map(s => JSON.stringify(askedPlan(s, 120, 180)))).size > 1);
+  // About as long as asked, its ring counted, in sections the engine takes.
+  for (const bpm of [70, 100, 140, 176]) for (const seconds of [30, 60, 120, 240, 360, 480]) for (let seed = 0; seed < 8; seed++) {
+    const plan = askedPlan(seed, bpm, seconds), bars = plan.reduce((a, [, n]) => a + n, 0);
+    assert.ok(Math.abs(bars + RING_BARS - (seconds * bpm) / 240) <= 5, `${bpm} BPM ${seconds}s: ${bars} bars`);
+    assert.doesNotThrow(() => planOf(plan));
+    assert.deepEqual([plan[0][0], plan.at(-1)[0]], ['intro', 'outro']);
+  }
 });

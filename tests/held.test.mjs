@@ -1,7 +1,8 @@
+// 樂器's recorded instruments (lib/samples.mjs): a note as long as the hand holds it, and its files.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { playSample, sampleNotes, sampleUrl, BETTER } from '../public/lib/samples.mjs';
+import { RECORDED, notesOf, playSample } from '../public/lib/samples.mjs';
 
 // A 3.2 s "recording": a 220 Hz tone that swells in over 0.3 s, then holds.
 const SR = 32000;
@@ -24,10 +25,13 @@ test('a held note longer than its recording holds to its end (strings, organ, vo
   assert.ok(playSample({ inst: 'strings', sr: SR, notes: [{ midi: 57, x: rec() }] }, 57, SR, 1, 1, 0, 0.3).length <= 1.31 * SR);
 });
 
-test('the better strings and piano are there, at a new address (the service worker keeps an old one forever)', () => {
-  for (const inst of BETTER) {
-    assert.match(sampleUrl('', inst, 60), /^samples\/v2\//);
-    for (const m of sampleNotes(inst)) assert.ok(existsSync(new URL(`../public/${sampleUrl('', inst, m)}`, import.meta.url)), `${inst} ${m}`);
+test("樂器's recorded sounds: every note's file is in the app", () => {
+  const missing = [];
+  for (const inst of RECORDED) {
+    const notes = notesOf(inst);
+    assert.ok(notes.length >= 3, inst);
+    for (const { path } of notes) if (!existsSync(new URL(`../public/samples/${path}`, import.meta.url))) missing.push(path);
   }
-  assert.match(sampleUrl('', 'rhodes', 60), /^samples\/mk\//);
+  assert.deepEqual(missing, []);
+  assert.deepEqual(notesOf('sub'), [], 'a made one has none');
 });

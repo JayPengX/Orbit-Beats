@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SETTING_KEYS, DEFAULTS, settingsOf, keptSettings, merge, decode, encode, liked } from '../public/lib/kits.mjs';
 import { MIX, mixOf } from '../public/lib/mix.mjs';
-import { STYLES } from '../public/engine.mjs';
+import { STYLE_ORDER } from '../public/engine.mjs';
 
 test('settings kept now include mood, smart, the studio tempo and the mixer, and come back as set', () => {
   for (const k of ['mood', 'smart', 'studioBpm', 'mix']) assert.ok(SETTING_KEYS.includes(k), k);
@@ -30,7 +30,7 @@ test('settingsOf: a wrong kind or out of range is left as it was; the mixer clam
   assert.notEqual(base.mix, DEFAULTS.mix);
   base.mix.keys = 5; base.styles.push('x');
   assert.equal(DEFAULTS.mix.keys, MIX.keys, 'the defaults untouched');
-  assert.equal(DEFAULTS.styles.length, STYLES.length);
+  assert.deepEqual(DEFAULTS.styles, STYLE_ORDER);
   const odd = settingsOf({ mood: 7, smart: 'yes', studioBpm: 500, mix: { drums: 99, on: 'no', reverb: -2 }, count: 0, humanize: 300, seed: 'abc', bits: 24, minGap: 10, silenceDb: 0, styles: ['polka'], minBars: 9.5 });
   assert.deepEqual({ ...odd, mix: undefined }, { ...DEFAULTS, mix: undefined }, 'settings from before 簡單 / 進階: simple, the guide to come');
   assert.deepEqual(odd.mix, { ...MIX, drums: 6, reverb: 0 });
@@ -40,7 +40,8 @@ test('settingsOf: a wrong kind or out of range is left as it was; the mixer clam
   assert.equal(settingsOf({ studioBpm: NaN }).studioBpm, 120);
   assert.deepEqual(settingsOf({ mix: null }).mix, MIX);
   assert.deepEqual(settingsOf({ mix: 'loud' }).mix, MIX);
-  assert.deepEqual(settingsOf({ styles: ['dnb', 'polka', 'four'] }).styles, ['four', 'dnb'], 'the known ones, in the app\'s order');
+  assert.deepEqual(settingsOf({ styles: ['dnb', 'polka', 'techno', 'kpop'] }).styles, ['kpop', 'dnb'], 'those on offer, in the app\'s order');
+  assert.deepEqual(settingsOf({ styles: ['techno', 'drill'] }).styles, STYLE_ORDER, 'none of them left: all of them');
   // A shortest longer than a longest: both as they open.
   const flip = settingsOf({ minBars: 40, maxBars: 20 });
   assert.deepEqual([flip.minBars, flip.maxBars], [DEFAULTS.minBars, DEFAULTS.maxBars]);

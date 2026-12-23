@@ -13,7 +13,7 @@ test('every genre is in exactly one mood', () => {
 
 test('mood groups keep only the genres on offer, and a stray one goes last', () => {
   const g = moodGroups(['lofi', 'trap', 'weird']);
-  assert.deepEqual(g.map(m => m.id), ['chill', 'hype', 'more']);
+  assert.deepEqual(g.map(m => m.id), ['hype', 'chill', 'more']);
   assert.deepEqual(g[2].styles, ['weird']);
   assert.deepEqual(moodGroups([]), []);
 });
@@ -26,11 +26,12 @@ test('recents: latest first, once, at most so many', () => {
 
 test('the chips: recents, then the most played; the current one in front unless already there', () => {
   assert.deepEqual(chipsOf('', [], STYLE_ORDER, 5), STYLE_ORDER.slice(0, 5));
-  assert.deepEqual(chipsOf('', ['jazz', 'rock'], STYLE_ORDER, 5).slice(0, 3), ['jazz', 'rock', STYLE_ORDER[0]]);
-  const now = chipsOf('metal', ['jazz'], STYLE_ORDER, 5);
-  assert.equal(now[0], 'metal');
+  assert.deepEqual(chipsOf('', ['jazz', 'punk'], STYLE_ORDER, 5).slice(0, 3), ['jazz', 'punk', STYLE_ORDER[0]]);
+  assert.ok(!chipsOf('', ['jazz', 'rock'], STYLE_ORDER, 5).includes('rock'), 'one Beats no longer has');
+  const now = chipsOf('ambient', ['jazz'], STYLE_ORDER, 5);
+  assert.equal(now[0], 'ambient');
   assert.equal(now.length, 5);
-  assert.deepEqual(chipsOf('jazz', ['jazz', 'rock'], STYLE_ORDER, 5)[0], 'jazz');
+  assert.deepEqual(chipsOf('jazz', ['jazz', 'punk'], STYLE_ORDER, 5)[0], 'jazz');
   assert.equal(new Set(chipsOf('lofi', [], STYLE_ORDER, 5)).size, 5);
   assert.equal(chipsOf('nope', [], ['a', 'b'], 5).length, 2);
 });

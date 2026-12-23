@@ -172,7 +172,7 @@ test('a bad read is an empty queue, bad items are dropped', () => {
   assert.equal(fromText('{"loop":"zzz"}').loop, 'off');
 });
 
-import { setShuffle, setAutoplay } from '../public/lib/queue.mjs';
+import { setShuffle, setAutoplay, tuneIn, KEEP_LIST } from '../public/lib/queue.mjs';
 
 test('shuffle mixes the rest of the list and the queue, and off puts the list back', () => {
   const list = ['a', 'b', 'c', 'd', 'e', 'f'].map(x => s(x));
@@ -238,4 +238,20 @@ test('the queue stops at 200 songs, either end', () => {
   assert.equal(q.upNext.length, 200);
   assert.equal(q.upNext[0].id, 'first');
   assert.equal(fromText(toText(q)).upNext.length, 200);
+});
+
+test('kept on the phone: the station it was on, or the list from the song playing on, so it goes on as it would have', () => {
+  const back = q => fromText(toText(q)).station;
+  assert.deepEqual(back(playNow(newQueue(), r(1), { kind: 'radio', id: 'say:lofi.jazz@60-95' })), { kind: 'radio', id: 'say:lofi.jazz@60-95' });
+  const list = Array.from({ length: 200 }, (_, i) => s(String(i))), q = playNow(newQueue(), list[3], listStation(list, '3')), kept = back(q);
+  assert.deepEqual([kept.kind, kept.index, kept.items.length, kept.items[0].id, kept.items[1].id], ['list', 0, KEEP_LIST, '3', '4']);
+  assert.equal(next({ ...fromText(toText(q)), now: list[3] }).item.id, '4');
+  assert.equal(back(newQueue()), null);
+  assert.equal(fromText('{"station":{"kind":"list","items":[{"id":1}]}}').station, null);
+});
+
+test('over to a station: what played goes to history, nothing is playing until its first song, what was lined up stays', () => {
+  const q = tuneIn(playLater(playNow(newQueue(), s('a')), s('x')), 'chill');
+  assert.deepEqual([q.now, q.station, ids(q.history), ids(q.upNext)], [null, { kind: 'radio', id: 'chill' }, ['a'], ['x']]);
+  assert.equal(next(q).item.id, 'x');
 });

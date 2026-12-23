@@ -1,15 +1,15 @@
 // The studio's instruments and clips (lib/synth.mjs): 32 drums, 42
-// instruments, accents, chords, swing, 1/2/4 bars, clips kept and resized,
-// a groove written for every style, melodies.
+// instruments, accents, chords, swing, 1/2/4 bars, clips kept and resized.
+// (What it writes for you: tests/gridbook.test.mjs.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  DRUMS, PERC, WORLD, KITS, ALL_DRUMS, INSTRUMENTS, INSTRUMENT_ROLE, OCTAVE, NOTE_LEN, STEPS, BAR_CHOICES, SCALES, GROOVE_STYLES,
-  voice, emptyDrums, emptyNotes, clipOf, chordOf, stepHits, swingOf, renderClip, clipEmpty, copyFirstBar, resizeClip, drumPattern, melody, scaleRows
+  DRUMS, PERC, WORLD, KITS, ALL_DRUMS, INSTRUMENTS, INSTRUMENT_ROLE, OCTAVE, NOTE_LEN, STEPS, BAR_CHOICES, SCALES,
+  voice, emptyDrums, emptyNotes, clipOf, chordOf, stepHits, swingOf, renderClip, copyFirstBar, resizeClip, scaleRows
 } from '../public/lib/synth.mjs';
+import { beatOf, tuneOf } from '../public/lib/gridbook.mjs';
 import { ROLES, splitPieces } from '../public/engine.mjs';
 
-const KICKS = ['kick', 'rkick', 'chipk', 'hardkick', 'dhol'];
 const peak = x => x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
 const onset = (x, thr = 0.02) => x.findIndex(v => Math.abs(v) > thr);
 
@@ -45,7 +45,8 @@ test('thirty-two drums and forty-two instruments, each with its role, octave and
 test('steps: accents louder, off-beat hats softer, the 808 at its pitch; chords as three notes, softer', () => {
   const d = emptyDrums(1);
   d.steps.kick[0] = 2; d.steps.kick[4] = 1; d.steps.hat[1] = 1; d.steps.hat[3] = 2; d.steps.hat[2] = 1; d.steps.sub[8] = 1; d.pitch = 40;
-  assert.deepEqual(stepHits(d, 0), [{ inst: 'kick', midi: 36, len: 1, gain: 1.35 }]);
+  const [first] = stepHits(d, 0);
+  assert.deepEqual([first.inst, first.midi, first.len, first.gain], ['kick', 36, 1, 1.35]);
   assert.deepEqual(stepHits(d, 4)[0].gain, 1);
   assert.equal(stepHits(d, 1)[0].gain, 0.7);
   assert.ok(Math.abs(stepHits(d, 3)[0].gain - 0.945) < 1e-12);
@@ -101,12 +102,12 @@ test('swing: odd 16ths late by their share, rendered there; each bar choice exac
   assert.ok(Math.abs(onset(renderClip(d, sr, 120).L) - (1 / 4) * B) <= 2);
   assert.deepEqual(BAR_CHOICES, [1, 2, 4]);
   for (const bars of BAR_CHOICES) {
-    const c = drumPattern('house', 1, bars);
+    const c = beatOf('house', 1, bars);
     for (const lane of Object.values(c.steps)) assert.equal(lane.length, STEPS * bars);
     const r = renderClip(c, sr, 90);
     assert.equal(r.L.length, Math.round(bars * 4 * (60 / 90) * sr));
     assert.equal(splitPieces(r).length, 1, 'one piece, whatever its gaps');
-    const m = renderClip(melody({ tonic: 2, minor: false }, 'strings', 1, bars), sr, 90);
+    const m = renderClip(tuneOf({ tonic: 2, minor: false }, 'strings', 1, bars), sr, 90);
     assert.equal(m.L.length, Math.round(bars * 4 * (60 / 90) * sr));
     assert.ok(m.L.every(Number.isFinite));
   }
@@ -134,7 +135,7 @@ test('clipOf: anything kept or typed made a whole clip, or nothing', () => {
   ] });
   assert.deepEqual(clipOf({ kind: 'notes', inst: 'bell', key: { tonic: 4, minor: 0 } }).key, { tonic: 4, minor: false });
   // Whole clips come back as they were.
-  for (const c of [drumPattern('afro', 5, 4), melody({ tonic: 7, minor: true }, 'organ', 3, 2), emptyNotes('vox', 4, null)]) assert.deepEqual(clipOf(JSON.parse(JSON.stringify(c))), c);
+  for (const c of [beatOf('dembow', 5, 4), beatOf('jazz', 5, 1), tuneOf({ tonic: 7, minor: true }, 'organ', 3, 2), emptyNotes('vox', 4, null)]) assert.deepEqual(clipOf(JSON.parse(JSON.stringify(c))), c);
 });
 
 test('copy the first bar over the rest; resize to any bar choice: longer repeats, shorter keeps the start; the original untouched', () => {
@@ -153,14 +154,14 @@ test('copy the first bar over the rest; resize to any bar choice: longer repeats
 
   for (const from of BAR_CHOICES)
     for (const to of BAR_CHOICES) {
-      const p = drumPattern('dnb', from * 10 + to, from);
+      const p = beatOf('dnb', from * 10 + to, from);
       const r = resizeClip(p, to);
       assert.equal(r.bars, to);
       for (const lane of ALL_DRUMS) {
         assert.equal(r.steps[lane].length, 16 * to);
         for (let s = 0; s < 16 * to; s++) assert.equal(r.steps[lane][s], p.steps[lane][s % (16 * from)], `${from}->${to} ${lane} ${s}`);
       }
-      const m = melody({ tonic: 0, minor: false }, 'keys', from + to, from);
+      const m = tuneOf({ tonic: 0, minor: false }, 'keys', from + to, from);
       const rm = resizeClip(m, to);
       assert.ok(rm.notes.every(x => x.step >= 0 && x.step < 16 * to), `${from}->${to}`);
       assert.equal(rm.notes.length, to >= from ? (m.notes.length * to) / from : m.notes.filter(x => x.step < 16 * to).length);
@@ -169,47 +170,8 @@ test('copy the first bar over the rest; resize to any bar choice: longer repeats
     }
 });
 
-test('a groove written for every style: its lanes on the grid, a harder downbeat, the swung ones swung; the same for the same seed', () => {
-  for (const style of GROOVE_STYLES)
-    for (const bars of BAR_CHOICES) {
-      const c = drumPattern(style, 9, bars);
-      assert.deepEqual(c, drumPattern(style, 9, bars));
-      assert.ok(!clipEmpty(c), style);
-      for (const lane of ALL_DRUMS) {
-        assert.equal(c.steps[lane].length, 16 * bars);
-        assert.ok(c.steps[lane].every(v => v === 0 || v === 1 || v === 2), `${style} ${lane}`);
-        if (!KICKS.includes(lane)) assert.ok(!c.steps[lane].includes(2), `${style}: accents on the kick's downbeats only`);
-      }
-      // A style's kick is whichever kick its kit has (the studio's kick, or the rock, 8-bit, hard or dhol one).
-      const kickLane = KICKS.find(k => c.steps[k].some(v => v)) ;
-      assert.ok(kickLane, `${style}: a kick`);
-      for (let b = 0; b < bars; b++) assert.ok([0, 2].includes(c.steps[kickLane][b * 16]), `${style} bar ${b}`);
-      assert.ok([31, 33, 34, 36].includes(c.pitch));
-      assert.equal(c.swing, ['lofi', 'boombap', 'garage', 'hiphop', 'neosoul'].includes(style) ? 0.25 : 0);
-      assert.deepEqual(clipOf(c), c, 'a valid clip');
-    }
-  assert.deepEqual(drumPattern('nope', 2, 1), drumPattern('trap', 2, 1), 'an unknown style: trap');
-});
-
-test('melodies: in the key, in the bars, ending home; basses low, pads in chords', () => {
-  for (const inst of INSTRUMENTS)
-    for (const bars of BAR_CHOICES)
-      for (const key of [{ tonic: 0, minor: false }, { tonic: 6, minor: true }]) {
-        const m = melody(key, inst, bars * 13, bars);
-        assert.equal(m.bars, bars);
-        assert.equal(m.inst, inst);
-        assert.deepEqual(m.key, key);
-        assert.ok(m.notes.length >= bars, `${inst} ${bars}`);
-        const scale = key.minor ? SCALES.minor : SCALES.major;
-        for (const n of m.notes) {
-          assert.ok(n.step >= 0 && n.step < 16 * bars && n.len >= 1 && n.step + n.len <= 16 * bars, `${inst}: ${JSON.stringify(n)}`);
-          assert.ok(scale.includes((n.midi - key.tonic + 120) % 12));
-          assert.ok(n.midi >= OCTAVE[inst] - 12 && n.midi < OCTAVE[inst] + 24, `${inst} ${n.midi}`);
-        }
-        assert.equal((m.notes.at(-1).midi - key.tonic + 120) % 12, 0, 'ends home');
-        assert.equal(m.notes.every(n => n.chord), ['pad', 'strings', 'organ', 'choir', 'accordion'].includes(inst));
-        assert.deepEqual(clipOf(m), m);
-      }
+test('the rows of a key: eight notes of its scale up from its first, in the octave asked', () => {
   assert.deepEqual(scaleRows(0, false, 60, 8), [60, 62, 64, 65, 67, 69, 71, 72]);
+  assert.deepEqual(scaleRows(9, true, 60, 8).map(m => m % 12), [9, 11, 0, 2, 4, 5, 7, 9]);
   assert.deepEqual(scaleRows(9, true, 36, 3), [33, 35, 36]);
 });
