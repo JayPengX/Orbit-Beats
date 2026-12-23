@@ -11,7 +11,7 @@
 import { h } from './ui.mjs';
 import { icon } from './icons.mjs';
 import { W, en } from './lang.mjs';
-import { isOld, songOf, MOODS } from './radio.mjs';
+import { MOODS, isOld, radioId, songOf, specKey, trackSpec } from './radio.mjs';
 import { coverSvg, coverUrl, coverPalette } from './cover.mjs';
 import { STYLE_NAMES, SECTION_NAMES, name } from './names.mjs';
 import { dayKey } from './stations.mjs';
@@ -149,6 +149,7 @@ body.gm-open:has(.gm.in) > :not(.gm) { visibility: hidden; }
 .gm-prog i { display: block; height: 100%; width: 100%; transform: scaleX(0); transform-origin: 0 50%; will-change: transform; border-radius: 2px; background: linear-gradient(90deg, var(--gm-a, #ff5fa2), var(--gm-b, #5ee2ff)); }
 .gm-load { position: absolute; inset: 0; display: grid; place-items: center; align-content: center; gap: 18px; text-align: center; transition: opacity .35s; }
 .gm-load[hidden] { display: none; }
+.gm-load.mid { background: rgba(6,6,11,.82); }
 .gm-load img { width: 168px; height: 168px; border-radius: 24px; box-shadow: 0 20px 50px rgba(0,0,0,.5); animation: gm-breathe 1.1s ease-in-out infinite alternate; }
 .gm-load b { font-size: 22px; font-weight: 800; }
 .gm-load span { font-size: 15px; color: var(--text-2); }
@@ -226,22 +227,22 @@ export function mountGame(host, api) {
   let mood = store.mood && (store.mood === 'all' || MOODS[store.mood]) ? store.mood : 'all';
   const offset = () => (Number.isFinite(store.offset) ? store.offset : 0);
 
-  // A song to play: its spec, and what it is, read off its seed with no sound made. (One from before 2026-12:
-  // the worker knows, asked by `look`.)
-  const idOf = it => `${it.seed}:${it.mood || 'all'}:${it.style}`;
+  // A song to play: its spec (`ask`: what a remix chose of it), and what it is, read off its seed with no sound made.
+  // (One from before 2026-12: the worker knows, asked by `look`.) `id`: the one it's kept or playing under.
+  const idOf = it => specKey(trackSpec(it));
   const looked = new Map();
   const itemOf = s => {
-    const { bpm, key } = songOf(s) || looked.get(idOf(s)) || s;
-    return { seed: s.seed, mood: s.mood || 'all', style: s.style, bpm, key, title: s.title || api.title(s.seed) };
+    const { bpm, key } = songOf(trackSpec(s)) || { ...(looked.get(idOf(s)) || s), ...(s.ask?.bpm && { bpm: s.ask.bpm }) };
+    return { ...(s.id && { id: s.id }), seed: s.seed, mood: s.mood || 'all', style: s.style, ...(s.ask && { ask: s.ask }), bpm, key, title: s.title || api.title(s.seed) };
   };
   // Whether any of these songs' tempo and key had to be asked for, and came.
   const look = async list => {
     const ask = list.filter(s => isOld(s.seed) && !looked.has(idOf(s)));
-    await Promise.all(ask.map(s => api.make.facts({ seed: s.seed, mood: s.mood || 'all', style: s.style }).then(f => looked.set(idOf(s), f), () => looked.set(idOf(s), {}))));
+    await Promise.all(ask.map(s => api.make.facts(trackSpec(s)).then(f => looked.set(idOf(s), f), () => looked.set(idOf(s), {}))));
     return ask.length > 0;
   };
   const coverOf = it => coverUrl(coverSvg({ seed: it.seed, style: it.style, mood: it.mood, key: it.key, bpm: it.bpm, text: false }));
-  const subOf = it => [name(STYLE_NAMES, it.style), it.bpm && `${it.bpm} BPM`].filter(Boolean).join(' · ');
+  const subOf = it => [name(STYLE_NAMES, it.style), it.bpm && `${Math.round(it.bpm)} BPM`].filter(Boolean).join(' · ');
   const bestOf = (it, lv = level) => store.bests?.[bestKey(it, lv)] || null;
 
   // ---- The screens ----
@@ -391,13 +392,13 @@ export function mountGame(host, api) {
   }
 
   // ---- Songs made, and their sound ----
-  const made = new Map(); // id -> promise of { info, charts, buffer? , wav? }
+  const made = new Map(); // id -> promise of { info, charts, wav, length }: its levels, and its opening to begin on
   function warm(it) {
     const id = idOf(it);
     if (!made.has(id)) {
       made.set(
         id,
-        api.make.game({ seed: it.seed, mood: it.mood, style: it.style }).catch(e => {
+        api.make.game(trackSpec(it)).catch(e => {
           made.delete(id);
           throw e;
         })
@@ -406,15 +407,16 @@ export function mountGame(host, api) {
     }
     return made.get(id);
   }
-  const buffers = new Map(); // id -> AudioBuffer
-  async function bufferOf(ctx, it, m) {
-    const id = idOf(it);
-    if (buffers.has(id)) return buffers.get(id);
-    const bytes = m.wav;
-    const buf = await ctx.decodeAudioData(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
-    buffers.set(id, buf);
-    while (buffers.size > 3) buffers.delete(buffers.keys().next().value);
-    return buf;
+  // A song's sound: its opening, and the whole of it on its way. (The last one's is kept, to play again at once: a
+  // whole song, decoded, is some 80 MB.)
+  let heard = null; // { id, opening: AudioBuffer, whole: promise of an AudioBuffer }
+  async function soundOf(ctx, it, m) {
+    const id = idOf(it), decode = ({ buffer, byteOffset, byteLength }, mine) => ctx.decodeAudioData(mine && byteLength === buffer.byteLength ? buffer : buffer.slice(byteOffset, byteOffset + byteLength));
+    if (heard?.id === id) return heard;
+    heard = null;
+    const opening = await decode(m.wav), whole = m.length == null ? Promise.resolve(opening) : api.make.radioWav(trackSpec(it)).then(x => decode(x.wav, true)), own = { id, opening, whole };
+    whole.catch(() => heard === own && (heard = null));
+    return (heard = own);
   }
 
   // ---- The stage ----
@@ -654,22 +656,49 @@ export function mountGame(host, api) {
     loadImg.src = coverOf(it);
     loadT.textContent = it.title;
     loadS.textContent = W('正在做這一關…', 'Making the level…');
+    load.classList.remove('mid');
     load.hidden = false;
     pauseBtn.hidden = true;
     const turn = (R = { turn: Symbol('round') }).turn;
-    let m;
-    let buffer;
-    try {
-      m = await warm(it);
-      buffer = await bufferOf(ctx, it, m);
-    } catch {
+    const failed = () => {
       if (R?.turn !== turn) return;
+      if (R.it) stopRound(), (R = { turn });
+      load.hidden = false;
       loadS.textContent = W('這一關做不出來，換一首試試', "Couldn't make this level. Try another song");
       setTimeout(() => R?.turn === turn && (show(pick), drawPick()), 1800);
-      return;
+    };
+    try {
+      const m = await warm(it), s = await soundOf(ctx, it, m);
+      if (R?.turn !== turn) return;
+      start(it, m, s.opening, ctx);
+      if (m.length != null) s.whole.then(b => R?.turn === turn && goOn(b), failed);
+    } catch {
+      failed();
     }
-    if (R?.turn !== turn) return;
-    start(it, m, buffer, ctx);
+  }
+  // The whole song takes over from its opening, on the very sample: at once if the round got there first and is waiting.
+  function goOn(buffer) {
+    const r = R, whole = r.ctx.createBufferSource();
+    whole.buffer = buffer;
+    whole.connect(r.gain);
+    whole.start(r.at + r.turnAt, r.turnAt);
+    r.src.stop(r.at + r.turnAt);
+    r.opening = r.src;
+    r.src = whole;
+    r.turnAt = 0;
+    if (!r.waits) return;
+    r.waits = false;
+    load.hidden = true;
+    if (document.hidden) menuEl.hidden = false;
+    else resume();
+  }
+  // (Its opening nearly over and the rest still being made: the round holds still till it's here.)
+  function waitFor() {
+    R.waits = R.paused = true;
+    R.ctx.suspend().catch(() => {});
+    loadS.textContent = W('正在做這一關…', 'Making the level…');
+    load.classList.add('mid');
+    load.hidden = false;
   }
   function start(it, m, buffer, ctx) {
     const chart = m.charts[level];
@@ -696,7 +725,9 @@ export function mountGame(host, api) {
     R = {
       turn: R.turn, it, m, ctx, src, gain, at, notes, byLane, next: new Array(LANES).fill(0), spb, marks, ap: APPROACH[level], level,
       units: unitsOf(chart), tally: { perfect: 0, great: 0, good: 0, miss: 0 }, combo: 0, best: 0, shown: 0, fever: false,
-      end: Math.min(buffer.duration, last + 1.6), pressed: new Array(LANES).fill(false), held: new Array(LANES).fill(null),
+      // (`turnAt`: where in the song the whole of it takes over, a moment before its opening ends; 0 once it has.)
+      turnAt: m.length == null ? 0 : Math.floor((m.length - 0.05) * ctx.sampleRate) / ctx.sampleRate, waits: false,
+      end: m.length == null ? Math.min(buffer.duration, last + 1.6) : last + 1.6, pressed: new Array(LANES).fill(false), held: new Array(LANES).fill(null),
       sparks: [], rings: [], beams: new Array(LANES).fill(0), flash: new Array(LANES).fill(0), miss: new Array(LANES).fill(0),
       pop: null, bump: 0, shake: 0, banner: null, stars: starsOf(), lastC: ctx.currentTime, lastP: performance.now(), paused: false, over: false, buzz: 0
     };
@@ -708,11 +739,11 @@ export function mountGame(host, api) {
   const starsOf = () => Array.from({ length: reduced() ? 0 : 32 }, () => ({ x: (Math.random() < 0.5 ? -1 : 1) * (2.6 + Math.random() * 3.4), p: Math.random(), hue: Math.random() < 0.5 ? 0 : 3 }));
   function stopRound() {
     cancelAnimationFrame(raf);
-    if (R?.src) {
+    for (const src of [R?.src, R?.opening].filter(Boolean)) {
       try {
-        R.src.stop();
+        src.stop();
       } catch {}
-      R.src.disconnect();
+      src.disconnect();
     }
     if (R?.ctx && R.ctx.state === 'suspended') R.ctx.resume().catch(() => {});
     R = null;
@@ -907,6 +938,7 @@ export function mountGame(host, api) {
       cx2.textAlign = 'left';
       text(cx2, `${f.fps} fps · ${f.slow} slow · ${f.worst} ms`, 14, Ht - 24, 13, '#9ef0a8', 700);
     }
+    if (R.turnAt && R.ctx.currentTime - R.at > R.turnAt - 0.2) return waitFor();
     if (t > R.end && !R.over) finish();
   }
   // A frame: only what moves. No blur, no shadows, no new gradients; the score and the bar
@@ -1158,7 +1190,7 @@ export function mountGame(host, api) {
     const r = scoreOf({ ...R.tally, combo: R.best }, R.units);
     const key = bestKey(R.it, R.level);
     const was = store.bests?.[key]?.score || 0;
-    const kept = withRound(store, key, { ...r, combo: R.best });
+    const kept = withRound(store, key, { ...r, combo: R.best, ask: R.it.ask, title: R.it.title === api.title(R.it.seed) ? '' : R.it.title });
     if (!testAuto) {
       store = { ...kept.store, level, mood, offset: store.offset };
       save();
@@ -1178,14 +1210,15 @@ export function mountGame(host, api) {
     const score = h('div', { class: 'gm-big', text: '0' });
     const at = queue.findIndex(x => idOf(x) === idOf(it));
     const nextOne = queue[(at + 1) % queue.length] || today;
+    const id = it.id || radioId(trackSpec(it));
     const keepBtn =
-      api.keep && !api.kept?.(`radio:${it.seed}:${it.mood}:${it.style}`)
+      api.keep && !api.kept?.(id) && !api.kept?.(radioId(trackSpec(it)))
         ? h('button', {
             class: 'gm-btn',
             type: 'button',
             html: `${icon('heart')}<span>${W('收藏這首歌', 'Keep this song')}</span>`,
             onclick: e => {
-              api.keep({ ...it, id: `radio:${it.seed}:${it.mood}:${it.style}`, kind: 'radio' });
+              api.keep({ ...it, id, kind: 'radio' });
               e.currentTarget.innerHTML = `${icon('heart-fill')}<span>${W('已收藏', 'Kept')}</span>`;
               e.currentTarget.disabled = true;
             }

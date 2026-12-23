@@ -23,8 +23,8 @@ import { fingerprint, decode, encode, merge, mergeGame, keptSettings, settingsOf
 import { songsPlan, songEntry, syncable, soundless, listsChanged, listsPlan } from './lib/songsync.mjs';
 import { dropPieces, snapOf, rolesBack, undoStack, namedKit, kitFrom, freeName } from './lib/kitops.mjs';
 import { voice, renderClip, DRUM_NAMES, INSTRUMENT_ROLE, INSTRUMENT_NAMES } from './lib/synth.mjs';
-import { MIX, mixOf, STEMS } from './lib/mix.mjs';
-import { STYLE_NAMES, STYLE_ORDER, SECTION_NAMES, ROLE_NAMES, BUS_NAMES, keyName, name } from './lib/names.mjs';
+import { MIX, mixOf } from './lib/mix.mjs';
+import { STYLE_NAMES, STYLE_ORDER, SECTION_NAMES, ROLE_NAMES, BUS_NAMES, TRACK_NAMES, keyName, name } from './lib/names.mjs';
 import { tapper } from './lib/tap.mjs';
 import { download, shareFile, fileName } from './lib/download.mjs';
 import { toFile, toText, fromText } from './lib/project.mjs';
@@ -36,7 +36,7 @@ import { mountJam, readSet, setCover } from './lib/jamview.mjs';
 import { specOf, setOf } from './lib/jamset.mjs';
 import { W, en, lang } from './lib/lang.mjs';
 import { shows, levelCss, makeSettings, makeWith, easyMood, EASY_MOODS } from './lib/easy.mjs';
-import { MOODS, newSeed, radioId, radioPick, seedFrom, songOf, trackSpec, versionOf } from './lib/radio.mjs';
+import { MOODS, newSeed, radioId, radioPick, seedFrom, songOf, trackSpec, versionOf, isOld } from './lib/radio.mjs';
 import { tasteFrom, grooveItem, LISTEN_DONE, LISTEN_SKIP, LISTENED_OLD, oldListening } from './lib/listen.mjs';
 import { mountRadio } from './lib/radioview.mjs';
 import { mountGame } from './lib/gameview.mjs';
@@ -1333,8 +1333,10 @@ function refreshHearts(id) {
   }
 }
 
-// The maker has this kit (its pieces, tempo and roles) before it's asked for a song.
-async function kitToMaker() {
+// The maker has this kit (its pieces, tempo and roles) before it's asked for a song. (`recipe`: what for: one on the app's
+// own band needs none of it.)
+async function kitToMaker(recipe = null) {
+  if (recipe && !['kit', 'jam'].includes(kindOfRecipe(recipe))) return;
   const now = `${print}|${bpm}|${roles.join(',')}`;
   if (kitSent === now) return;
   await make.setKit({ pieces: pieces.map(p => ({ L: p.L, R: p.R })), sr, heard, bpm, roles: [...roles] });
@@ -1494,9 +1496,8 @@ function songSheet(x, anchor, { np = false, list = null, after = () => {} } = {}
   const t = x.kind ? x : P.track(x);
   const song = x.kind ? songOfTrack(x) : x;
   const isKept = lib.has(t.id);
-  const radio = song?.recipe?.radio || song?.info?.radio;
-  const seed = Number.isFinite(t.seed) ? t.seed : radio?.seed;
-  const style = t.style || radio?.style;
+  // (On the app's own band: a level of the game, its parts and its notes to take away. A song of your pieces with those loaded: those too.)
+  const band = t.kind === 'radio';
   const can = Boolean(song && heard && song.recipe?.print === print && !song.recipe?.jam);
   const pro = settings.level === 'pro';
   const keepIt = async () => (await keepOf(x), after());
@@ -1521,7 +1522,7 @@ function songSheet(x, anchor, { np = false, list = null, after = () => {} } = {}
       { label: W('分享', 'Share'), icon: 'share', onClick: () => songFor(x).then(s => s && shareSong(s)) }
     ],
     [
-      ...(Number.isFinite(seed) && style ? [{ label: W('玩節奏遊戲', 'Play the rhythm game'), icon: 'grid', onClick: () => game?.open({ seed, mood: t.mood || radio?.mood || 'all', style, title: t.title, bpm: t.bpm, key: t.key }) }] : []),
+      ...(band ? [{ label: W('玩節奏遊戲', 'Play the rhythm game'), icon: 'grid', onClick: () => game?.open(t) }] : []),
       { label: W('重新混音', 'Remix'), icon: 'shuffle', onClick: () => remixOf(x) },
       { label: W('取出片段', 'Take a clip'), icon: 'cut', onClick: () => clipOf(x) },
       ...(can
@@ -1535,8 +1536,8 @@ function songSheet(x, anchor, { np = false, list = null, after = () => {} } = {}
     [
       { label: W('下載', 'Download'), icon: 'download', onClick: () => songFor(x).then(s => s && downloadSong(s)) },
       ...(pro && song && !(song.recipe?.radio || song.recipe?.band) ? [{ label: W('存成檔案', 'Save as file'), icon: 'download', onClick: () => saveProject(song) }] : []),
-      ...(can && shows(settings.level, 'make-stems') ? [{ label: W('下載分軌', 'Download stems'), icon: 'grid', onClick: () => stemsOf(song) }] : []),
-      ...(can && shows(settings.level, 'make-midi') ? [{ label: W('匯出 MIDI', 'Export MIDI'), icon: 'note', onClick: () => midiOf(song) }] : []),
+      ...((can || band) && shows(settings.level, 'make-stems') ? [{ label: W('下載分軌', 'Download stems'), icon: 'grid', onClick: () => songFor(x).then(s => s && stemsOf(s)) }] : []),
+      ...((can || (band && !isOld(t.seed))) && shows(settings.level, 'make-midi') ? [{ label: W('匯出 MIDI', 'Export MIDI'), icon: 'note', onClick: () => songFor(x).then(s => s && midiOf(s)) }] : []),
       ...(isKept ? [{ label: W('重新命名', 'Rename'), icon: 'edit', onClick: () => renameKept(lib.get(t.id)) }] : [])
     ]
   ];
@@ -1616,7 +1617,7 @@ async function clipOf(x) {
   const remake = (kind === 'radio' && r.radio.v === versionOf(r.radio.seed)) || Boolean(heard && r?.print === print && kind !== 'radio' && kind !== 'band');
   let decoded = null;
   if (remake) {
-    if (kind === 'kit' || kind === 'jam') await kitToMaker();
+    await kitToMaker(r);
   } else {
     // (Not made again: cut from the sound itself, all of it.)
     try {
@@ -2285,23 +2286,24 @@ $('song-file').addEventListener('change', () => {
   $('song-file').value = '';
   if (f) openProject(f);
 });
-const busNames = () => Object.fromEntries(STEMS.map(b => [b, name(BUS_NAMES, b)]));
-// 分軌: each bus a WAV (drums, hats, bass, melody, echo and room), in a zip, made again from the recipe.
+const namesIn = map => Object.fromEntries(Object.keys(map).map(k => [k, name(map, k)]));
+// 分軌: each part a WAV (the app's band: drums, bass, backing, lead; your pieces: a bus each, echo and room apart), in a zip,
+// made again from the recipe.
 async function stemsOf(song) {
   toast(W('正在做分軌…', 'Making the stems…'), { ms: 1600 });
   try {
-    await kitToMaker();
-    const zip = await make.stems(song.recipe, cfg().bits, { title: fileName(song.name), names: busNames() });
+    await kitToMaker(song.recipe);
+    const zip = await make.stems(song.recipe, cfg().bits, { title: fileName(song.name), names: namesIn(BUS_NAMES) });
     download(new Blob([zip], { type: 'application/zip' }), `${fileName(song.name)} · ${W('分軌', 'Stems')}.zip`);
   } catch (e) {
     toast(W(`做不出來：${e.message}`, `Couldn't make them: ${e.message}`), { tone: 'bad' });
   }
 }
-// MIDI: the song's hits, each piece a note (C2 up), a track a bus.
+// MIDI: the song's notes, a track a part; your pieces' hits, each piece a note (C2 up), a track a bus.
 async function midiOf(song) {
   try {
-    await kitToMaker();
-    const bytes = await make.midi(song.recipe, { names: busNames() });
+    await kitToMaker(song.recipe);
+    const bytes = await make.midi(song.recipe, { names: namesIn(kindOfRecipe(song.recipe) === 'radio' ? TRACK_NAMES : BUS_NAMES) });
     download(new Blob([bytes], { type: 'audio/midi' }), `${fileName(song.name)}.mid`);
   } catch (e) {
     toast(W(`做不出來：${e.message}`, `Couldn't make it: ${e.message}`), { tone: 'bad' });
@@ -2677,8 +2679,6 @@ async function boot() {
     clip: t => clipOf(t),
     inLibrary: t => Boolean(t && lib.has(t.id)),
     remove: t => lib.has(t.id) && letSong(t.id),
-    // (A song of the radio's band, its own or kept: played as a level.)
-    game: t => (Number.isFinite(t?.seed) && t.style ? game?.open({ seed: t.seed, mood: t.mood || 'all', style: t.style, title: t.title, bpm: t.bpm, key: t.key }) : null),
     // (Every song's ⋯ is the one sheet, songSheet.)
     menu: (t, anchor, o) => songSheet(t, anchor, o)
   };

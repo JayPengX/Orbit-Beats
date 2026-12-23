@@ -11,7 +11,7 @@
 // one is asked for.
 
 import { makeSong, renderEvents, encodeWav, zipParts, loopBeats } from '../engine.mjs';
-import { midiFile, songTracks } from './midi.mjs';
+import { midiFile, scoreTracks, songTracks } from './midi.mjs';
 import { ASKS, RADIO_SR, RADIO_V, cutOf, holdOf, isOld, radioId, songOf, stretchOf } from './radio.mjs';
 import { writeSong } from './writer.mjs';
 import { playScore } from './band.mjs';
@@ -72,15 +72,20 @@ export async function facts(spec) {
 // (The sweeps and crashes between sections go with the drums; a part on its own is without them, and doesn't step aside for a kick it hasn't got.)
 const groupOf = p => (p.id === 'fx' ? 'drums' : p.group || 'music');
 async function played(spec, { from = 0, until = Infinity, part = 'all', stems = false, first = false } = {}) {
+  const { score, info } = written(spec, part);
+  await inHand([score], { from, until, first });
+  const audio = playScore(score, RADIO_SR, { from, until, stems });
+  if (spec.fade && until === Infinity) faded(audio, info);
+  return { audio, score, info: { ...info, ...(until === Infinity && { seconds: audio.L.length / RADIO_SR }) } };
+}
+// Its notes, with everything chosen of it. -> { score, info }
+function written(spec, part = 'all') {
   const info = songOf(spec);
   if (!info) throw new Error(`no song ${spec.seed} in ${spec.style}`);
   const { seed, style, mood = 'all' } = spec, asked = Object.fromEntries([...ASKS, 'mute', 'fade'].filter(k => spec[k] != null).map(k => [k, spec[k]])), score = writeSong({ seed, style, ...asked }), out = new Set(spec.mute || []);
   score.parts = score.parts.filter(p => !out.has(groupOf(p)) && (part === 'all' || (p.id !== 'fx' && groupOf(p) === part)));
   if (out.has('drums') || (part !== 'all' && part !== 'drums')) score.kicks = [];
-  await inHand([score], { from, until, first });
-  const audio = playScore(score, RADIO_SR, { from, until, stems });
-  if (spec.fade && until === Infinity) faded(audio, info);
-  return { audio, score, info: { ...info, mood, radio: { seed, mood, style, ...asked, v: RADIO_V }, ...(until === Infinity && { seconds: audio.L.length / RADIO_SR }) } };
+  return { score, info: { ...info, mood, radio: { seed, mood, style, ...asked, v: RADIO_V } } };
 }
 // An ending that fades away: its last section down to nothing by its last bar's end. (`off`: this audio starts that many samples into the song.)
 function faded(audio, info, off = 0) {
@@ -129,11 +134,13 @@ export async function radioWav(spec) {
   const { audio, info } = await played(spec);
   return { info, wav: encodeWav(audio, 16) };
 }
-// 節奏遊戲 (lib/game.mjs): a song whole, and its charts. -> { info, wav, charts: { easy, normal, hard, expert } }
+// 節奏遊戲 (lib/game.mjs): a song's charts, and its opening to begin on (`length` seconds of it) while the rest is made
+// (radioWav). (One from before the writer is made whole: `length` null.)
+// -> { info, charts: { easy, normal, hard, expert }, wav, length }
 export async function game(spec) {
-  if (isOld(spec.seed)) return old('game', [spec], true);
-  const { audio, score, info } = await played(spec, { first: true });
-  return { info, wav: encodeWav(audio, 16), charts: chartsOf({ sounds: soundsOf(score, info.seconds), bpm: info.bpm, plan: info.plan, seconds: info.seconds }, spec.seed) };
+  if (isOld(spec.seed)) return { ...(await old('game', [spec], true)), length: null };
+  const { score, info } = written(spec), { wav, length } = await radioStart(spec);
+  return { info, wav, length, charts: chartsOf({ sounds: soundsOf(score, info.seconds), bpm: info.bpm, plan: info.plan, seconds: info.seconds }, spec.seed) };
 }
 
 // ---- 做歌's songs, from the kit: its pieces, their rate, the analysis, and the tempo and roles in use ----
@@ -199,10 +206,12 @@ export async function stems(recipe, bits = 16, { title = 'Orbit Beats', names = 
   for (const p of all) { out.set(p, o); o += p.length; }
   return out;
 }
-// The song's hits as a MIDI file, a track a bus. (The kit's songs.) -> Uint8Array
+// The song's notes as a MIDI file: a track a part (the app's band), or a bus (the kit's pieces). -> Uint8Array
+// (One from before the writer has no notes to give.)
 export function midi(recipe, { names = {} } = {}) {
+  if (recipe.print === 'radio' && recipe.radio) { const { score } = written(recipe.radio); return midiFile({ bpm: score.bpm, tracks: scoreTracks(score, names) }); }
   const k = need(), { events } = ofKit(recipe, false);
-  return midiFile({ bpm: k.bpm, tracks: songTracks(events, k.roles, k.pieces, k.sr, k.bpm, names) });
+  return midiFile({ bpm: k.bpm * (recipe.speed || 1), tracks: songTracks(events, k.roles, k.pieces, k.sr, k.bpm, names) });
 }
 // A part of one section of a song, as a loop to keep: `k` the section (its place in info.plan), `part` all or one of its
 // parts. (A radio song's section is made on its own; another's is cut out of the whole.)

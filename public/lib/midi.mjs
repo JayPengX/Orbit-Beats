@@ -1,12 +1,14 @@
-// MIDI files (匯出 MIDI): a song's hits or a clip's notes as a Standard
-// MIDI File (format 1, 480 ticks a beat), to finish in any DAW. A song's
-// pieces are a sampler's: each piece its own note (C2 for the first, then
-// up a semitone each), one track a bus; a clip's drums on General MIDI's
-// drum channel by their usual notes, its notes as written (a chord as its
-// three notes). No DOM: the tests read the files back.
+// MIDI files (匯出 MIDI): a song's notes or a clip's as a Standard MIDI File
+// (format 1, 480 ticks a beat), to finish in any DAW. A song on the app's
+// band: its drums on General MIDI's drum channel by their usual notes, then a
+// track for each part that plays notes. A song of a person's own pieces is a
+// sampler's: each piece its own note (C2 for the first, then up a semitone
+// each), one track a bus. A clip's notes as written (a chord as its three
+// notes). No DOM: the tests read the files back.
 
 import { BUSES, BUS_OF } from './mix.mjs';
 import { STEPS, stepHits, swingOf } from './synth.mjs';
+import { laneOf } from './gridbook.mjs';
 
 export const PPQ = 480;
 // General MIDI's drum notes for the studio's drums.
@@ -52,6 +54,23 @@ export function midiFile({ bpm, tracks }) {
     out.push(...chunk('MTrk', body));
   }
   return Uint8Array.from(out);
+}
+
+// A kit's sounds (lib/songs/page.mjs) by General MIDI's notes: by their lane on 樂器's grid, the toms, the hat by foot and the
+// ride's bell each their own; and of what comes in between sections, a crash and a gong (the sweeps aren't notes).
+const APART = { tom: { t: 50, m: 47, f: 43 }, hat: { p: 44 }, ride: { b: 53 }, conga: { t: 62, m: 63, f: 64 } }, MARKS = { c: 49, d: 57, crash: 49, gong: 52 };
+const drumNote = (style, s) => { const lane = laneOf(style, s); return APART[lane]?.[s.at(-1)] || GM_DRUMS[lane] || MARKS[s] || null; };
+// A written song (lib/writer.mjs) as tracks, every note where it's heard: the drums, then the tune's parts, the band's and
+// the bass, each once however many sounds play it. `names`: a part's (lead, chords, …), and the drums'.
+export function scoreTracks({ style, parts }, names = {}) {
+  const drums = parts.filter(p => p.play === 'drums' || p.play === 'sound').flatMap(p => p.notes.map(q => ({ beat: q.t, beats: 0.25, note: drumNote(style, q.s), vel: 112 * q.v }))).filter(q => q.note).sort((a, b) => a.beat - b.beat);
+  const own = new Map(), rank = { lead: 0, bass: 2 };
+  for (const p of parts) if (p.play !== 'drums' && p.play !== 'sound' && (!own.has(p.id) || (own.get(p.id).up && !p.up))) own.set(p.id, p);
+  const tuned = [...own].sort((a, b) => (rank[a[1].group] ?? 1) - (rank[b[1].group] ?? 1));
+  return [
+    { name: names.drums || 'Drums', channel: 9, notes: drums },
+    ...tuned.map(([id, p], i) => ({ name: names[id] || id, channel: [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15][i % 15], notes: p.notes.flatMap(q => (Array.isArray(q.ms) ? q.ms : [q.m]).map(note => ({ beat: q.t, beats: q.d, note, vel: 112 * q.v }))) }))
+  ].filter(t => t.notes.length);
 }
 
 // A song's hits ({ i, a }: the piece and the sample it starts on, as

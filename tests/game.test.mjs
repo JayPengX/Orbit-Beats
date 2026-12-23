@@ -1,17 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { radioSong, RADIO_SR } from '../public/lib/radio.mjs';
-import { chartsOf, sounds, LEVELS, LANES, judge, scoreOf, unitsOf, rankOf, withRound, recordsOf, bestKey, dailyOf, setOf } from '../public/lib/game.mjs';
+import { STYLE_ORDER } from '../public/engine.mjs';
+import { chartsOf, soundsOf, LEVELS, LANES, judge, scoreOf, unitsOf, rankOf, withRound, recordsOf, bestKey, dailyOf, setOf } from '../public/lib/game.mjs';
+import { gameOf, mergeGame } from '../public/lib/kits.mjs';
+import { radioPick, songOf, trackSpec } from '../public/lib/radio.mjs';
+import { writeSong } from '../public/lib/writer.mjs';
 
-const songOf = spec => {
-  const s = radioSong(spec, RADIO_SR);
-  return { events: s.events, roles: s.roles, tunes: s.tunes, sr: s.audio.sr, bpm: s.info.bpm, plan: s.info.plan, seconds: s.info.seconds };
-};
-const SONGS = [{ seed: 7, mood: 'hype' }, { seed: 4242, mood: 'chill' }, { seed: 99, mood: 'groove' }].map(songOf);
+const levelOf = spec => { const { bpm, plan, seconds } = songOf(spec); return { sounds: soundsOf(writeSong(spec), seconds), bpm, plan, seconds }; };
+const SONGS = STYLE_ORDER.map((style, i) => levelOf({ seed: 1700000000 + 7919 * i, style }));
 
 test('charts come from the song: every note on one of its sounds', () => {
   for (const song of SONGS) {
-    const at = sounds(song).map(x => x.t);
+    const at = song.sounds.map(x => x.t);
     assert.ok(at.length > 100);
     for (const n of chartsOf(song, 3).normal.notes) assert.ok(at.some(t => Math.abs(t - n.t) < 0.002), `note at ${n.t}`);
   }
@@ -110,14 +110,24 @@ test('a genre station’s or a said station’s song: its record found again und
   }
 });
 
-test('a game song is shown at the tempo and key it plays at (今日挑戰 11-17 said 71 BPM, played 76)', async () => {
-  const { playedSpec, radioSpec } = await import('../public/lib/radio.mjs');
-  const d = dailyOf('2026-11-17');
-  assert.equal(playedSpec(d.seed, d.mood).bpm, 76);
-  assert.deepEqual(playedSpec(d.seed, d.mood).key, { tonic: 7, minor: false });
-  // What make.game is given (its groove passed on) is what's shown, for each song of a set.
-  for (const s of [d, ...setOf('2026-11-17', 'chill'), ...setOf('2026-11-18', 'hype')]) {
-    const shown = playedSpec(s.seed, s.mood);
-    assert.deepEqual(radioSpec(s.seed, s.mood, shown.style), shown);
+test("a remix is a level of its own: its record under what was chosen of it, and found again with it, on another phone too", () => {
+  const plain = { seed: 1234567890, mood: 'all', style: 'kpop' }, remixed = { ...plain, ask: { bpm: 140, mute: ['drums'], shift: 2 }, title: 'A song (Remix)' };
+  assert.equal(bestKey(plain, 'easy'), '1234567890:all:kpop:easy');
+  assert.notEqual(bestKey(remixed, 'easy'), bestKey(plain, 'easy'));
+  let { store } = withRound(null, bestKey(plain, 'easy'), { score: 700000, grade: 'C', full: false, combo: 9 }, 1000);
+  ({ store } = withRound(store, bestKey(remixed, 'easy'), { score: 900000, grade: 'A', full: false, combo: 40, ask: remixed.ask, title: remixed.title }, 2000));
+  const { songs } = recordsOf(mergeGame(gameOf(JSON.parse(JSON.stringify(store))), null));
+  assert.deepEqual(songs.map(x => [x.style, x.ask || null, x.title || null, x.levels.easy.score]), [['kpop', remixed.ask, remixed.title, 900000], ['kpop', null, null, 700000]]);
+  assert.equal(bestKey(songs[0], 'easy'), bestKey(remixed, 'easy'));
+  // (One that lost what was chosen, through a phone on an older app, can't be told: left out, not shown as another song.)
+  const { ask, ...bare } = store.bests[bestKey(remixed, 'easy')];
+  assert.deepEqual(recordsOf({ ...store, bests: { [bestKey(remixed, 'easy')]: bare } }).songs, []);
+});
+
+test("the day's songs: new ones, the same for everyone, and each what it is before it's made", () => {
+  for (const s of [dailyOf('2026-11-17'), ...setOf('2026-11-17', 'chill'), ...setOf('2026-11-18', 'hype')]) {
+    const f = songOf(trackSpec(s)), w = writeSong({ seed: s.seed, style: s.style });
+    assert.deepEqual([f.bpm, f.bars, f.style], [w.bpm, w.beats / 4, s.style]);
   }
+  assert.ok(radioPick('all', []).seed >= 1e9);
 });

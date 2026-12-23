@@ -79,10 +79,11 @@ export function fingerprint(sources) {
 // and timing picked (with when). The newest GAME_KEEP songs' bests.
 const GAME_KEEP = 300;
 const LEVEL_OK = /:(easy|normal|hard|expert)$/;
+const askOk = a => Boolean(a) && typeof a === 'object' && !Array.isArray(a) && JSON.stringify(a).length < 4000;
 export function gameOf(g) {
   if (!g || typeof g !== 'object') return null;
   const bests = {};
-  for (const [k, b] of Object.entries(g.bests || {})) if (LEVEL_OK.test(k) && b && Number.isFinite(b.score)) bests[k] = { score: b.score, grade: String(b.grade || ''), full: Boolean(b.full), combo: Number(b.combo) || 0, at: Number(b.at) || 0 };
+  for (const [k, b] of Object.entries(g.bests || {})) if (LEVEL_OK.test(k) && b && Number.isFinite(b.score)) bests[k] = { score: b.score, grade: String(b.grade || ''), full: Boolean(b.full), combo: Number(b.combo) || 0, at: Number(b.at) || 0, ...(askOk(b.ask) && { ask: b.ask }), ...(typeof b.title === 'string' && b.title && { title: b.title.slice(0, 80) }) };
   const last = Object.fromEntries(Object.entries(g.last || {}).filter(([, t]) => Number.isFinite(t)));
   return { bests, plays: Number(g.plays) || 0, last, ...(g.level ? { level: String(g.level) } : {}), ...(Number.isFinite(g.offset) ? { offset: g.offset } : {}), at: Number(g.at) || 0 };
 }

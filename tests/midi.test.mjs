@@ -1,9 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PPQ, GM_DRUMS, midiFile, readMidi, songTracks, clipTracks } from '../public/lib/midi.mjs';
+import { PPQ, GM_DRUMS, midiFile, readMidi, scoreTracks, songTracks, clipTracks } from '../public/lib/midi.mjs';
 import { BUS_OF } from '../public/lib/mix.mjs';
-import { ALL_DRUMS, emptyDrums, emptyNotes, chordOf, drumPattern, melody } from '../public/lib/synth.mjs';
-import { makeSong, demoRecording, splitPieces, analyzeRecording } from '../public/engine.mjs';
+import { ALL_DRUMS, emptyDrums, emptyNotes, chordOf } from '../public/lib/synth.mjs';
+import { beatOf, tuneOf } from '../public/lib/gridbook.mjs';
+import { writeSong } from '../public/lib/writer.mjs';
+import { STYLE_ORDER, makeSong, demoRecording, splitPieces, analyzeRecording } from '../public/engine.mjs';
 
 // Walk a file chunk by chunk, checking every length; -> [{ id, body }]
 function chunks(bytes) {
@@ -125,7 +127,7 @@ test("a clip's tracks: drums on channel 10 by General MIDI's notes, accents loud
   assert.equal(t.name, 'Beat');
   const by = Object.fromEntries(t.notes.map(n => [`${n.note}@${n.beat}`, n.vel]));
   assert.deepEqual(by, { '36@0': 125, '36@4': 96, [`42@${1.5 / 4}`]: 67, [`42@${3.5 / 4}`]: 91, [`49@${31.5 / 4}`]: 96 });
-  const back = readMidi(midiFile({ bpm: 120, tracks: clipTracks(drumPattern('funk', 3, 4)) }));
+  const back = readMidi(midiFile({ bpm: 120, tracks: clipTracks(beatOf('hiphop', 3, 4)) }));
   assert.ok(back.tracks[0].notes.length > 40 && back.tracks[0].notes.every(n => n.channel === 9));
   const n = emptyNotes('pad', 1, { tonic: 0, minor: false });
   n.notes.push({ step: 0, midi: 62, len: 8, chord: true }, { step: 8, midi: 67, len: 4 });
@@ -134,7 +136,7 @@ test("a clip's tracks: drums on channel 10 by General MIDI's notes, accents loud
   assert.deepEqual(nt.notes.map(x => [x.beat, x.note, x.beats, x.vel]), [...chordOf(62, n.key).map(m => [0, m, 2, 60]), [2, 67, 1, 96]]);
   assert.deepEqual(chordOf(62, n.key), [62, 65, 69], 'D minor in C major');
   for (const inst of ['keys', 'bass', 'strings']) {
-    const m = melody({ tonic: 9, minor: true }, inst, 4, 2);
+    const m = tuneOf({ tonic: 9, minor: true }, inst, 4, 2);
     assert.ok(readMidi(midiFile({ bpm: 120, tracks: clipTracks(m) })).tracks[0].notes.length >= m.notes.length, inst);
   }
 });
@@ -155,4 +157,21 @@ test("a song's tracks: one a bus, each piece its own note, every hit there", () 
   for (const t of back.tracks) for (const n of t.notes) assert.equal(BUS_OF[analysis.roles[n.note - 36]], ['drums', 'hats', 'bass', 'keys'][n.channel]);
   // A bus with no hits has no track.
   assert.deepEqual(songTracks(events.filter(e => analysis.roles[e.i] === 'riff'), analysis.roles, pieces, rec.sr, 125).map(t => t.name), ['keys']);
+});
+
+test("a written song's tracks: its drums on General MIDI's drum channel, then each part once, where it's heard", () => {
+  for (const style of STYLE_ORDER) {
+    const song = writeSong({ seed: 1234567890, style }), tracks = scoreTracks(song, { drums: '鼓', lead: '主旋律' }), back = readMidi(midiFile({ bpm: song.bpm, tracks }));
+    const drums = tracks.filter(t => t.channel === 9), tuned = tracks.filter(t => t.channel !== 9);
+    assert.equal(drums.length, style === 'ambient' ? 0 : 1, style);
+    assert.ok(drums.every(t => t.name === '鼓' && t.notes.every(n => n.note >= 35 && n.note <= 81)), style);
+    assert.equal(new Set(tuned.map(t => t.channel)).size, tuned.length, `${style}: a channel each`);
+    assert.deepEqual(tuned.map(t => t.name).sort(), [...new Set(song.parts.filter(p => p.play !== 'drums' && p.play !== 'sound').map(p => (p.id === 'lead' ? '主旋律' : p.id)))].sort(), style);
+    // (Every kick is there, at its moment and as hard as it's hit; nothing over C6.)
+    const kicks = song.parts.filter(p => p.play === 'drums').flatMap(p => p.notes.filter(q => q.s === 'k')), told = drums.flatMap(t => t.notes.filter(n => n.note === 36));
+    assert.ok(kicks.every(k => told.some(n => Math.abs(n.beat - k.t) < 1e-9 && Math.abs(n.vel - 112 * k.v) < 1e-9)), style);
+    assert.ok(tuned.every(t => t.notes.every(n => n.note >= 21 && n.note <= 84)), style);
+    assert.equal(back.tracks.length, tracks.length, style);
+    assert.ok(back.tracks.every((t, i) => t.notes.length > 0 && t.notes.length <= tracks[i].notes.length), style);
+  }
 });

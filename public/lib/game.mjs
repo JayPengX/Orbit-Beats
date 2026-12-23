@@ -4,8 +4,8 @@
 // hear; a long chord or note is a hold. Four lanes, four levels; judged by the
 // ear's windows, scored to 1,000,000. No DOM (lib/gameview.mjs draws it).
 
-import { makeRng } from '../engine.mjs';
-import { moodStyles, seedFrom } from './radio.mjs';
+import { STYLES, makeRng } from '../engine.mjs';
+import { moodStyles, seedFrom, specKey, trackSpec } from './radio.mjs';
 
 export const LANES = 4;
 export const LEVELS = ['easy', 'normal', 'hard', 'expert'];
@@ -216,33 +216,38 @@ const songsFor = (text, mood, n) => {
 // The day's challenge, and a mood's songs for the day, `n` of them (隨機's: the ones after the challenge).
 export const dailyOf = day => songsFor(`game:${day}`, 'all', 1)[0];
 export const setOf = (day, mood, n = 6) => (mood === 'all' ? songsFor(`game:${day}`, 'all', n + 1).slice(1) : songsFor(`game:${day}:${mood}`, mood, n));
-// The key a song's best is kept under, a level each.
-export const bestKey = (spec, level) => `${spec.seed}:${spec.mood || 'all'}:${spec.style || ''}:${level}`;
+// The key a song's best is kept under, a level each: its recipe, what was chosen of it (a remix) included.
+export const bestKey = (spec, level) => `${specKey(trackSpec({ ...spec, style: spec.style || '' }))}:${level}`;
 // What's kept with a new round in it: the best of each song and level (and when), how many rounds,
-// and when each song was last played. -> { store, best: bool }
+// and when each song was last played. (`r.ask`, `r.title`: what was chosen of it, to make it again from here, and
+// its name when that isn't its seed's.) -> { store, best: bool }
 export function withRound(store, key, r, at = Date.now()) {
   const s = { bests: {}, plays: 0, last: {}, ...(store || {}) };
   const was = s.bests[key];
   const best = !was || r.score > was.score;
-  const bests = best ? { ...s.bests, [key]: { score: r.score, grade: r.grade, full: r.full, combo: r.combo, at } } : s.bests;
+  const bests = best ? { ...s.bests, [key]: { score: r.score, grade: r.grade, full: r.full, combo: r.combo, at, ...(r.ask && { ask: r.ask }), ...(r.title && { title: r.title }) } } : s.bests;
   const song = key.slice(0, key.lastIndexOf(':'));
   return { store: { ...s, bests, plays: s.plays + 1, last: { ...s.last, [song]: at } }, best };
 }
 
 // Every song played, with its best at each level, the last played first; and the totals.
-// -> { songs: [{ seed, mood, style, at, levels: { easy: best|null, … } }], plays, cleared, s, full }
+// -> { songs: [{ seed, mood, style, ask?, title?, at, levels: { easy: best|null, … } }], plays, cleared, s, full }
 export function recordsOf(store) {
   const by = new Map();
   for (const [key, b] of Object.entries(store?.bests || {})) {
     const parts = key.split(':');
     const level = parts.pop();
     if (!LEVELS.includes(level) || !b) continue;
-    const song = parts.join(':');
+    const song = parts.join(':'), end = parts.at(-1), chosen = parts.length > 2 && end && !STYLES.includes(end);
+    // (What was chosen of it, after its genre: without the choice itself, no telling which song it was.)
+    if (chosen && !b.ask) continue;
+    if (chosen) parts.pop();
     // (The mood read from both ends: a genre's or a said station's has a colon
     // of its own, style:hiphop, and was read as "style", its bests never found.)
-    if (!by.has(song)) by.set(song, { seed: Number(parts[0]), mood: parts.slice(1, -1).join(':') || 'all', style: parts.length > 2 ? parts.at(-1) : '', at: 0, levels: Object.fromEntries(LEVELS.map(l => [l, null])) });
+    if (!by.has(song)) by.set(song, { seed: Number(parts[0]), mood: parts.slice(1, -1).join(':') || 'all', style: parts.length > 2 ? parts.at(-1) : '', ...(chosen && { ask: b.ask }), at: 0, levels: Object.fromEntries(LEVELS.map(l => [l, null])) });
     const x = by.get(song);
     x.levels[level] = b;
+    if (b.title) x.title = b.title;
     x.at = Math.max(x.at, store.last?.[song] || 0, b.at || 0);
   }
   const songs = [...by.values()].sort((a, b) => b.at - a.at || b.seed - a.seed);
