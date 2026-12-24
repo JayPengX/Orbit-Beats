@@ -364,7 +364,7 @@ html[data-app] .bt-tile-art {
   overflow: hidden;
   background: var(--nv-card);
   box-shadow: inset 0 0 0 0.5px var(--nv-edge);
-  transition: transform var(--q-dur-snappy, 0.2s) var(--q-spring-snappy, ease);
+  transition: transform var(--q-dur-snappy, var(--q-dur-quick, 0.18s)) var(--q-spring-snappy, ease);
 }
 html[data-app] .bt-tile:active .bt-tile-art {
   transform: scale(0.97);
@@ -442,7 +442,7 @@ html[data-app] .bt-stile {
   background: var(--nv-card);
   box-shadow: inset 0 0 0 0.5px var(--nv-edge);
   cursor: pointer;
-  transition: transform var(--q-dur-snappy, 0.2s) var(--q-spring-snappy, ease);
+  transition: transform var(--q-dur-snappy, var(--q-dur-quick, 0.18s)) var(--q-spring-snappy, ease);
 }
 html[data-app] .bt-stile:active {
   transform: scale(0.96);
@@ -736,7 +736,7 @@ html[data-app] .bt-head { min-width: 0; }
 html[data-app] .bt-cover { box-shadow: 0 6px 16px -8px rgb(0 0 0 / 48%); }
 .bt-part:focus-visible, .bt-play:focus-visible { outline: 2px solid var(--q-label); outline-offset: 2px; }
 @media (prefers-reduced-motion: no-preference) {
-  .bt-part > i { transition: background-color 160ms ease-out; }
+  .bt-part > i { transition: background-color var(--q-dur-quick, 0.18s) ease-out; }
 }
 
 /* Adaptive */
