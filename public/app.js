@@ -206,11 +206,9 @@ function showTab(id) {
     const hh = `#${sub || tab}`;
     if (location.hash !== hh) history.replaceState(null, '', hh);
   } catch {}
-  // (The page's light: 首頁's song's colour, 即興's set's on 創作 (hubDraw), else the app's.)
-  ui.setGlow?.(null);
   if (id === 'library') lib.draw();
   if (id === 'create') (hubDraw(), jam?.warm());
-  if (id === 'home') (radio?.warm(), home?.glow?.());
+  if (id === 'home') radio?.warm();
   if (id === 'studio') studio?.shown();
   else studio?.hidden();
   if (id === 'jam') jam?.shown();
@@ -292,10 +290,9 @@ let hubDraw = () => {};
     cover.src = setCover(set, spec.bpm);
     style.textContent = name(STYLE_NAMES, set.style);
     about.textContent = W(`${speedText(spec.bpm)}速 · ${spec.bpm} BPM`, `${speedText(spec.bpm)} · ${spec.bpm} BPM`);
-    // (The card in the set's colour, its cover's, and the page's light with it.)
+    // (The card in the set's colour, its cover's.)
     const tint = coverColor({ seed: set.seed, style: set.style, bpm: spec.bpm });
     jamCard.setAttribute('style', ui.heroStyle?.(tint) || '');
-    if (tabNow === 'create') ui.setGlow?.(tint);
     for (const c of setChips) c.setAttribute('aria-pressed', String(c.dataset.style === set.style));
     const n = pieces.length;
     // (Wide: 即興 across the top, its sets as covers beside it; the tools side by side under it; your songs as covers.)

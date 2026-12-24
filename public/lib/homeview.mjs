@@ -179,10 +179,9 @@ export function mountHome(panel, api) {
       if (cover.getAttribute('src') !== c) cover.src = c;
       title.textContent = t.title;
       sub.textContent = subOf(t);
-      // (The card in the song's colour, and the page's light with it while 首頁 shows.)
+      // (The card in the song's colour.)
       tint = colorOfTrack(t);
       card.setAttribute('style', kitUI.heroStyle?.(tint) || '');
-      if (!panel.hidden) kitUI.setGlow?.(tint);
       drawParts(t, plan);
       kit.fitNames(card);
     }
@@ -425,6 +424,5 @@ export function mountHome(panel, api) {
     drawRecent();
     paintTiles();
   });
-  // (The page's light while 首頁 shows: the card's song's colour.)
-  return { refresh: drawAll, glow: () => kitUI.setGlow?.(tint || null) };
+  return { refresh: drawAll };
 }
