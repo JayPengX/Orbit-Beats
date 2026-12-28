@@ -4,7 +4,9 @@
 //   'style:<id>'         one groove
 //   'tempo:slow|mid|fast' a range of tempos
 //   'taste'              the grooves you keep (♡), most kept first
-import { MOODS, radioPick, seedFrom, songOf } from './radio.mjs';
+import { MOODS, radioPick, seedFrom, freshFrom, songOf } from './radio.mjs';
+// (The first day whose 今日精選 are numbered from FRESH up: lib/radio.mjs.)
+const FRESH_DAY = '2026-12-29';
 import { STYLE_ORDER, STYLE_NAMES, name } from './names.mjs';
 import { W } from './lang.mjs';
 
@@ -76,7 +78,8 @@ export const dayKey = (d = new Date()) => new Date(d.getTime() + 8 * 3600e3).toI
 export function dailyPicks(day, n = 8, from = []) {
   const out = from.slice(0, n);
   for (let i = out.length; i < n; i++) {
-    const p = radioPick('all', out, seedFrom(dayHash(`${day}:${i}`)));
+    // (From 2026-12-29 the day's numbers are fresh ones: more titles and covers; days before keep theirs.)
+    const p = radioPick('all', out, (day >= FRESH_DAY ? freshFrom : seedFrom)(dayHash(`${day}:${i}`)));
     const { bpm, key, seconds } = songOf(p);
     out.push({ ...p, bpm, key, seconds: Math.round(seconds) });
   }

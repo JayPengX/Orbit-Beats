@@ -13,6 +13,8 @@
 // No DOM: an SVG string, shown as an <img> and drawn to a PNG for the lock
 // screen (lib/radioview.mjs).
 
+import { FRESH } from './titles.mjs';
+
 // A small seeded generator (mulberry32): the same seed, the same cover.
 export function coverRng(seed) {
   let a = seed >>> 0 || 0x9e3779b9;
@@ -307,6 +309,42 @@ function shapes(shape, p, R, bpm) {
       out.push(`<path d="M${n1(cx)} ${n1(cy)} L${n1(cx + Math.cos(a0) * 900)} ${n1(cy + Math.sin(a0) * 900)} L${n1(cx + Math.cos(a1) * 900)} ${n1(cy + Math.sin(a1) * 900)}Z" fill="${p.glow}" opacity=".32"/>`);
     }
     out.push(`<circle cx="${n1(cx)}" cy="${n1(cy)}" r="${n1(R.range(110, 160))}" fill="${p.accent}"/>`);
+  } else if (shape === 'confetti') {
+    // confetti (fresh songs only): bits of paper falling, round, square and long, turned every way.
+    const n = coverCount(bpm, 26, 44, 3.4);
+    const fills = [p.accent, p.glow, p.soft, `hsl(${wrap(p.hue + 150)} 80% 64%)`];
+    for (let i = 0; i < n; i++) {
+      const x = R.range(-10, 522), y = R.range(-10, 522), k = R.int(0, 2), sz = R.range(10, 26), rot = R.range(0, 180), f = fills[i % fills.length], o = n1(R.range(0.55, 0.95));
+      out.push(k === 0 ? `<circle cx="${n1(x)}" cy="${n1(y)}" r="${n1(sz / 2)}" fill="${f}" opacity="${o}"/>` : `<rect x="${n1(x - sz / 2)}" y="${n1(y - (k === 1 ? sz : sz / 3) / 2)}" width="${n1(sz)}" height="${n1(k === 1 ? sz : sz / 3)}" rx="2" fill="${f}" opacity="${o}" transform="rotate(${n1(rot)} ${n1(x)} ${n1(y)})"/>`);
+    }
+  } else if (shape === 'tunnel') {
+    // tunnel (fresh songs only): squares inside squares, each a little turned, drawing the eye in.
+    const cx = R.range(220, 292), cy = R.range(200, 280);
+    const n = coverCount(bpm, 7, 13, 11);
+    const turn = R.range(4, 9) * (R.next() < 0.5 ? -1 : 1);
+    for (let i = n; i >= 1; i--) {
+      const sz = (i / n) * 560;
+      out.push(`<rect x="${n1(cx - sz / 2)}" y="${n1(cy - sz / 2)}" width="${n1(sz)}" height="${n1(sz)}" rx="${n1(sz * 0.06)}" fill="${i % 2 ? p.bg1 : p.accent}" opacity="${n1(0.25 + (1 - i / n) * 0.6)}" transform="rotate(${n1(i * turn)} ${n1(cx)} ${n1(cy)})"/>`);
+    }
+    out.push(`<circle cx="${n1(cx)}" cy="${n1(cy)}" r="${n1(R.range(16, 28))}" fill="${p.soft}" opacity=".9"/>`);
+  } else if (shape === 'diamonds') {
+    // diamonds (fresh songs only): an argyle of turned squares, a few lit, a thread across them.
+    const n = coverCount(bpm, 4, 7, 22);
+    const c = 512 / n;
+    for (let y = 0; y <= n; y++)
+      for (let x = 0; x <= n; x++) {
+        const lit = R.next() < 0.22, cx = x * c, cy = y * c;
+        out.push(`<polygon points="${n1(cx)},${n1(cy - c / 2)} ${n1(cx + c / 2)},${n1(cy)} ${n1(cx)},${n1(cy + c / 2)} ${n1(cx - c / 2)},${n1(cy)}" fill="${lit ? p.accent : (x + y) % 2 ? p.bg1 : p.glow}" opacity="${lit ? '.9' : (x + y) % 2 ? '.5' : '.28'}"/>`);
+      }
+    for (let i = -n; i <= n; i++) out.push(`<path d="M${n1(i * c)} 0 L${n1(i * c + 512)} 512" stroke="${p.soft}" stroke-width="1.5" opacity=".35"/>`);
+  } else if (shape === 'wave') {
+    // wave (fresh songs only): the song's sound wave, thin bars from a middle line, louder to its hook.
+    const n = coverCount(bpm, 34, 58, 2.6);
+    const mid = R.range(220, 300), w = 512 / n, peak = R.range(0.35, 0.75);
+    for (let i = 0; i < n; i++) {
+      const at = i / n, env = 0.25 + 0.75 * Math.exp(-((at - peak) ** 2) / 0.06), hgt = Math.max(6, env * R.range(0.4, 1) * 300);
+      out.push(`<rect x="${n1(i * w + w * 0.2)}" y="${n1(mid - hgt / 2)}" width="${n1(w * 0.6)}" height="${n1(hgt)}" rx="${n1(w * 0.3)}" fill="${env > 0.7 ? p.accent : p.glow}" opacity="${n1(0.45 + env * 0.5)}"/>`);
+    }
   } else {
     // arcs: a Bauhaus grid of quarter and half circles.
     const t = 128;
@@ -352,15 +390,21 @@ function framed(frame, body, p) {
   if (frame === 'tile') return [0, 1, 2, 3].map(k => `<g transform="translate(${(k % 2) * 256} ${(k >> 1) * 256}) scale(.5) rotate(${k * 90} 256 256)">${body}</g>`).join('');
   return body;
 }
-function composed(p, R, bpm, frame) {
+// (Shapes added 2026-12-29, for songs numbered from FRESH up: a fresh song may take one of these in
+// its groove's shape's place, or behind it; the older songs' covers stay as they were.)
+const MORE = ['confetti', 'tunnel', 'diamonds', 'wave'];
+const MORE_KIN = { rings: 'tunnel', spiral: 'tunnel', vinyl: 'tunnel', orbits: 'tunnel', dots: 'confetti', stars: 'confetti', halftone: 'confetti', pixels: 'confetti', checker: 'diamonds', arcs: 'diamonds', grid: 'diamonds', blocks: 'diamonds', petals: 'diamonds', bars: 'wave', waves: 'wave', ribbons: 'wave', mesh: 'wave', mountains: 'wave', zigzag: 'wave', stripes: 'diamonds', shards: 'confetti', prism: 'tunnel', sun: 'tunnel', sunrays: 'tunnel' };
+function composed(p, R, bpm, frame, fresh = null) {
   const turn = R.range(-14, 14);
   const k = R.range(1, 1.22);
   const dx = R.range(-34, 34);
   const dy = R.range(-34, 34);
-  const shape = frame != null ? p.shape : R.next() < 0.3 ? R.pick(KIN[p.shape] || [p.shape]) : p.shape;
+  let shape = frame != null ? p.shape : R.next() < 0.3 ? R.pick(KIN[p.shape] || [p.shape]) : p.shape;
+  // (A fresh song: two in five take the new shape kin to their groove's, its own stream of numbers.)
+  if (fresh && frame == null && fresh.next() < 0.4) shape = MORE_KIN[p.shape] || fresh.pick(MORE);
   let behind = '';
   if (R.next() < 0.6) {
-    const kind = R.pick(BEHIND.filter(x => x !== shape));
+    const kind = fresh && fresh.next() < 0.3 ? fresh.pick(MORE.filter(x => x !== shape && x !== 'wave')) : R.pick(BEHIND.filter(x => x !== shape));
     const L = coverRng(Math.floor(R.next() * 1e9));
     behind = `<g opacity=".32" transform="translate(256 256) rotate(${n1(R.range(-60, 60))}) scale(${n1(R.range(1, 1.4))}) translate(-256 -256)">${shapes(kind, p, L, bpm)}</g>`;
   }
@@ -396,7 +440,7 @@ export function coverSvg({ seed = 0, style = 'four', mood = 'all', key = null, b
     `<radialGradient id="g" cx="${n1(glowAt[0])}" cy="${n1(glowAt[1])}" r=".75"><stop offset="0" stop-color="${p.glow}" stop-opacity=".55"/><stop offset="1" stop-color="${p.glow}" stop-opacity="0"/></radialGradient>` +
     `<linearGradient id="f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".42"/></linearGradient></defs>` +
     `<rect width="512" height="512" fill="url(#b)"/><rect width="512" height="512" fill="url(#g)"/>` +
-    composed(p, R, bpm, groove ? styleFrame[style] || 'plain' : station ? 'own' : null) +
+    composed(p, R, bpm, groove ? styleFrame[style] || 'plain' : station ? 'own' : null, seed >= FRESH ? coverRng(seed ^ 0x2c1b3c6d) : null) +
     words +
     `</svg>`
   );

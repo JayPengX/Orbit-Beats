@@ -2,7 +2,7 @@
 // the maker's way to it; and the engine's fixes that keep any kit's song from going silent.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MOODS, MEMORY, NEW, RADIO_SR, askOf, cutOf, holdOf, isOld, moodStyles, newSeed, radioId, radioPick, radioQueue, seedFrom, songOf, specKey, stretchOf, trackSpec, versionOf } from '../public/lib/radio.mjs';
+import { MOODS, MEMORY, NEW, FRESH, RADIO_SR, askOf, cutOf, holdOf, isOld, moodStyles, newSeed, radioId, radioPick, radioQueue, seedFrom, songOf, specKey, stretchOf, trackSpec, versionOf } from '../public/lib/radio.mjs';
 import { makeSong, STYLE_ORDER, grooveHits, drumKit, analyzeRecording, parseWav } from '../public/engine.mjs';
 import { renderClip, voice } from '../public/lib/synth.mjs';
 import { maker } from '../public/lib/maker.mjs';
@@ -45,7 +45,9 @@ test('one genre asked for plays that genre, another tune each time; one Beats no
 
 test('a new song is numbered from a thousand million up; one from before, below it, is told apart', () => {
   for (let i = 0; i < 200; i++) { const s = newSeed(); assert.ok(s >= NEW && s < 2 ** 32 && Number.isInteger(s)); }
-  assert.equal(newSeed(() => 0), NEW);
+  // (From 2026-12-29 numbered from FRESH up: more titles and covers; every number before keeps its own.)
+  assert.equal(newSeed(() => 0), FRESH);
+  assert.ok(newSeed(() => 0.999999999) < 2 ** 32 && FRESH > NEW + 3e9 - 1);
   assert.ok(!isOld(seedFrom(4294967295)) && !isOld(seedFrom(0)));
   assert.ok(isOld(123456) && isOld(NEW - 1) && !isOld(NEW));
   assert.deepEqual([versionOf(5), versionOf(NEW)], [21, 22]);

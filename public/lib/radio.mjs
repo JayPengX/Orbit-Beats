@@ -10,15 +10,22 @@
 
 import { makeRng, STYLE_ORDER } from '../engine.mjs';
 import { SONGS, factsOf, tempoOf } from './writer.mjs';
-import { titleAt } from './titles.mjs';
+import { titleAt, FRESH } from './titles.mjs';
 import { planOf } from './arrange.mjs';
 
 export const RADIO_SR = 32000;
 export const NEW = 1e9;
 export const isOld = seed => !(seed >= NEW);
 // A new song's number, from `rand` () -> [0, 1), or from a number up to 2^32 (a day's, say).
-export const newSeed = (rand = Math.random) => NEW + Math.floor(rand() * 3e9);
+// (From 2026-12-29 a new song is numbered from FRESH up, under 2^32: its title and cover can take
+// the words and shapes added then, while every number before keeps what it always had.)
+export { FRESH };
+const FRESH_SPAN = 2 ** 32 - FRESH;
+export const newSeed = (rand = Math.random) => FRESH + Math.floor(rand() * FRESH_SPAN);
 export const seedFrom = n => NEW + (n % 3e9);
+export const freshFrom = n => FRESH + (n % FRESH_SPAN);
+// (How a number was drawn before FRESH: a song looked for from an older number still finds the same one.)
+const olderSeed = rand => NEW + Math.floor(rand() * 3e9);
 // The engine that made a song: one kept on the phone from another is made again.
 export const RADIO_V = 22;
 export const versionOf = seed => (isOld(seed) ? 21 : RADIO_V);
@@ -122,7 +129,7 @@ export function radioPick(mood, recent = [], seed = newSeed(), station = null) {
   const MOST = 2 * MEMORY + 24 + 8 + 14;
   let best = null;
   for (let k = 0; k < TRIES && !(best?.n >= MOST); k++) {
-    const s = k || isOld(seed) ? newSeed(R.random) : seed, n = score(songOf({ seed: s, style })) - (titles.has(titleAt(s)) ? MOST : 0);
+    const s = k || isOld(seed) ? (seed >= FRESH ? newSeed : olderSeed)(R.random) : seed, n = score(songOf({ seed: s, style })) - (titles.has(titleAt(s)) ? MOST : 0);
     if (!best || n > best.n) best = { s, n };
   }
   return { seed: best.s, mood: under, style };
