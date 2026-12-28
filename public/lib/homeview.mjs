@@ -42,9 +42,11 @@ export function stationCover(id, taste = {}) {
 }
 
 // A song's card tapped: it plays; already playing, Now Playing opens (paused: it goes on).
-export function tapTrack(api, t) {
+// (`list`: the songs it was tapped among, played on after it, as 今日精選: Jay 12-28, "when I play
+// everyday's pick it should continue to play through the pick".)
+export function tapTrack(api, t, list = null) {
   const s = api.P.state();
-  if (s?.track?.id !== t.id) return api.P.play(t);
+  if (s?.track?.id !== t.id) return list?.some(x => x.id === t.id) ? api.P.playFrom(t, list) : api.P.play(t);
   if (!(s.playing || s.busy)) return api.P.toggle();
   return api.openNow ? api.openNow() : null;
 }
@@ -55,8 +57,8 @@ const PICKS = 8;
 const SHOW = 3;
 
 // ---- Rows: a song each (首頁 and 創作) ----
-export function songRowOf(api, t, c, { value = '' } = {}) {
-  const b = h('button', { class: 'q-ritem bt-row', type: 'button', 'data-id': t.id, onclick: () => tapTrack(api, t) }, [
+export function songRowOf(api, t, c, { value = '', list = null } = {}) {
+  const b = h('button', { class: 'q-ritem bt-row', type: 'button', 'data-id': t.id, onclick: () => tapTrack(api, t, list) }, [
     h('img', { class: 'bt-thumb', alt: '', src: c || coverOfTrack(t), loading: 'lazy', decoding: 'async', draggable: 'false' }),
     h('span', { class: 'q-ritem-text' }, [h('span', { class: 'q-ritem-title', text: t.title }), h('small', { text: subOf(t) })]),
     h('span', { class: 'q-ritem-value num', text: value || (t.seconds ? clock(t.seconds) : '') })
@@ -84,8 +86,8 @@ export function songListOf(open, key, head_, rows, opts = {}) {
 // (A page of 640 or more: the kit marks <html> q-wide. Each draw asks; onScreen draws again.)
 export const isWide = () => document.documentElement.classList.contains('q-wide');
 // A song as a cover card: the cover, its name and groove under it; a tap plays (as its row's does).
-export function songTileOf(api, t, c) {
-  const b = h('button', { class: 'bt-tile', type: 'button', 'data-id': t.id, 'aria-label': t.title, onclick: () => tapTrack(api, t) }, [
+export function songTileOf(api, t, c, list = null) {
+  const b = h('button', { class: 'bt-tile', type: 'button', 'data-id': t.id, 'aria-label': t.title, onclick: () => tapTrack(api, t, list) }, [
     h('span', { class: 'bt-tile-art' }, [h('img', { class: 'bt-tile-cover', alt: '', src: c || coverOfTrack(t), loading: 'lazy', decoding: 'async', draggable: 'false' })]),
     h('span', { class: 'bt-tile-text' }, [h('b', { text: t.title }), h('small', { text: [subOf(t), t.seconds ? clock(t.seconds) : ''].filter(Boolean).join(' · ') })])
   ]);
@@ -130,6 +132,8 @@ export function mountHome(panel, api) {
         } catch {}
         if (picksDay !== day) return;
         picks = all.map(e => ({ e, t: radio.trackOf(e), cover: radio.coverOf(e) }));
+        // (A pick already playing from the first three: the rest of the eight follow it too.)
+        P.relist?.(picks.map(p => p.t));
         upKey = '-';
         drawUp();
       }, 0);
@@ -155,6 +159,9 @@ export function mountHome(panel, api) {
   const card = h('section', { class: 'q-hero-card bt-now' }, [head, h('div', { class: 'bt-line' }, [parts]), h('div', { class: 'bt-time' }, [at, total]), h('div', { class: 'bt-ctl' }, [more, play, next])]);
 
   // What the card shows: the song playing (or paused), else today's first pick.
+  // (A pick played goes on through the rest of 今日精選, not to songs made after it.)
+  const pickTracks = () => pickList().map(p => p.t);
+  const playPick = t => (pickTracks().some(x => x.id === t.id) ? P.playFrom(t, pickTracks()) : P.play(t));
   const shown = () => {
     const s = P.state();
     if (s?.track) return { s, t: s.track, cover: s.cover || coverOfTrack(s.track), live: true };
@@ -200,7 +207,7 @@ export function mountHome(panel, api) {
           onclick: () => {
             const st = P.state();
             if (st?.track?.id === t.id && st.canSeek) P.seek(s.from + 0.01);
-            else if (!st?.track || st.track.id !== t.id) P.play(t);
+            else if (!st?.track || st.track.id !== t.id) playPick(t);
           }
         }, [h('i')])
       )
@@ -234,12 +241,12 @@ export function mountHome(panel, api) {
   head.onclick = () => {
     const { s, t } = shown();
     if (s?.track) return api.openNow();
-    P.play(t);
+    playPick(t);
   };
   play.onclick = () => {
     const { s, t } = shown();
     if (s?.track) return P.toggle();
-    P.play(t);
+    playPick(t);
   };
   next.onclick = () => P.forward();
   // (The song playing: its menu as Now Playing's, without 播放.)
@@ -352,10 +359,10 @@ export function mountHome(panel, api) {
     upKey = key;
     if (isWide())
       return upSlot.replaceChildren(
-        ...[ups.length ? songGridOf('up', W('接下來', 'Up next'), ups.map(t => songTileOf(api, t, t.cover))) : null, songGridOf('picks', W('今日精選', 'Today’s picks'), ps.map(p => songTileOf(api, p.t, p.cover)))].filter(Boolean)
+        ...[ups.length ? songGridOf('up', W('接下來', 'Up next'), ups.map(t => songTileOf(api, t, t.cover))) : null, songGridOf('picks', W('今日精選', 'Today’s picks'), ps.map(p => songTileOf(api, p.t, p.cover, pickTracks())))].filter(Boolean)
       );
     upSlot.replaceChildren(
-      ...[ups.length ? songList('up', W('接下來', 'Up next'), ups.map(t => songRow(t, t.cover))) : null, songList('picks', W('今日精選', 'Today’s picks'), ps.map(p => songRow(p.t, p.cover)))].filter(Boolean)
+      ...[ups.length ? songList('up', W('接下來', 'Up next'), ups.map(t => songRow(t, t.cover))) : null, songList('picks', W('今日精選', 'Today’s picks'), ps.map(p => songRow(p.t, p.cover, { list: pickTracks() })))].filter(Boolean)
     );
   }
   let recentKey = '';
