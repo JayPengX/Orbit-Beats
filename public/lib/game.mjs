@@ -258,3 +258,33 @@ export function recordsOf(store) {
   const all = songs.flatMap(x => LEVELS.map(l => x.levels[l]).filter(Boolean));
   return { songs, plays: store?.plays || 0, cleared: songs.length, s: all.filter(b => b.grade.startsWith('S')).length, full: all.filter(b => b.full).length };
 }
+
+// ---- A quick round (Jay 12-28: "the single game session is a bit too long killing the mood") ----
+// Where a quick round ends: the end of the first 副歌 that ends a minute or so in (so it ends on the
+// song's best part), else the first section's end after 55 s; none when the song is barely longer.
+// plan: [[type, bars], …] -> seconds, or null (play it whole)
+export const QUICK = { from: 50, most: 80, plain: 55, spare: 25 };
+export function quickCut(plan, bpm, seconds = Infinity) {
+  const bar = 240 / bpm;
+  let t = 0, plainAt = null;
+  const list = plan || [];
+  for (let i = 0; i < list.length; i++) {
+    const [type, bars] = list[i];
+    t += bars * bar;
+    // (A 副歌 sung twice running is one: the round ends after both, if that's still near a minute.)
+    const more = list[i + 1]?.[0] === 'hook' && t + list[i + 1][1] * bar <= QUICK.most;
+    if (type === 'hook' && !more && t >= QUICK.from && t <= QUICK.most) return t < seconds - QUICK.spare ? t : null;
+    if (plainAt == null && t >= QUICK.plain) plainAt = t;
+  }
+  return plainAt != null && plainAt < seconds - QUICK.spare ? plainAt : null;
+}
+// Where a song's first 副歌 starts (s), for 試聽; its start when it has none.
+export function hookAt(plan, bpm) {
+  const bar = 240 / bpm;
+  let t = 0;
+  for (const [type, bars] of plan || []) {
+    if (type === 'hook') return t;
+    t += bars * bar;
+  }
+  return 0;
+}

@@ -20,6 +20,7 @@ To remove a feature on purpose, delete its line here in the same commit and say 
 - The player and 即興's card are heroes in their cover's colour; each tab's title has a line of facts (Orbit 2, 2026-12-23) — `public/lib/cover.mjs`, `public/lib/player.mjs`, `public/lib/homeview.mjs`, `public/app.js`: `coverColor`, `colorOfTrack`, `heroStyle`
 - 用說的做節奏: your words over 電台 become a station, code first, the AI only for words code can't place (2026-11-10) — `public/lib/homeview.mjs`, `public/lib/say.mjs`, `public/lib/stations.mjs`: `sayBar`, `readVibe`, `beats-say`, `sayOf`
 - New songs' titles and covers from larger lists, old songs' kept as they were — `public/lib/titles.mjs`, `public/lib/cover.mjs`: `FRESH`, `FIRST_MORE`, `MORE`
+- 節奏遊戲's song sheet: 試聽副歌, 收藏, 快速 (about a minute, to the first 副歌) or 整首 — `public/lib/gameview.mjs`, `public/lib/game.mjs`: `preview`, `quickCut`, `hookAt`, `gm-len`
 - A pick played goes on through the rest of 今日精選 — `public/lib/homeview.mjs`: `playPick`, `tapTrack`
 - 首頁: 接下來, 今日精選, 電台 and 類型 (全部類型), 最近播放, 你的歌, 自己做 with 節奏遊戲 — `public/lib/homeview.mjs`: `接下來`, `今日精選`, `全部類型`, `最近播放`, `你的歌`, `自己做`, `節奏遊戲`
 - 創作: the 即興 card (the set, ▶, six other sets), 樂器 · 做歌 · 節奏遊戲 as tiles with a live line each (the same tiles are 首頁's 自己做), 你的歌 or 從這裡開始 — `public/app.js`: `cr-jam`, `cr-sets`, `wayItems`, `songListOf`, `從這裡開始`

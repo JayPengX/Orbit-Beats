@@ -16,7 +16,7 @@ import { coverSvg, coverUrl, coverPalette } from './cover.mjs';
 import { STYLE_NAMES, SECTION_NAMES, name } from './names.mjs';
 import { dayKey } from './stations.mjs';
 import { gameOf, mergeGame } from './kits.mjs';
-import { LANES, LEVELS, LEVEL_NAMES, WINDOWS, GRADE_NAMES, judge, unitsOf, scoreOf, FEVER, dailyOf, setOf, bestKey, withRound, recordsOf } from './game.mjs';
+import { LANES, LEVELS, LEVEL_NAMES, WINDOWS, GRADE_NAMES, judge, unitsOf, scoreOf, FEVER, dailyOf, setOf, bestKey, withRound, recordsOf, quickCut, hookAt } from './game.mjs';
 
 const STORE = 'orbit-beats-game.v1';
 const LEAD = 2.4; // seconds of countdown before the song's first moment
@@ -80,6 +80,21 @@ body.gm-open:has(.gm.in) > :not(.gm) { visibility: hidden; }
 .gm-sheet-head .gm-x { margin: -8px -10px 0 0; align-self: flex-start; }
 .gm-sheet-q { margin: 0 0 8px; font-size: 13px; font-weight: 500; color: var(--text-3); }
 .gm-levels { display: grid; gap: 8px; }
+/* (The song's own two buttons beside its name: 試聽 its 副歌, ♡ keep it; and how long a round is. Jay 12-28.) */
+.gm-sheet-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 10px; }
+.gm-ic { min-height: 44px; border: 0; border-radius: 14px; display: flex; align-items: center; justify-content: center; gap: 8px; background: var(--card); color: #fff; font: inherit; font-size: 15px; font-weight: 700; touch-action: manipulation; transition: transform .2s cubic-bezier(.2,.8,.2,1), background .2s; }
+.gm-ic:active { transform: scale(.97); }
+.gm-ic svg { width: 18px; height: 18px; }
+.gm-ic.on { background: #fff; color: #0b0b12; }
+.gm-ic.heart.on { background: rgba(255,95,162,.2); color: #ff7bb4; }
+.gm-ic.busy svg { animation: gm-breathe 1s ease-in-out infinite; }
+@keyframes gm-breathe { 50% { opacity: .35; } }
+.gm-sheet-head span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gm-len { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin: 0 0 12px; border-radius: 16px; background: var(--card); }
+.gm-len button { min-height: 44px; border: 0; border-radius: 12px; background: none; color: var(--text-2); font: inherit; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 6px; touch-action: manipulation; }
+.gm-len button small { font-size: 12.5px; font-weight: 600; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.gm-len button[aria-pressed='true'] { background: #fff; color: #0b0b12; }
+.gm-len button[aria-pressed='true'] small { color: rgba(11,11,18,.6); }
 .gm-level { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 66px; padding: 10px 12px 10px 14px; border: 0; border-radius: 18px; background: var(--card); color: #fff; text-align: left; touch-action: manipulation; transition: transform .2s cubic-bezier(.2,.8,.2,1), background .2s; }
 .gm-level:active { transform: scale(.98); background: var(--fill); }
 .gm-level.last { box-shadow: inset 0 0 0 2px var(--c); }
@@ -226,6 +241,8 @@ export function mountGame(host, api) {
   let level = LEVELS.includes(store.level) ? store.level : 'normal';
   let mood = store.mood && (store.mood === 'all' || MOODS[store.mood]) ? store.mood : 'all';
   const offset = () => (Number.isFinite(store.offset) ? store.offset : 0);
+  // (快速 unless the whole song was chosen: Jay 12-28, a round was too long.)
+  const quickOn = () => store.quick !== false;
 
   // A song to play: its spec (`ask`: what a remix chose of it), and what it is, read off its seed with no sound made.
   // (One from before 2026-12: the worker knows, asked by `look`.) `id`: the one it's kept or playing under.
@@ -328,23 +345,117 @@ export function mountGame(host, api) {
         h('span', { class: 'gm-level-go', html: icon('play') })
       ]);
     };
+    // 試聽: its 副歌 for a few seconds, as a song list in a music game plays (Jay 12-28); a tap again stops it.
+    const hear = h('button', { class: 'gm-ic', type: 'button', 'aria-pressed': 'false', html: hearHtml(false), onclick: e => preview(it, e.currentTarget) });
+    const keptId = () => [it.id, radioId(trackSpec(it))].filter(Boolean).some(x => api.kept?.(x));
+    const heart = api.keep
+      ? h('button', {
+          class: `gm-ic heart${keptId() ? ' on' : ''}`,
+          type: 'button',
+          'aria-pressed': String(keptId()),
+          html: keptHtml(keptId()),
+          onclick: e => {
+            const b = e.currentTarget;
+            if (keptId() || b.classList.contains('on')) return;
+            api.keep({ ...it, id: it.id || radioId(trackSpec(it)), kind: 'radio' });
+            b.classList.add('on');
+            b.innerHTML = keptHtml(true);
+            b.setAttribute('aria-pressed', 'true');
+          }
+        })
+      : null;
+    // How long a round is: 快速 to the end of its first 副歌 (about a minute), or the whole song.
+    const f = songOf(trackSpec(it));
+    const cut = f ? quickCut(f.plan, f.bpm, f.seconds) : null;
+    const mins = x => `${Math.floor(x / 60)}:${String(Math.round(x % 60)).padStart(2, '0')}`;
+    const lenSeg = cut
+      ? h(
+          'div',
+          { class: 'gm-len', role: 'group', 'aria-label': W('長度', 'Length') },
+          [
+            [true, W('快速', 'Quick'), mins(cut)],
+            [false, W('整首', 'Whole song'), mins(f.seconds)]
+          ].map(([q, label, len]) =>
+            h('button', { type: 'button', 'aria-pressed': String(quickOn() === q), onclick: e => ((store.quick = q), save(false), [...e.currentTarget.parentNode.children].forEach(b => b.setAttribute('aria-pressed', String(b === e.currentTarget)))) }, [label, h('small', { text: len })])
+          )
+        )
+      : null;
     const box = h('div', { class: 'gm-sheet-box', onclick: e => e.stopPropagation() }, [
       h('div', { class: 'gm-sheet-head' }, [h('img', { alt: '', src: coverOf(it), draggable: 'false' }), h('div', {}, [h('b', { text: it.title }), h('span', { text: subOf(it) })]), xBtn(W('關閉', 'Close'), () => closeSheet(), 'close')]),
+      h('div', { class: 'gm-sheet-acts' }, [hear, heart].filter(Boolean)),
+      lenSeg,
       h('p', { class: 'gm-sheet-q', text: W('選難度開始', 'Pick a level to play') }),
       h('div', { class: 'gm-levels' }, LEVELS.map(rowOf))
-    ]);
+    ].filter(Boolean));
     sheet = h('div', { class: 'gm-sheet', role: 'dialog', 'aria-label': it.title, onclick: () => closeSheet() }, [box]);
     root.append(sheet);
     const el = sheet;
     requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('in')));
   }
   function closeSheet(now = false) {
+    stopPreview();
     if (!sheet) return;
     const el = sheet;
     sheet = null;
     if (now || reduced()) return el.remove();
     el.classList.remove('in');
     setTimeout(() => el.remove(), 380);
+  }
+
+  // ---- 試聽: a few seconds of a song's 副歌, faded in and out ----
+  const hearHtml = on => `${icon(on === true ? 'pause' : 'play')}<span>${on === true ? W('停止試聽', 'Stop') : on ? W('準備中…', 'Getting it…') : W('試聽副歌', 'Hear the hook')}</span>`;
+  const keptHtml = on => `${icon(on ? 'heart-fill' : 'heart')}<span>${on ? W('已收藏', 'Kept') : W('收藏', 'Keep')}</span>`;
+  const PREVIEW = 15;
+  let pv = null; // { ctx, btn, src, gain }
+  const paintPv = (btn, on) => {
+    btn.classList.toggle('on', on === true);
+    btn.classList.toggle('busy', on === 'busy');
+    btn.setAttribute('aria-pressed', String(Boolean(on)));
+    btn.innerHTML = hearHtml(on);
+  };
+  function stopPreview() {
+    if (!pv) return;
+    const p = pv;
+    pv = null;
+    paintPv(p.btn, false);
+    if (!p.src) return;
+    try {
+      const t = p.ctx.currentTime;
+      p.gain.gain.cancelScheduledValues(t);
+      p.gain.gain.setTargetAtTime(0, t, 0.06);
+      p.src.stop(t + 0.3);
+    } catch {}
+  }
+  async function preview(it, btn) {
+    if (pv?.btn === btn) return stopPreview();
+    stopPreview();
+    const ctx = api.audio();
+    api.quiet();
+    const mine = (pv = { ctx, btn, src: null, gain: null });
+    paintPv(btn, 'busy');
+    try {
+      if (ctx.state !== 'running') ctx.resume().catch(() => {});
+      const m = await warm(it);
+      const x = await api.make.radioStart(trackSpec(it), 'wav', hookAt(m.info.plan, m.info.bpm));
+      if (pv !== mine) return;
+      const { buffer, byteOffset, byteLength } = x.wav;
+      const buf = await ctx.decodeAudioData(buffer.slice(byteOffset, byteOffset + byteLength));
+      if (pv !== mine) return;
+      const src = ctx.createBufferSource(), gain = ctx.createGain(), t = ctx.currentTime + 0.05, len = Math.min(PREVIEW, x.length || buf.duration, buf.duration);
+      src.buffer = buf;
+      src.connect(gain).connect(ctx.destination);
+      gain.gain.setValueAtTime(0, t);
+      gain.gain.linearRampToValueAtTime(1, t + 0.4);
+      gain.gain.setValueAtTime(1, Math.max(t + 0.5, t + len - 1.5));
+      gain.gain.linearRampToValueAtTime(0, t + len);
+      src.start(t);
+      src.stop(t + len + 0.05);
+      src.onended = () => pv === mine && ((pv = null), paintPv(btn, false));
+      Object.assign(mine, { src, gain });
+      paintPv(btn, true);
+    } catch {
+      if (pv === mine) (pv = null), paintPv(btn, false);
+    }
   }
 
   // ---- Records: every song played, its best at each level ----
@@ -641,6 +752,7 @@ export function mountGame(host, api) {
   let raf = 0;
   let queue = [];
   async function play(it, from = list) {
+    stopPreview();
     queue = from;
     const ctx = api.audio(); // (made on the tap: iOS lets sound start only there)
     api.quiet();
@@ -705,7 +817,9 @@ export function mountGame(host, api) {
     load.hidden = false;
   }
   function start(it, m, buffer, ctx) {
-    const chart = m.charts[level];
+    // (快速: the round ends with the song's first 副歌, about a minute in: the notes after it left out.)
+    const cut = quickOn() ? quickCut(m.info.plan, m.info.bpm, m.info.seconds) : null;
+    const chart = cut ? { ...m.charts[level], notes: m.charts[level].notes.filter(n => (n.end ?? n.t) <= cut - 0.1) } : m.charts[level];
     const notes = chart.notes.map((n, i) => ({ ...n, i, st: 0, hold: false }));
     const byLane = Array.from({ length: LANES }, () => []);
     for (const n of notes) byLane[n.lane].push(n);
@@ -731,7 +845,8 @@ export function mountGame(host, api) {
       units: unitsOf(chart), tally: { perfect: 0, great: 0, good: 0, miss: 0 }, combo: 0, best: 0, shown: 0, fever: false,
       // (`turnAt`: where in the song the whole of it takes over, a moment before its opening ends; 0 once it has.)
       turnAt: m.length == null ? 0 : Math.floor((m.length - 0.05) * ctx.sampleRate) / ctx.sampleRate, waits: false,
-      end: m.length == null ? Math.min(buffer.duration, last + 1.6) : last + 1.6, pressed: new Array(LANES).fill(false), held: new Array(LANES).fill(null),
+      cut, faded: false,
+      end: cut ? cut + 1.6 : m.length == null ? Math.min(buffer.duration, last + 1.6) : last + 1.6, pressed: new Array(LANES).fill(false), held: new Array(LANES).fill(null),
       sparks: [], rings: [], beams: new Array(LANES).fill(0), flash: new Array(LANES).fill(0), miss: new Array(LANES).fill(0),
       pop: null, bump: 0, shake: 0, banner: null, stars: starsOf(), lastC: ctx.currentTime, lastP: performance.now(), paused: false, over: false, buzz: 0
     };
@@ -943,6 +1058,15 @@ export function mountGame(host, api) {
       text(cx2, `${f.fps} fps · ${f.slow} slow · ${f.worst} ms`, 14, Ht - 24, 13, '#9ef0a8', 700);
     }
     if (R.turnAt && R.ctx.currentTime - R.at > R.turnAt - 0.2) return waitFor();
+    // (A quick round's song fades out as its 副歌 ends.)
+    if (R.cut && !R.faded && t > R.cut - 0.2) {
+      R.faded = true;
+      try {
+        const c = R.ctx.currentTime;
+        R.gain.gain.setValueAtTime(R.gain.gain.value, c);
+        R.gain.gain.linearRampToValueAtTime(0, c + 1.6);
+      } catch {}
+    }
     if (t > R.end && !R.over) finish();
   }
   // A frame: only what moves. No blur, no shadows, no new gradients; the score and the bar
