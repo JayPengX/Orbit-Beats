@@ -1,7 +1,8 @@
 // 首頁, in Orbit's own look (Jay 2026-11-03; DESIGN §1, RULEBOOK §3): the home is the player.
 // Its title and a line of facts, then the player as the hero in its cover's colour (Orbit 2, Jay
 // 12-22), the page lit to match: what's playing (or today's first pick, ready), ▶ and ⏭, and the
-// song's parts as one line, each part on its own colour (做歌's), the one playing lit; a tap on a
+// song's parts as one line (the one playing named in the time under it, never a row of names
+// that only fit some parts: Jay 12-28), the one playing lit in its own colour; a tap on a
 // part goes there. Then what plays next, today's picks, the stations and genres as one row of taps
 // each, what you heard and kept, and the maker's ways in as the kit's tiles, a live line each.
 // Also the pieces other tabs share: station covers, song rows and lists (創作), tapTrack.
@@ -145,14 +146,13 @@ export function mountHome(panel, api) {
   const title = h('b', { class: 'bt-title q-fit' });
   const sub = h('span', { class: 'bt-sub' });
   const parts = h('div', { class: 'bt-parts', role: 'group' });
-  const names = h('div', { class: 'bt-part-names', 'aria-hidden': 'true' });
   const at = h('span', { class: 'bt-at num' });
   const total = h('span', { class: 'bt-total num' });
   const more = h('button', { class: 'bt-btn', type: 'button', 'aria-label': W('更多', 'More'), html: icon('more') });
   const play = h('button', { class: 'bt-play', type: 'button' });
   const next = h('button', { class: 'bt-btn', type: 'button', 'aria-label': W('下一首', 'Next'), html: icon('next') });
   const head = h('button', { class: 'bt-head', type: 'button' }, [cover, h('span', { class: 'bt-words' }, [kick, title, sub])]);
-  const card = h('section', { class: 'q-hero-card bt-now' }, [head, h('div', { class: 'bt-line' }, [parts, names]), h('div', { class: 'bt-time' }, [at, total]), h('div', { class: 'bt-ctl' }, [more, play, next])]);
+  const card = h('section', { class: 'q-hero-card bt-now' }, [head, h('div', { class: 'bt-line' }, [parts]), h('div', { class: 'bt-time' }, [at, total]), h('div', { class: 'bt-ctl' }, [more, play, next])]);
 
   // What the card shows: the song playing (or paused), else today's first pick.
   const shown = () => {
@@ -189,8 +189,6 @@ export function mountHome(panel, api) {
   }
   function drawParts(t, plan) {
     times = plan ? sectionTimes(joined(plan), t.bpm || 100) : [];
-    const bars = times.reduce((a, s) => a + s.bars, 0);
-    const px = Math.max(160, (card.clientWidth || Math.min(innerWidth, 440) - 32) - 32);
     parts.setAttribute('aria-label', times.map(s => name(SECTION_NAMES, s.type)).join(', '));
     parts.replaceChildren(
       ...times.map((s, k) =>
@@ -208,13 +206,6 @@ export function mountHome(panel, api) {
       )
     );
     [...parts.children].forEach((b, k) => b.style.setProperty('--c', `var(--${times[k].type})`));
-    // (A part's name under it where it fits; the lit one's always.)
-    names.replaceChildren(
-      ...times.map(s => {
-        const label = name(SECTION_NAMES, s.type);
-        return h('span', { style: { flex: String(s.bars) }, text: bars && (s.bars / bars) * px >= (en ? label.length * 0.62 : label.length) * 11 + 4 ? label : '' });
-      })
-    );
     total.textContent = clock(t.seconds || (times.at(-1)?.to ?? 0));
   }
   let litWas = -2;
@@ -233,7 +224,6 @@ export function mountHome(panel, api) {
         b.classList.toggle('done', k >= 0 && i < k);
         b.classList.toggle('on', i === k);
         b.setAttribute('aria-current', String(i === k));
-        names.children[i]?.classList.toggle('on', i === k);
       });
     }
     if (k >= 0) {
