@@ -381,3 +381,10 @@ export async function pickStream(sr, { codecs = CODECS, env = globalThis } = {})
   }
   return { path: 'files', codec: null, reason: why.join('; ') };
 }
+
+// Whether to hold the stream at a tapped song's opening while the song itself is made: the next stretch (`step` s)
+// would run past the opening's `end` (s, on the stream), laying its round again, and the end is still over `hold` s off
+// (`now`, where it plays). The song then comes in right at the end, nothing laid there to take off: taking music laid
+// ahead off the stream made an iPhone stutter a few seconds into nearly every song (Jay 12-28).
+export const OPENING_HOLD = 6;
+export const holdsAtOpening = ({ end, laidTo, step, now, hold = OPENING_HOLD }) => laidTo + step > end && end - now > hold;

@@ -26,7 +26,7 @@ import { stationFilter, stationId, stationName } from './stations.mjs';
 import { MOODS, RADIO_SR, askOf, isOld, radioId, radioPick, radioQueue, songOf, specKey, stationStyles, stretchOf, trackSpec, versionOf } from './radio.mjs';
 import { heardKey, heardHas, heardHasNow, heardHead, heardItem, keepHeard } from './heard.mjs';
 import { pickHere } from './sampleload.mjs';
-import { FRAME, CODECS, bytesOf, endAt, frameAt, tapeInit, tapeSegment, tapeFragment, tapeFeed, wavPcm, pickStream, timescaleOf, audioData } from './tape.mjs';
+import { FRAME, CODECS, bytesOf, endAt, frameAt, tapeInit, tapeSegment, tapeFragment, tapeFeed, wavPcm, pickStream, timescaleOf, audioData, holdsAtOpening } from './tape.mjs';
 import { STYLE_NAMES, name } from './names.mjs';
 import { W } from './lang.mjs';
 import { coverSvg, coverUrl, coverPalette } from './cover.mjs';
@@ -239,7 +239,13 @@ export function mountRadio(panel, api) {
       .finally(done)
       .then(v => {
         // (Its worker let go of the opening's instruments a while after: a fresh one waits for the next tap.)
-        if (api.quick) setTimeout(() => api.quick.reset?.(), 5000);
+        // (Not while the song itself is still being made: a worker starting then, its code read, took the phone's time
+        // from the making, a few seconds into the song, Jay 12-28. Once it's in, or 30 s on at most.)
+        if (api.quick) {
+          const by = Date.now() + 30_000;
+          const later = () => (opening && Date.now() < by ? setTimeout(later, 2000) : api.quick.reset?.());
+          setTimeout(later, 5000);
+        }
         if (g !== q.gen) return;
         const id = e.id || v.id;
         // (The song itself made first after all: no opening before it.)
@@ -465,6 +471,7 @@ export function mountRadio(panel, api) {
       }
       // (Managed Media Source says when it's a good time; under 5 s left, it's always one.)
       if (ahead() > (document.visibilityState === 'hidden' ? AHEAD_OFF : AHEAD) || (t.ms.streaming === false && ahead() > 5)) return;
+      if (heldAtOpening(t)) return;
       if (t.enc) return feedEncoder(t);
       const n = CHUNK * FRAME;
       const marks = take(t, n);
@@ -492,6 +499,19 @@ export function mountRadio(panel, api) {
     // one heard once and never again on going back, Jay 11-29.)
     if (marks.length) setTimeout(fill, 10_000);
     return { pcm };
+  }
+  // (A tapped song's opening playing while the song itself is made: nothing laid past the opening's end until it's
+  // OPENING_HOLD s off, so the song mostly comes in right there with nothing laid to take off again. Taking music laid ahead
+  // off the stream (SourceBuffer.remove) made an iPhone stutter, a few seconds into nearly every song: the song came
+  // in some 6 s after the tap, and the opening's round again, already laid 20 s ahead, went then. Jay 12-28: "okay to
+  // the 7th second and it will lag a bit".)
+  function heldAtOpening(t) {
+    const op = opener();
+    if (!op || !op.length || opening?.id !== op.id || q.ready.some(it => it.id === op.id && !it.quick) || document.visibilityState === 'hidden') return false;
+    const m = t.marks.find(x => x.item === op);
+    if (!m) return false;
+    const end = m.t + Math.max(0, op.length - m.from);
+    return holdsAtOpening({ end, laidTo: t.inTime / SR, step: (CHUNK * FRAME) / SR, now: audio.currentTime });
   }
   // The song waiting that may play next. (An opening goes only into its own song, never on to the one after while that's made.)
   const opener = () => { const on = tape ? tape.feed.item : cur; return on?.quick && !on.ends ? on : null; };
