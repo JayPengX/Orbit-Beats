@@ -86,12 +86,5 @@ export function stationName(id) {
   if (MOODS[s]) return W(MOODS[s].zh, MOODS[s].en);
   if (/^style:/.test(s)) return name(STYLE_NAMES, s.slice(6));
   if (/^tempo:/.test(s)) return TEMPOS[s.slice(6)] ? W(TEMPOS[s.slice(6)].zh, TEMPOS[s.slice(6)].en) : s;
-  const said = sayOf(s);
-  if (said) {
-    // (Its first two grooves and how fast: Lo-fi・爵士搖擺 · 慢.)
-    const tempo = said.bpm ? Object.values(TEMPOS).find(t => said.bpm[0] >= t.bpm[0] - 10 && said.bpm[1] <= t.bpm[1] + 10) : null;
-    const names = said.styles.slice(0, 2).map(x => name(STYLE_NAMES, x)).join('・') + (said.styles.length > 2 ? W('等', ' +') : '');
-    return [names, tempo ? W(tempo.zh, tempo.en) : said.bpm ? `${said.bpm[0]}–${said.bpm[1]} BPM` : ''].filter(Boolean).join(' · ') || W('你說的', 'Yours');
-  }
   return s === 'taste' ? W('我的口味', 'Your mix') : W('隨機', 'Random');
 }

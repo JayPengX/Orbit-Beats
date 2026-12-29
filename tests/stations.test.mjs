@@ -116,3 +116,8 @@ test('今日精選 says each song’s length as it’s made (3:39 shown for a so
     assert.ok(Math.abs(e.seconds - (bars * 240) / song.bpm) <= 0.5, `${day} ${e.style}`);
   }
 });
+
+test('every station has a name, 我的口味 and 隨機 too (12-29: they called a function that was gone, and 首頁 stopped there)', async () => {
+  const { stationName } = await import('../public/lib/stations.mjs');
+  for (const id of ['taste', 'all', 'chill', 'tempo:slow', 'style:ambient', 'gone']) assert.ok(stationName(id), id);
+});
