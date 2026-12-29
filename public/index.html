@@ -670,11 +670,11 @@ body.lv-simple #pieces .piece .drop { width: 28px; height: 28px; }
 /* ---- Home, Create, Library: a big title a page, covers and cards ---- */
 
 /* A screen opened from 創作 has a back chevron. */
-.subnav { display: flex; align-items: center; min-width: 0; margin-left: -10px; }
+.subnav { display: flex; align-items: center; min-width: 0; margin-left: -4px; }
 .subnav[hidden] { display: none; }
-.subnav button { flex: none; width: 44px; height: 44px; border: 0; background: none; color: var(--accent); display: grid; place-items: center; touch-action: manipulation; }
-.subnav button svg { width: 26px; height: 26px; }
-.subnav-title { min-width: 0; margin-left: 2px; font-size: 17px; font-weight: 600; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.subnav button { flex: none; box-sizing: border-box; width: 44px; height: 44px; padding: 4px; border: 0; border-radius: 50%; background: var(--q-fill-3) content-box; color: var(--accent); display: grid; place-items: center; touch-action: manipulation; }
+.subnav button svg { width: 22px; height: 22px; }
+.subnav-title { min-width: 0; margin-left: 6px; font-size: 17px; font-weight: 600; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* The mini player over the tab bar, and Now Playing. */
 .player {

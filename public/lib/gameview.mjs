@@ -43,8 +43,8 @@ body.gm-open:has(.gm.in) > :not(.gm) { visibility: hidden; }
 .gm-pick { overflow-y: auto; overscroll-behavior: contain; padding: max(8px, env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom)); align-items: center; }
 .gm-pick > * { width: min(100%, 520px); flex: none; }
 .gm-top { display: flex; align-items: center; gap: 8px; height: 48px; }
-.gm-x { flex: none; width: 44px; height: 44px; margin-left: -10px; border: 0; background: none; color: #fff; display: grid; place-items: center; touch-action: manipulation; }
-.gm-x svg { width: 28px; height: 28px; }
+.gm-x { flex: none; box-sizing: border-box; width: 44px; height: 44px; margin-left: -4px; padding: 4px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .14) content-box; color: #fff; display: grid; place-items: center; touch-action: manipulation; }
+.gm-x svg { width: 22px; height: 22px; }
 .gm-top h1 { flex: 1; margin: 0; font-size: 17px; font-weight: 700; text-align: center; letter-spacing: -.01em; }
 .gm-top .gm-gap { width: 34px; }
 .gm-title { margin: 6px 0 14px; font-size: 34px; font-weight: 700; letter-spacing: -.02em; line-height: 1.1; }
@@ -77,7 +77,7 @@ body.gm-open:has(.gm.in) > :not(.gm) { visibility: hidden; }
 .gm-sheet-head div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .gm-sheet-head b { font-size: 20px; font-weight: 800; line-height: 1.2; }
 .gm-sheet-head span { font-size: 14px; color: var(--text-2); }
-.gm-sheet-head .gm-x { margin: -8px -10px 0 0; align-self: flex-start; }
+.gm-sheet-head .gm-x { margin: -8px -4px 0 0; align-self: flex-start; }
 .gm-sheet-q { margin: 0 0 8px; font-size: 13px; font-weight: 500; color: var(--text-3); }
 .gm-levels { display: grid; gap: 8px; }
 /* (The song's own two buttons beside its name: 試聽 its 副歌, ♡ keep it; and how long a round is. Jay 12-28.) */
