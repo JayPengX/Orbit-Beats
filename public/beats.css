@@ -705,21 +705,6 @@ html[data-app] .np-play svg {
   height: 36px;
 }
 
-/* 用說的做節奏: the AI bar above the stations, a line under it for what it chose. */
-html[data-app] .bt-say {
-  display: grid;
-  gap: 6px;
-  margin-bottom: 12px;
-}
-html[data-app] .bt-say-note {
-  margin: 0 4px;
-  color: var(--q-label-2);
-  font: var(--q-t-footnote);
-}
-html[data-app] .bt-say-note:empty {
-  display: none;
-}
-
 /* The track text shrinks inside the header, leaving the transport controls in place. */
 html[data-app] .bt-head { min-width: 0; }
 html[data-app] .bt-cover { box-shadow: 0 6px 16px -8px rgb(0 0 0 / 48%); }

@@ -242,7 +242,7 @@ test('the queue stops at 200 songs, either end', () => {
 
 test('kept on the phone: the station it was on, or the list from the song playing on, so it goes on as it would have', () => {
   const back = q => fromText(toText(q)).station;
-  assert.deepEqual(back(playNow(newQueue(), r(1), { kind: 'radio', id: 'say:lofi.jazz@60-95' })), { kind: 'radio', id: 'say:lofi.jazz@60-95' });
+  assert.deepEqual(back(playNow(newQueue(), r(1), { kind: 'radio', id: 'style:lofi' })), { kind: 'radio', id: 'style:lofi' });
   const list = Array.from({ length: 200 }, (_, i) => s(String(i))), q = playNow(newQueue(), list[3], listStation(list, '3')), kept = back(q);
   assert.deepEqual([kept.kind, kept.index, kept.items.length, kept.items[0].id, kept.items[1].id], ['list', 0, KEEP_LIST, '3', '4']);
   assert.equal(next({ ...fromText(toText(q)), now: list[3] }).item.id, '4');

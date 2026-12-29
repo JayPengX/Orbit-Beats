@@ -34,9 +34,6 @@ export function stationFilter(id, taste = {}) {
     const t = TEMPOS[s.slice(6)];
     return t ? { mood: 'all', bpm: t.bpm } : { mood: 'all' };
   }
-  // 用說的做節奏 (lib/say.mjs): the grooves and the tempo read from the words.
-  const said = sayOf(s);
-  if (said) return { mood: 'all', ...(said.styles.length ? { styles: said.styles } : {}), ...(said.bpm ? { bpm: said.bpm } : {}) };
   if (s === 'taste') {
     const top = tasteList(taste, 4).map(([x]) => x);
     return top.length ? { mood: 'all', styles: top } : { mood: 'all', styles: POPULAR };
@@ -44,16 +41,7 @@ export function stationFilter(id, taste = {}) {
   return { mood: 'all' };
 }
 // An id that is a station, else 'all'.
-export const stationId = id => (id === 'taste' || MOODS[id] || isStyle(String(id)) || /^tempo:(slow|mid|fast)$/.test(id) || sayOf(id) ? id : 'all');
-// A said station, say:lofi.jazz@60-95 → { styles, bpm }, or null.
-export function sayOf(id) {
-  const m = /^say:([a-z]+(?:\.[a-z]+)*)?(?:@(\d{2,3})-(\d{2,3}))?$/.exec(String(id || ''));
-  if (!m || (!m[1] && !m[2])) return null;
-  const styles = (m[1] || '').split('.').filter(x => STYLE_ORDER.includes(x));
-  const bpm = m[2] ? [Number(m[2]), Number(m[3])] : null;
-  return styles.length || bpm ? { styles, bpm } : null;
-}
-
+export const stationId = id => (id === 'taste' || MOODS[id] || isStyle(String(id)) || /^tempo:(slow|mid|fast)$/.test(id) ? id : 'all');
 // The rows of 首頁: [{ key, ids: [station id] }]. 為你推薦 is the taste stations (your mix, then the grooves
 // you keep most) and is empty until something is kept: 今日精選's songs speak for it. 瀏覽類型 is eight
 // grooves to start from; the rest are behind 全部類型.

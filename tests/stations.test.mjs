@@ -65,8 +65,6 @@ test('station ids become filters', () => {
   assert.equal(stationId('style:lofi'), 'style:lofi');
   // (A station kept from before for a genre or a mood that's gone: 隨機, never silence.)
   for (const gone of ['style:techno', 'classic', 'world']) assert.equal(stationId(gone), 'all', gone);
-  assert.equal(stationId('say:lofi.jazz@60-95'), 'say:lofi.jazz@60-95');
-  assert.equal(stationId('say:techno'), 'all');
   assert.equal(stationId(undefined), 'all');
 });
 

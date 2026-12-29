@@ -102,7 +102,7 @@ test('records: every song played, its best at each level, the last played first'
 });
 
 test('a genre station’s or a said station’s song: its record found again under the same key', () => {
-  for (const it of [{ seed: 123456, mood: 'style:hiphop', style: 'hiphop' }, { seed: 5, mood: 'say:lofi.jazz@60-95', style: 'jazz' }, { seed: 8, mood: 'all', style: '' }]) {
+  for (const it of [{ seed: 123456, mood: 'style:hiphop', style: 'hiphop' }, { seed: 5, mood: 'style:lofi', style: 'jazz' }, { seed: 8, mood: 'all', style: '' }]) {
     const { store } = withRound(null, bestKey(it, 'normal'), { score: 900000, grade: 'A', full: false, combo: 40 }, 1000);
     const x = recordsOf(store).songs[0];
     assert.deepEqual({ seed: x.seed, mood: x.mood, style: x.style }, it);

@@ -19,7 +19,7 @@ Music that never stops, and your own beat pieces arranged into new songs. Everyt
 
 <p align="center">
   <img src="docs/screenshots/beats-1.webp" width="30%" alt="Endless music, made on your phone">
-  <img src="docs/screenshots/beats-2.webp" width="30%" alt="16 genres: say what you want to hear">
+  <img src="docs/screenshots/beats-2.webp" width="30%" alt="16 genres, a tap apart">
   <img src="docs/screenshots/beats-3.webp" width="30%" alt="Make your own beats in the studio">
 </p>
 
@@ -48,7 +48,6 @@ Music that never stops, and your own beat pieces arranged into new songs. Everyt
 
 ## Features
 
-- **用說的做節奏:** say what you'd like to hear over 電台 (讀書用的 lo-fi); code reads it into grooves, a scene and a tempo, and only words code can't place go to AI, which never touches sound.
 - **Plays nicely:** another app's sound stops Beats, and nothing restarts it but your tap. Songs made on the app's own band sync to every phone through the Pass, as recipes.
 - **聽 Listen:** one play button and a mood (relaxed, energetic, groovy, pop, jazz) or one of 16 genres. Each song is put together on the phone from hooks, chords, bass lines and beats written by hand for its genre, and played by that genre's own band on real recordings: verses, a hook that comes back the same, a bridge, an ending, about three minutes. It plays on with the screen locked, one song running into the next with no gap, and with no connection at all.
 - **今日精選 and 今日挑戰** are the same on every phone, made from Taiwan's date alone; 為你推薦, 為你電台 and 做歌 learn from what you listen to the end and what you skip.
