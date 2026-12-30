@@ -84,7 +84,7 @@ export function songListOf(open, key, head_, rows, opts = {}) {
 // (A page of 640 or more: the kit marks <html> q-wide. Each draw asks; onScreen draws again.)
 export const isWide = () => document.documentElement.classList.contains('q-wide');
 // (A tablet or a computer: 首頁 and 創作 on the kit's board, set columns. A phone on its side keeps its own.)
-export const onBoard = () => Boolean(kitUI.board) && document.documentElement.classList.contains('q-float');
+export const onBoard = () => Boolean(kitUI.board) && ['q-float', 'q-side'].some(c => document.documentElement.classList.contains(c));
 // A song as a cover card: the cover, its name and groove under it; a tap plays (as its row's does).
 export function songTileOf(api, t, c, list = null) {
   const b = h('button', { class: 'bt-tile', type: 'button', 'data-id': t.id, 'aria-label': t.title, onclick: () => tapTrack(api, t, list) }, [

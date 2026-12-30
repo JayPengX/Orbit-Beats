@@ -228,8 +228,8 @@ export function libraryView({ panel, row, goMake, zip, play, cover = () => '', s
         heart
       ]);
     });
-    // (A tablet or a computer with nothing kept: no greyed rows beside it, the card or what you heard has the page.)
-    const bare = !sections.length && document.documentElement.classList.contains('q-float');
+    // (A wide screen with nothing kept: no greyed rows beside it, the card or what you heard has the page.)
+    const bare = !sections.length && ['q-float', 'q-side'].some(c => document.documentElement.classList.contains(c));
     panel.classList.toggle('lib-bare', bare);
     panel.replaceChildren(
       top,

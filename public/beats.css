@@ -679,6 +679,49 @@ html[data-app] .cr-wide .q-board .cr-jam {
   grid-template-rows: none;
   grid-template-areas: 'top' 'desc' 'head' 'sets';
 }
+/* (A phone on its side: the set and ▶ on the left, the others beside it, the card whole on the screen.) */
+html.q-side[data-app] .cr-wide .q-board .cr-jam {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  grid-template-rows: auto auto;
+  grid-template-areas: 'top head' 'top sets' 'desc sets';
+  column-gap: var(--q-s-4);
+  row-gap: 8px;
+  padding: 14px 16px;
+}
+html.q-side[data-app] .cr-wide .cr-jam-top {
+  align-self: start;
+}
+html.q-side[data-app] .cr-wide .cr-jam-open {
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: 12px;
+}
+html.q-side[data-app] .cr-wide .cr-cover {
+  width: 84px;
+  height: 84px;
+}
+html.q-side[data-app] .cr-wide .cr-title {
+  font-size: 24px;
+  line-height: 30px;
+}
+html.q-side[data-app] .cr-wide .cr-play {
+  width: 52px;
+  height: 52px;
+}
+html.q-side[data-app] .cr-wide .cr-sets {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+html.q-side[data-app] .cr-wide .cr-sets > .q-chip {
+  gap: 8px;
+  height: 46px;
+  padding: 4px 8px 4px 4px;
+  border-radius: 12px;
+}
+html.q-side[data-app] .cr-wide .cr-set-art {
+  width: 38px;
+  height: 38px;
+  border-radius: 9px;
+}
 html[data-app] .cr-wide .cr-side:empty {
   display: none;
 }

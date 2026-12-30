@@ -32,3 +32,4 @@ To remove a feature on purpose, delete its line here in the same commit and say 
 - With no connection, or a weak one, the radio picks songs whose sounds are already on the phone (12-22) — `public/lib/sampleload.mjs`: `pickHere`
 - 做成歌 and 做歌 write real songs on what you made in 樂器: your tune the hook, your beat, bass and chords in the band's hands (12-23) — `public/lib/own.mjs`, `public/app.js`: `withOwn`, `ownOf`, `addSong`
 - 編排, 變奏 and 換個鼓 for songs on the app's own band too; 進階 makes a batch with no pieces in (12-23) — `public/lib/arrange.mjs`, `public/app.js`: `arranged`, `varied`, `bandBatch`
+- A phone on its side: 創作's cover and ▶ at the left, 換一組 at the right — `public/beats.css`: `q-side`
