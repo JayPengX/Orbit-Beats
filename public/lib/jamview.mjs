@@ -572,8 +572,8 @@ export function mountJam(panel, api) {
     const sides = R === L ? [L] : [L, R];
     const b = bufferOf(sides.length, Math.max(1, L.length), sr);
     sides.forEach((x, k) => {
-      if (x instanceof Float32Array) return b.copyToChannel(x, k);
       const y = b.getChannelData(k);
+      if (x instanceof Float32Array) return y.set(x);
       for (let j = 0; j < x.length; j++) y[j] = x[j] / 32768;
     });
     return b;

@@ -816,7 +816,7 @@ export function mountStudio(panel, api) {
     if (!buffers.has(key)) {
       if (buffers.size > 300) buffers.clear();
       const x = withKit(drum ? kit : null, () => voice(inst, midi, c.sampleRate, hold, vel)), b = c.createBuffer(1, x.length, c.sampleRate);
-      b.copyToChannel(x, 0);
+      b.getChannelData(0).set(x);
       buffers.set(key, b);
     }
     return buffers.get(key);

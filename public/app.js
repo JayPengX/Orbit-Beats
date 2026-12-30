@@ -1044,8 +1044,8 @@ $('pieces').addEventListener('click', e => {
   const c = audioCtx();
   const p = pieces[+btn.parentNode.dataset.i];
   const ab = c.createBuffer(2, p.L.length, sr);
-  ab.copyToChannel(p.L, 0);
-  ab.copyToChannel(p.R, 1);
+  ab.getChannelData(0).set(p.L);
+  ab.getChannelData(1).set(p.R);
   const src = c.createBufferSource();
   src.buffer = ab;
   src.connect(c.destination);
