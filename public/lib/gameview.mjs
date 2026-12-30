@@ -8,6 +8,7 @@
 // AudioContext, whose clock judges every tap.
 // api: { make (lib/maker.mjs), audio() (the page's AudioContext), quiet(), title(seed), keep(item)?, kept(id)? }
 
+import * as kitUI from '#kit/ui.mjs';
 import { h } from './ui.mjs';
 import { icon } from './icons.mjs';
 import { W, en } from './lang.mjs';
@@ -752,6 +753,7 @@ export function mountGame(host, api) {
   let raf = 0;
   let queue = [];
   async function play(it, from = list) {
+    kitUI.usageCount?.('game', 'round');
     stopPreview();
     queue = from;
     const ctx = api.audio(); // (made on the tap: iOS lets sound start only there)

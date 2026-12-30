@@ -6,6 +6,7 @@
 // lock screen and a song's end ask: back, forward, loop, 插播, 稍後播放. The radio is
 // told what follows (`follow`) and runs one song into the next by itself; the queue
 // moves on with it ('moved').
+import * as kitUI from '#kit/ui.mjs';
 import * as Q from './queue.mjs';
 import { coverSvg, coverUrl, coverColor } from './cover.mjs';
 import { askOf, isOld } from './radio.mjs';
@@ -142,6 +143,7 @@ export function createPlayer(d) {
 
   // ---- What the buttons ask ----
   async function play(track, station, at = 0, part = null) {
+    kitUI.usageCount?.('style', track?.style);
     // (A song played on its own, from 首頁 or 最近播放: the radio goes on after it.)
     if (station === undefined && q.station?.kind !== 'radio') station = { kind: 'radio', id: radio.station() };
     set(Q.playNow(q, track, station));
