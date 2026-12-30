@@ -83,6 +83,8 @@ export function songListOf(open, key, head_, rows, opts = {}) {
 // ---- Wide screens (DESIGN §10): like cards as a grid, never a phone's rows made long ----
 // (A page of 640 or more: the kit marks <html> q-wide. Each draw asks; onScreen draws again.)
 export const isWide = () => document.documentElement.classList.contains('q-wide');
+// (A tablet or a computer: 首頁 and 創作 on the kit's board, set columns. A phone on its side keeps its own.)
+export const onBoard = () => Boolean(kitUI.board) && document.documentElement.classList.contains('q-float');
 // A song as a cover card: the cover, its name and groove under it; a tap plays (as its row's does).
 export function songTileOf(api, t, c, list = null) {
   const b = h('button', { class: 'bt-tile', type: 'button', 'data-id': t.id, 'aria-label': t.title, onclick: () => tapTrack(api, t, list) }, [
@@ -291,10 +293,10 @@ export function mountHome(panel, api) {
     const moods = rows.find(r => r.key === 'moods').ids.filter(id => id !== now.id);
     const ids = [...new Set(['all', ...forYou, ...moods])].filter(id => id !== now.id);
     const all = () => genreSheet({ title: W('全部類型', 'All genres'), onPick: g => P.station(`style:${g}`) });
-    return h('div', { class: 'bt-pair bt-stations' }, [
+    return [
       kitUI.section(W('電台', 'Radio'), [h('div', { class: 'bt-stiles q-rows-full q-rows-keep' }, [tile(now.id, now.part), ...ids.map(id => tile(id))])], { cls: 'bt-sec' }),
       kitUI.section(W('類型', 'Genres'), h('div', { class: 'bt-stiles q-rows-full q-rows-keep' }, rows.find(r => r.key === 'genres').ids.map(id => tile(id))), { cls: 'bt-sec', more: W('全部類型', 'All genres'), onMore: all })
-    ]);
+    ];
   }
   function paintTiles() {
     const id = P.state()?.track?.id || '';
@@ -357,13 +359,25 @@ export function mountHome(panel, api) {
     litWas = -2;
     drawUp();
     drawRecent();
-    // (Wide: the player across the top, then what plays as covers, the radio beside the genres,
+    // (A board: the player, the covers and the genres in the wide part, the radio and the ways to make your own beside them.)
+    if (onBoard()) {
+      const [air, genres] = stationsWide();
+      const own = make();
+      panel.replaceChildren(
+        kitUI.navTitle(W('首頁', 'Home'), { line: dayLine() }),
+        h('div', { class: 'bt-home bt-wide' }, [kitUI.board({ phone: [card, upSlot, air, genres, recentSlot, own], cols3: [{ span: 2, parts: [card, upSlot, genres, recentSlot] }, [air, own]], cols2: [{ span: 2, parts: [card, upSlot], cols: [[air, own], [genres]], foot: [recentSlot] }] })])
+      );
+      paintCard();
+      paintStations();
+      return paintTiles();
+    }
+    // (A phone on its side: the player across the top, then what plays as covers, the radio beside the genres,
     // what you heard and what you kept as covers, the ways to make your own side by side: the phone's order.)
     const wide = isWide();
     panel.replaceChildren(
       kitUI.navTitle(W('首頁', 'Home'), { line: dayLine() }),
       wide
-        ? h('div', { class: 'bt-home bt-wide' }, [card, upSlot, stationsWide(), recentSlot, make()])
+        ? h('div', { class: 'bt-home bt-wide' }, [card, upSlot, h('div', { class: 'bt-pair bt-stations' }, stationsWide()), recentSlot, make()])
         : h('div', { class: 'q-cols bt-home' }, [h('div', { class: 'bt-col' }, [card, upSlot]), h('div', { class: 'bt-col' }, [stations(), recentSlot, make()])])
     );
     paintCard();

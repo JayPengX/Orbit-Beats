@@ -244,12 +244,12 @@ html[data-app] .bt-wide {
   flex-direction: column;
   gap: var(--q-s-6);
 }
-html[data-app] .bt-wide > .bt-slot {
+html[data-app] .bt-wide .bt-slot {
   display: flex;
   flex-direction: column;
   gap: var(--q-s-6);
 }
-html[data-app] .bt-wide > .bt-slot:empty {
+html[data-app] .bt-wide .bt-slot:empty {
   display: none;
 }
 html[data-app] .bt-wide .bt-now {
@@ -608,12 +608,6 @@ html[data-app] .cr-wide {
   flex-direction: column;
   gap: var(--q-s-6);
 }
-html[data-app] .cr-wide > .cr-side:empty {
-  display: none;
-}
-html[data-app] .cr-wide > .cr-side > .q-section {
-  margin: 0;
-}
 html[data-app] .cr-wide .cr-jam {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
@@ -673,6 +667,18 @@ html[data-app] .cr-wide .cr-set-art {
 }
 html[data-app] .cr-wide .cr-sets > .q-chip > span {
   font-size: 15px;
+}
+/* (On the board 即興 has the wide part, the tools a column beside it: its sets under it.) */
+html[data-app] .cr-wide .q-board .cr-jam {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: none;
+  grid-template-areas: 'top' 'desc' 'head' 'sets';
+}
+html[data-app] .cr-wide .cr-side:empty {
+  display: none;
+}
+html[data-app] .cr-wide .cr-side > .q-section {
+  margin: 0;
 }
 /* (A narrower wide page, a tablet upright or a phone on its side: the sets under the set, as on a phone but roomier.) */
 @media (max-width: 999px) {

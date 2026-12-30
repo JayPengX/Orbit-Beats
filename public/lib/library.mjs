@@ -160,6 +160,7 @@ export function libraryView({ panel, row, goMake, zip, play, cover = () => '', s
     return Promise.all([readAll(), others().catch(() => []).then(x => (extra = x))]).then(paint);
   }
   function paint() {
+    panel.classList.remove('lib-bare');
     if (!songs.length) {
       page = 'root';
       open = null;
@@ -227,10 +228,13 @@ export function libraryView({ panel, row, goMake, zip, play, cover = () => '', s
         heart
       ]);
     });
+    // (A tablet or a computer with nothing kept: no greyed rows beside it, the card or what you heard has the page.)
+    const bare = !sections.length && document.documentElement.classList.contains('q-float');
+    panel.classList.toggle('lib-bare', bare);
     panel.replaceChildren(
       top,
       cols(
-        [rows, ...sections],
+        bare ? [] : [rows, ...sections],
         [
           unread
             ? ui.empty({ icon: icon('heart'), title: W('讀不到資料庫', 'Couldn’t read your Library'), body: W('你收藏的歌還在這支手機上。', 'Your kept songs are still on this phone.'), action: { label: W('再試一次', 'Try again'), onTap: () => draw() } })

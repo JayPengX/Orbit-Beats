@@ -50,7 +50,7 @@ import * as kitQ from '#kit/orbit.mjs';
 import { icon, inner } from './lib/icons.mjs';
 import { createPlayer, coverOfTrack } from './lib/player.mjs';
 import { mountPlayerView, subOf, onLong, speedText } from './lib/playerview.mjs';
-import { mountHome, songRowOf, songListOf, stationCover, isWide, songTileOf, songGridOf } from './lib/homeview.mjs';
+import { mountHome, songRowOf, songListOf, stationCover, isWide, onBoard, songTileOf, songGridOf } from './lib/homeview.mjs';
 import { remix, surprise, remixId, remixTitle, kindOfRecipe, baseOf, radioBase, bandBase, retime, clipParts, clipSpan, partOf } from './lib/remix.mjs';
 import { remixSheet, clipSheet, PART_NAMES } from './lib/remixview.mjs';
 import * as Q from './lib/queue.mjs';
@@ -308,10 +308,12 @@ let hubDraw = () => {};
       ? songGridOf('mine', W('你的歌', 'Your songs'), mineFirst().map(t => songTileOf(songApi, P.track(t))), { more: W('資料庫', 'Library'), onMore: () => showTab('library') })
       : songListOf(open, 'mine', W('你的歌', 'Your songs'), mineFirst().map(t => songRowOf(songApi, P.track(t))), { more: W('資料庫', 'Library'), onMore: () => showTab('library') });
     side.replaceChildren(mine || starters(wide));
-    const want = wide ? 'wide' : 'phone';
+    const want = onBoard() ? (mine ? 'board mine' : 'board') : wide ? 'wide' : 'phone';
     if (page.dataset.as !== want) {
       page.dataset.as = want;
       page.className = wide ? 'cr-page cr-wide' : 'q-cols cr-page';
+      // (Your songs under 即興 as covers; none yet, the ways to begin under the tools.)
+      if (onBoard()) return page.replaceChildren(ui.board({ phone: [jamCard, ways, side], cols3: mine ? [{ span: 2, parts: [jamCard, side] }, [ways]] : [{ span: 2, parts: [jamCard] }, [ways, side]], cols2: [{ span: 2, parts: [jamCard, ways, side] }] }));
       page.replaceChildren(...(wide ? [jamCard, ways, side] : [h('div', { class: 'cr-col' }, [jamCard]), h('div', { class: 'cr-col' }, [ways, side])]));
     }
   };
