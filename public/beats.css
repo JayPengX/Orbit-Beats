@@ -391,6 +391,11 @@ html[data-app] .bt-tile-text > small {
   text-overflow: ellipsis;
 }
 
+/* (A tablet or a computer: a long English line wraps, never cut.) */
+:root.q-float[data-app] .bt-tile-text > :is(b, small) {
+  white-space: normal;
+}
+
 /* (The kit's fullRows leaves out what's past the last full row: this page's tiles are displayed by name.) */
 html[data-app] :is(.bt-tiles, .bt-stiles) > .q-cut {
   display: none;
