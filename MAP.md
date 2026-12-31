@@ -62,6 +62,7 @@ Jay's, dated (Taiwan day), newest wins; the family's are in Orbit-Core `docs/RUL
 | `analyze.mjs` | Hearing tempo and roles |
 | `lib/sources.mjs`, `lib/rhythm.mjs` | Files to one rate, split on silence, then by the beat; the beat, bars and patterns heard |
 | `lib/kits.mjs` | Fingerprint, the Pass payload, the phone's kit and songs |
+| `../ask.mjs` | What an AI app is told (Orbit-Core `mcp/beats.js` asks it by name): the genres, moods, 今日精選, and a new song written as its recipe; deployed as `orbit-ask-beats` (`deploy/ask-worker.mjs`), never sent an account. A new feature gets its answer there too |
 | `lib/songsync.mjs` | 資料庫's songs (as recipes) and 清單 on the Pass, merged with every phone's |
 | `lib/synth.mjs`, `lib/studio.mjs` | Instruments and 自動編; the 樂器 tab |
 | `lib/mix.mjs` | The mixer: buses, glue, width, room, the master (loudness, saturation, limiter), stems |

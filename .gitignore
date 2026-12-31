@@ -6,3 +6,5 @@ pieces/
 *.wav
 .kit
 .shared
+# Its answers for the AI apps, staged by the deploy (Orbit-Core/deploy/cf-ask.mjs).
+.ask/
